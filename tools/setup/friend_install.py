@@ -1461,11 +1461,13 @@ def hard_exit_rows(data):
     return [row for row in data['entries'] if row['kind'] == 'tree' and row.get('writing')]
 
 
-def rollback_changes(ctx, root, data, force=False):
+def rollback_changes(ctx, root, data, force=False, restore_unmarked=False):
     """Restore refused mission transactions; check other targets against known writes.
 
     Validate every backup before mutating anything. Completed-run rollback retains
-    per-file drift checks. With force (--repair), a tree whose writer was cut off
+    per-file drift checks. restore_unmarked is for an in-process refusal, or a
+    recovery plan whose live trees will be stashed before any changes are applied.
+    With force (--repair), a tree whose writer was cut off
     by a hard exit ("writing" marker) is restored as a whole from the verified
     backup: its live bytes were never recorded, so cannot be matched individually.
     """
@@ -1506,11 +1508,12 @@ def rollback_changes(ctx, root, data, force=False):
                     continue
                 changes.append(('remove', actual, None))
                 current = {}
-        # Refusal/recovery owns the stopped mission transaction, including writes a
-        # helper failed to fingerprint. Completed-run rollback still checks drift.
+        # Unknown bytes belong to this process only while handling its refusal.
+        # Earlier-run recovery must stash the live trees before using this plan.
+        # Completed-run rollback still checks drift.
         whole = row['kind'] == 'tree' and (
             (force and bool(row.get('writing'))) or
-            (data.get('state') != 'complete' and data.get('intent') != 'rollback'
+            (restore_unmarked and data.get('state') != 'complete' and data.get('intent') != 'rollback'
              and not row.get('writing')))
         written = row.get('written', {})
         row_changes = []
@@ -1614,12 +1617,21 @@ STASH_PREFIX = 'hard-exit-partial-'
 STASH_TEMP = 'hard-exit-stash-tmp'
 
 
-def stash_cut_off_trees(ctx, root, data):
-    """Before a hard-exit tree is restored from the backup, keep a copy of what is there now: one stash per attempt
+def stash_cut_off_trees(ctx, root, data, include_unmarked=False):
+    """Before an interrupted tree is restored from the backup, keep a copy of what is there now: one stash per attempt
     (named with the run id, numbered when an earlier attempt already left one). The copy is made under a temporary
     name and renamed into place only when complete, so an interrupted copy is never mistaken for a stash and a
     retry always keeps the operator's mission edits. Returns the stash folder, or None when there was nothing."""
-    rows = [row for row in hard_exit_rows(data) if (ctx.server / row['path']).is_dir()]
+    rows = []
+    for row in data['entries']:
+        if row['kind'] != 'tree' or not (row.get('writing') or include_unmarked):
+            continue
+        source = ctx.server / row['path']
+        if source.exists() and not source.is_dir():
+            raise Refused('stash_failed', 'stash_failed: live mission left untouched; expected a folder at ' +
+                          row['path'])
+        if source.is_dir():
+            rows.append(row)
     if not rows:
         return None
     for partial in root.glob(STASH_TEMP + '*'):
@@ -1635,12 +1647,21 @@ def stash_cut_off_trees(ctx, root, data):
             break
         number += 1
     temp = root / (STASH_TEMP + '-' + root.name)
-    for row in rows:
-        target = temp / row['path']
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(ctx.server / row['path'], target, ignore=ignore_persistence)
-    os.rename(temp, final)
-    ctx.say('Kept a copy of the cut-off mission folder before restoring it: %s' % shown(final))
+    try:
+        for row in rows:
+            target = temp / row['path']
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source = ctx.server / row['path']
+            before = tree_inventory(source)
+            shutil.copytree(source, target, ignore=ignore_persistence)
+            if tree_inventory(target) != before or tree_inventory(source) != before:
+                raise ValueError('mission changed while copying ' + row['path'])
+        os.rename(temp, final)
+    except (OSError, ValueError, ws.SyncError) as error:
+        raise Refused('stash_failed', 'stash_failed: live mission left untouched; ' + shown(error)) from error
+    ctx.say('Kept a copy of the %s mission folder before restoring it: %s' %
+            ('cut-off' if hard_exit_rows(data) else 'interrupted',
+             shown(final.relative_to(ctx.server).as_posix())))
     return final
 
 
@@ -1669,13 +1690,14 @@ def verify_restored_trees(ctx, root, data):
                       root.relative_to(ctx.server).as_posix())
 
 
-def rollback_run(ctx, root, data, force=False):
+def rollback_run(ctx, root, data, force=False, in_process=False):
+    recovering = not in_process and data['state'] != 'complete' and data.get('intent') != 'rollback'
     ws.write_json_atomic(journal_path(root), dict(data, state='rolling-back'))
     data['state'] = 'rolling-back'
     try:
-        changes = rollback_changes(ctx, root, data, force)
-        if force:
-            stash_cut_off_trees(ctx, root, data)
+        changes = rollback_changes(ctx, root, data, force, restore_unmarked=in_process or recovering)
+        if force or recovering:
+            stash_cut_off_trees(ctx, root, data, include_unmarked=recovering)
         for change in changes:
             restore_change(ctx, change)  # Stop at the first failed undo; keep all backups.
         if data.get('intent') != 'rollback':
@@ -3670,7 +3692,7 @@ def main(argv=None, out=None, input_fn=None):
         print('refused: %s: %s' % (getattr(error, 'code', 'error'), shown(error)), file=sys.stderr)
         if ctx.journal is not None and ctx.journal['state'] in ('active', 'rolling-back'):
             try:
-                rollback_run(ctx, ctx.backup_root, ctx.journal)
+                rollback_run(ctx, ctx.backup_root, ctx.journal, in_process=True)
             except (Refused, OSError, ValueError, ws.SyncError) as undo_error:
                 print('rollback stopped: %s\n%s' %
                       (shown(undo_error), describe_pending(ctx, ctx.backup_root, ctx.journal)), file=sys.stderr)
