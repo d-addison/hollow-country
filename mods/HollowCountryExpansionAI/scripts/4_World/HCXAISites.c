@@ -166,6 +166,7 @@ class HCXAISiteBase : Managed
     protected void HCSiteStageCost(string stage, int began)
     {
         int elapsed = TickCount(began);
+        if (elapsed < 40000) { return; }
         if (elapsed > m_HCTickHeavyTicks && m_HCTickHeavy.IndexOf(stage + "_") != 0)
         {
             m_HCTickHeavyTicks = elapsed;

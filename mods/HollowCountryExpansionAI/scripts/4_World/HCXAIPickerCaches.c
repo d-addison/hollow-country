@@ -63,12 +63,15 @@ modded class HCXAICacheRow
 
 modded class HCXAISiteDirector
 {
+    // Allow transient scan/save contention, but bound the hold on all endpoints.
+    static const int HC_SEED_MAX_VISITS = 30;
     protected int m_HCPickerCacheCursor;
     protected bool m_HCPickerCacheScanBlocked;
     protected string m_HCPickerCacheRefusal;
     protected string m_HCPickerCacheLabel;
     protected string m_HCSeedKey;
     protected int m_HCSeedStage;
+    protected int m_HCSeedVisits;
     protected int m_HCSeedCursor;
     protected bool m_HCSeedSource;
     protected vector m_HCSeedAt;
@@ -82,6 +85,16 @@ modded class HCXAISiteDirector
         if (m_HCPickerCacheRefusal == reason) { return; }
         m_HCPickerCacheRefusal = reason;
         Print("[HC Pickers] caches refused reason=" + reason + " runtime=PENDING");
+    }
+
+    override void Stop()
+    {
+        if (m_HCSeedKey != "")
+        {
+            Print("[HC Pickers] cache key=" + m_HCSeedKey + " outcome=seed_cancelled reason=stop");
+            this.HCPickerSeedCancel();
+        }
+        super.Stop();
     }
 
     override void StepCache()
@@ -110,7 +123,7 @@ modded class HCXAISiteDirector
         if (m_HCSeedKey != "")
         {
             this.HCPickerSeedContinue(survey);
-            this.HCSiteStageCost("cache_picker_" + m_HCPickerCacheLabel, began);
+            if (TickCount(began) >= 40000) { this.HCSiteStageCost("cache_picker_" + m_HCPickerCacheLabel, began); }
             return;
         }
         int endpoints = survey.Routes.Count() * 2;
@@ -119,7 +132,7 @@ modded class HCXAISiteDirector
         bool source = (m_HCPickerCacheCursor % 2) == 1;
         m_HCPickerCacheCursor++;
         this.HCPickerCacheStep(survey, route, source, now);
-        this.HCSiteStageCost("cache_picker_" + m_HCPickerCacheLabel, began);
+        if (TickCount(began) >= 40000) { this.HCSiteStageCost("cache_picker_" + m_HCPickerCacheLabel, began); }
     }
 
     EntityAI HCPickerFindCache(HCPickerSurvey survey, vector at, HCXAICacheRow row)
@@ -244,6 +257,7 @@ modded class HCXAISiteDirector
         }
         m_HCSeedKey = key;
         m_HCSeedStage = 1;
+        m_HCSeedVisits = 0;
         m_HCSeedCursor = m_HCPickerCacheCursor - 1;
         m_HCSeedSource = source;
         m_HCSeedAt = at;
@@ -256,6 +270,7 @@ modded class HCXAISiteDirector
     {
         m_HCSeedKey = "";
         m_HCSeedStage = 0;
+        m_HCSeedVisits = 0;
         m_HCSeedCursor = 0;
         m_HCSeedSource = false;
         m_HCSeedAt = vector.Zero;
@@ -264,8 +279,30 @@ modded class HCXAISiteDirector
         m_HCSeedMemo = null;
     }
 
+    protected void HCPickerSeedCancel()
+    {
+        HCXAICacheRow row = this.CacheRow(m_HCSeedKey);
+        // Before crate creation, use the existing cancel-after-intent rollback.
+        // Once its id is durable, retain seeding for adopt-without-stock recovery.
+        if (m_HCSeedStage == 1 && row && row.State == "seeding" && m_HCSeedMemo)
+        {
+            this.HCCacheSeedRevert(row, m_HCSeedMemo, m_HCSeedAdded);
+            this.HCQueueCaches();
+        }
+        this.HCPickerSeedClear();
+    }
+
     void HCPickerSeedContinue(HCPickerSurvey survey)
     {
+        m_HCSeedVisits++;
+        if (m_HCSeedVisits >= HC_SEED_MAX_VISITS)
+        {
+            Print("[HC Pickers] cache key=" + m_HCSeedKey + " outcome=seed_abandoned reason=visit_cap visits=" + m_HCSeedVisits.ToString());
+            // StepCache already advanced on the intent visit; do not skip twice.
+            m_HCPickerCacheCursor = m_HCSeedCursor + 1;
+            this.HCPickerSeedCancel();
+            return;
+        }
         m_HCPickerCacheLabel = "crate";
         if (m_HCSeedStage == 2) { m_HCPickerCacheLabel = "items"; }
         int routeIndex = m_HCSeedCursor / 2;
