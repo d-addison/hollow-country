@@ -346,7 +346,7 @@ class Activity:
             h, m, s = map(int, stamp.group(1, 2, 3))
             if h > 23 or m > 59 or s > 59:
                 return
-            clock = h * 3600 + m * 60 + s + float('0.' + (stamp[4] or '0'))
+            clock = h * 3600 + m * 60 + s + int(stamp[4] or 0) / 1000
             if self.previous_clock is not None:
                 delta = clock - self.previous_clock
                 if delta < -43200:

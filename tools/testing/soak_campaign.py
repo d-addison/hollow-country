@@ -105,7 +105,7 @@ UNREADABLE_POLLS = 20
 # The BattlEye launcher starts DayZ_x64 seconds after Start-Process returns (soak 178 attempt 5).
 PROCESS_APPEAR_SECONDS = 180
 APPEAR_POLL_SECONDS = 5
-EDITED_ALLOWED = {('mission', GAMEPLAY)}
+EDITED_ALLOWED = {('server', 'start-server.bat'), ('mission', GAMEPLAY)}
 CONNECT_ENABLED = 'Player connect enabled'
 # A script error before connect enabled means the soak can only fail; the shipped gate never compiles the test
 # addon, so its compile errors first show here (2026-11-23 soak 178: Unknown operator '%' in the test addon,
@@ -581,17 +581,18 @@ def server_mods(bat):
     return mods
 
 
-def test_bat(raw):
-    """A copy of start-server.bat that uses the test config, the profile copy and the test addon."""
+def test_bat(raw, *, addon_only=False):
+    """Append the test addon; campaigns also select the disposable config and profile."""
     text = raw.decode('utf-8')
     mods = server_mods(raw)
     if TEST_MOD in mods:
         raise Refused('start-server.bat already lists the test addon')
-    for token in ('-config=serverDZ.cfg', '-profiles=profiles '):
+    for token in (() if addon_only else ('-config=serverDZ.cfg', '-profiles=profiles ')):
         if text.count(token) != 1:
             raise Refused('start-server.bat has an unexpected launch line')
-    text = text.replace('-config=serverDZ.cfg', '-config=' + CFG_COPY)
-    text = text.replace('-profiles=profiles ', '-profiles=' + PROFILE_COPY + ' ')
+    if not addon_only:
+        text = text.replace('-config=serverDZ.cfg', '-config=' + CFG_COPY)
+        text = text.replace('-profiles=profiles ', '-profiles=' + PROFILE_COPY + ' ')
     before = '"-mod=' + ';'.join(mods) + '"'
     if text.count(before) != 1:
         raise Refused('start-server.bat -mod list is not a single quoted option')
@@ -1001,6 +1002,23 @@ class Stager:
         step.write_text(json.dumps(step_script, indent=1) + '\n', encoding='utf-8')
         return self.summary()
 
+    def stage_server_addon(self, addon_dir):
+        """R3: keep the candidate config/profile and append only the signed test addon."""
+        if self.load() is not None:
+            raise Refused('a staged test profile exists; run restore first')
+        self.mission = self.mission_dir()
+        # Validate every collision before recording or creating any installed file.
+        for rel in (TEST_MOD, BAT_COPY):
+            if (self.server / rel).exists() or (self.server / rel).is_symlink():
+                raise Refused(rel + ' exists and is not ours; move it away first')
+        bat = test_bat((self.server / 'start-server.bat').read_bytes(), addon_only=True)
+        self.receipt = {'schema': 1, 'roots': {k: str(v) for k, v in self.roots().items()},
+                        'created': [], 'edited': []}
+        self.save()
+        self._write_new('server', BAT_COPY, bat)
+        shutil.copytree(addon_dir, self._created('server', TEST_MOD, True))
+        self._edit('server', 'start-server.bat', lambda raw: bat)
+
     def summary(self):
         rows = [('server', 'profile folders copied to ' + PROFILE_COPY + ' (smoke fixtures, cellar marker, initial-spawn marker)'),
                 ('server', 'test config ' + CFG_COPY + ' (forage-season date, daytime, own storage instance)'),
@@ -1035,14 +1053,22 @@ class Stager:
             target.write_bytes(original)
             if sha(target.read_bytes()) != row['sha_before']:
                 raise Refused('restored bytes do not verify')
+        incomplete = []
         for row in reversed(receipt['created']):
             if (row['root'], row['rel']) not in CREATED_ALLOWED:
                 raise Refused('receipt names a path restore does not own; refused')
             target = roots[row['root']] / row['rel']
-            if target.is_dir() and not target.is_symlink():
-                shutil.rmtree(target)
-            elif target.exists() or target.is_symlink():
-                target.unlink()
+            try:
+                if target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                elif target.exists() or target.is_symlink():
+                    target.unlink()
+                if target.exists() or target.is_symlink():
+                    incomplete.append(row['rel'])
+            except OSError:
+                incomplete.append(row['rel'])
+        if incomplete:
+            raise Refused('scripted restore incomplete path=' + ','.join(incomplete))
         folder = self.mission / 'hollow-country-gameplay/gear'  # only an empty folder staging made
         with contextlib.suppress(OSError):
             if folder.is_dir() and not any(folder.iterdir()):

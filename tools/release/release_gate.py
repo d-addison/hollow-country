@@ -1,6 +1,7 @@
 """Fail-closed release evidence on one exact commit; native execution is lead-only."""
 import argparse
 import contextlib
+from datetime import datetime, timezone
 import io
 import json
 import math
@@ -46,6 +47,10 @@ SCRIPTED_JOIN_SECONDS = 600
 
 class Refused(ValueError):
     pass
+
+
+class ClientRefused(Refused):
+    """Client login evidence fails the client step even if noticed before activity."""
 
 
 GATE_ERRORS = (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError,
@@ -383,7 +388,7 @@ class ScriptedClient:
 
     Reuses tools.testing.soak_campaign (client_mods, the dependency parity check, client_arguments,
     WindowsHost.launch_client and its graceful stop) and tools.testing.test_addon (pack and sign). The
-    addon loads on the client only; the server runs the installed candidate unchanged. The addon, the
+    addon is staged on both sides through Stager for the scripted soak. The addon, the
     step file and the client profile live in one marked folder next to the server root, which restore
     removes once both client images are confirmed gone.
     """
@@ -408,6 +413,8 @@ class ScriptedClient:
         self.launched = False
         self.error = None
         self.run_id = None
+        self.build_hash = None
+        self.stager = self.campaign.Stager(self.server, self.client_root, self.folder / "server-staging", win=self.win)
 
     def ours(self):
         return (self.folder / SCRIPTED_MARKER).is_file()
@@ -417,13 +424,16 @@ class ScriptedClient:
             if not self.ours():
                 raise Refused('scripted client folder exists and is not ours; move it away first')
             self.require_gone()
+            if self.host.state(SERVER_IMAGE) != 'gone':
+                raise Refused('scripted restore requires stopped server')
             self.restore()
         script, _ = self.driver.build_r3()
         self.run_id = script['run_id']
-        mods = self.campaign.server_mods((self.server / 'start-server.bat').read_bytes())
-        paths = self.campaign.client_mods(mods, self.server, self.client_root / '!Workshop', Path)
-        self.campaign.require_dependency_parity(mods, self.server, paths, log=emit)
-        built = self.addon.build()
+        try:
+            built = self.addon.build()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            raise Refused('scripted test addon build failed (details withheld)') from None
+        self.build_hash = built['sha256']
         self.folder.mkdir()
         (self.folder / SCRIPTED_MARKER).write_text('release_gate scripted client\n', encoding='utf-8')
         addon = self.folder / self.campaign.TEST_MOD
@@ -431,9 +441,18 @@ class ScriptedClient:
         step = self.profile / self.campaign.STEP_REL
         step.parent.mkdir(parents=True)
         step.write_text(json.dumps(script, indent=1) + '\n', encoding='utf-8')
+        emit('scripted client: staged run=%s steps=%d' % (self.run_id, len(script['steps'])))
+
+    def stage_server(self):
+        if self.host.state(SERVER_IMAGE) != 'gone':
+            raise Refused('scripted staging requires stopped server')
+        mods = self.campaign.server_mods((self.server / 'start-server.bat').read_bytes())
+        paths = self.campaign.client_mods(mods, self.server, self.client_root / '!Workshop', Path)
+        self.campaign.require_dependency_parity(mods, self.server, paths, log=emit)
+        addon = self.folder / self.campaign.TEST_MOD
         self.arguments = self.campaign.client_arguments([self.win(path) for path in paths] + [self.win(addon)],
                                                         self.win(self.profile))
-        emit('scripted client: staged run=%s steps=%d mods=%d' % (self.run_id, len(script['steps']), len(paths) + 1))
+        self.stager.stage_server_addon(addon)
 
     def start(self, profiles, before):
         """Launch the client from a watcher once the fresh server RPT says connect enabled."""
@@ -487,7 +506,7 @@ class ScriptedClient:
                               ','.join('%s=%s' % row for row in sorted(states.items())))
             time.sleep(STOP_POLL_SECONDS)
 
-    def stop(self):
+    def stop(self, *, restore=True):
         """Graceful client close (the soak campaign's CloseMainWindow path), then restore."""
         self.halt.set()
         if self.thread is not None:
@@ -497,11 +516,21 @@ class ScriptedClient:
         if self.launched or self.states()[self.campaign.CLIENT_IMAGE] != 'gone':
             self.host.stop(self.campaign.CLIENT_IMAGE)
         self.require_gone()
-        self.restore()
+        if restore:
+            self.restore()
 
     def restore(self):
         if self.folder.exists() and self.ours():
-            shutil.rmtree(self.folder)
+            self.require_gone()
+            if self.host.state(SERVER_IMAGE) != 'gone':
+                raise Refused('scripted restore requires stopped server')
+            self.stager.restore(log=emit)
+            try:
+                shutil.rmtree(self.folder)
+            except OSError:
+                raise Refused('scripted restore incomplete path=' + SCRIPTED_FOLDER) from None
+            if self.folder.exists():
+                raise Refused('scripted restore incomplete path=' + SCRIPTED_FOLDER)
 
 
 class NativeSteps:
@@ -519,6 +548,7 @@ class NativeSteps:
         self.boot_soak = None
         self.warnings = []
         self.texture_roots = None
+        self.evidence = {}
 
     def scripted_client(self):
         from tools.testing import soak_campaign
@@ -591,16 +621,20 @@ class NativeSteps:
         return path
 
     def stop(self):
-        # Client first (it would only log a lost connection), then the server; restore follows the client.
+        # Close the client, stop the server gracefully, then restore the staged files.
         failure = None
         if self.scripted is not None:
             try:
-                self.scripted.stop()
-                self.scripted = None
+                self.scripted.stop(restore=False)
             except GATE_ERRORS as error:
                 failure = error
         self.stop_server()
+        if self.scripted is not None and failure is None:
+            self.scripted.restore()
+            self.scripted = None
         if self.boot_rpt is not None:
+            if self.boot_soak is not None:
+                self.evidence['soak_duration_seconds'] = rpt_summary.soak_span(self.boot_rpt)
             post_stop_check(self.boot_rpt, soak_minutes=self.boot_soak)
             self.boot_rpt = None
         if failure is not None:
@@ -633,7 +667,33 @@ class NativeSteps:
                 time.sleep(min(STOP_POLL_SECONDS, remaining))
         raise Refused('graceful server stop could not be verified; operator intervention required')
 
+    def prepare_scripted(self):
+        if client_mode(self.args) == 'scripted' and self.scripted is None:
+            self.scripted = self.scripted_client()
+            self.scripted.stage()  # build/sign refusal precedes any install
+
+    def baseline_world(self):
+        from tools.testing.soak_campaign import Stager, default_linux
+        if winproc.process_state(SERVER_IMAGE) != 'gone':
+            raise Refused('upgrade world baseline move refused')
+        mission = Stager(default_linux(self.args.server_root), None).mission_dir()
+        world = mission / 'storage_1'
+        saved = None
+        if world.exists() or world.is_symlink():
+            stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+            saved = world.with_name('storage_1.pre-r3-' + stamp)
+            try:
+                if saved.exists():
+                    raise OSError('collision')
+                world.rename(saved)
+            except OSError:
+                raise Refused('upgrade world baseline move refused') from None
+        emit('upgrade world origin=previous_bundle fresh=storage_1 moved_aside=' +
+             (saved.name if saved else 'none'))
+        return world
+
     def upgrade(self):
+        self.prepare_scripted()
         if getattr(self.args, 'previous_release', None):
             self.args.previous_bundle = previous_release(self.args.previous_release)
         if not self.args.previous_bundle:
@@ -646,21 +706,30 @@ class NativeSteps:
             self.install(self.args.previous_bundle)
         except Refused as error:
             raise Refused('upgrade previous-install-refused reason=' + str(error)) from None
+        world = self.baseline_world()
         self.boot(self.args.previous_bundle, 1, startup_only=True)
-        self.stop()
+        self.stop_server()
+        post_stop_check(self.boot_rpt)
+        self.boot_rpt = None
+        if not world.is_dir() or not any(path.is_file() for path in world.rglob('*')):
+            raise Refused('upgrade previous world save unavailable')
         self.install(self.args.bundle)
         self.boot(self.args.bundle, 1, startup_only=True)
-        self.stop()
+        self.stop_server()
+        post_stop_check(self.boot_rpt)
+        self.boot_rpt = None
 
     def soak(self):
         if client_mode(self.args) == 'scripted':
-            self.scripted = self.scripted_client()
-            self.scripted.stage()  # before install: a refused build or dependency mismatch fails early
+            self.prepare_scripted()
             self.client_dir = self.scripted.profile
         else:
             self.client_dir = self.args.client_profiles or client_profiles()
         self.client_before = set(self.client_dir.glob('*.RPT'))
         self.install(self.args.bundle)
+        if self.scripted is not None:
+            self.scripted.stage_server()
+            self.evidence.update(server='candidate+test_addon', test_addon_sha256=self.scripted.build_hash)
         emit(self.checklist())
         if self.scripted is not None:
             self.scripted.start(self.args.profiles, set(self.args.profiles.glob('*.RPT')))
@@ -672,6 +741,13 @@ class NativeSteps:
             self.client_rpt = fresh.pop()
 
     def activity(self):
+        # Preserve the numeric kick signal without printing the player's identity or PBO path.
+        for path in (self.rpt, self.client_rpt):
+            if path is not None and Path(path).is_file():
+                for raw in rpt_summary.lines(path):
+                    kick = re.search(r'kicked from server:\s*([0-9]{1,5})\b', raw, re.I)
+                    if kick:
+                        raise ClientRefused('client kicked code=' + kick[1])
         if self.client_rpt is None:
             raise Refused('fresh client RPT required during soak')
         evidence_dir = getattr(self.args, 'activity_evidence', None)
@@ -763,8 +839,11 @@ def run_gate(args, steps=None):
                     verdict['cleanup_reason'] = failure_reason(error)
         verdict['passed'] = True
     except GATE_ERRORS as error:
-        verdict['failed_step'] = current
+        verdict['failed_step'] = 'client' if isinstance(error, ClientRefused) else current
         verdict['reason'] = failure_reason(error)
+    evidence = getattr(steps, 'evidence', None)
+    if isinstance(evidence, dict):
+        verdict.update(evidence)
     warnings = getattr(steps, 'warnings', None)
     if isinstance(warnings, list):
         verdict['warnings'] = sorted(set(warnings))

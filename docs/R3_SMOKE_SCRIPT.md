@@ -609,3 +609,27 @@ is applied (HCFactionConflict.HCFixtureJournalHolds), and the driver stands 60 s
 two fixtures never share a place. The fixture id clears once fixture_journal_applied prints. Accepted deviation
 from I1: the territory loop's `fixtureFinishPending` predicate (HFC:267-268) touches the production path for the
 fixture id only.
+
+## Scripted R3 staging and upgrade baseline (#385)
+
+`release_gate --client-mode scripted` builds and signs the dev-only test addon before
+installing either bundle. After the candidate install, it uses `soak_campaign.Stager`
+to stage `@HollowCountryTest` and `BAT_COPY`, backing up `start-server.bat` before
+using that launch line. The server keeps the candidate config, profile and exact
+mod order, with only the test addon appended. Human mode does not stage this addon.
+The verdict records `server=candidate+test_addon`, `test_addon_sha256` and the measured
+`soak_duration_seconds` after graceful shutdown. Client dependency parity is checked
+against the installed candidate. Restore runs only after both processes are gone;
+failed cleanup retains the receipt for recovery on the next invocation.
+
+Before booting the previous bundle, the gate moves any mission `storage_1` to
+`storage_1.pre-r3-<UTC timestamp>` without deleting it. A failed move refuses before
+boot. The previous bundle creates and saves the new world, then the candidate boots
+that same world. The gate prints `upgrade world origin=previous_bundle` and the
+preserved sibling name (or `none` when there was no existing world).
+
+The lead must run the native scripted R3 gate on the next rc and retain evidence of
+`-> GAME LOADED` for a non-server identity, `[HC Driver]` step lines, measured soak
+duration and census `unclassified=0` on a clean soak. Also verify the saved-world
+upgrade and byte-identical candidate restoration. Offline fakes do not establish
+DayZ behaviour or multiplayer acceptance.
