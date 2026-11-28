@@ -1865,6 +1865,13 @@
     "code:HCWorkBudget.c"
    ]
   },
+  "WorldSaves/prior_from_memo": {
+   "phase": "idle",
+   "how": [
+    "timer:5m",
+    "code:HCWorkBudget.c"
+   ]
+  },
   "WreckSalvage/part_created": {
    "phase": "actions",
    "how": [
