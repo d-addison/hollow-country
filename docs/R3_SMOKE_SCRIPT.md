@@ -615,9 +615,32 @@ fixture id only.
 `release_gate --client-mode scripted` builds and signs the dev-only test addon before
 installing either bundle. After the candidate install, it uses `soak_campaign.Stager`
 to stage `@HollowCountryTest` and `BAT_COPY`, backing up `start-server.bat` before
-using that launch line. The server keeps the candidate config, profile and exact
-mod order, with only the test addon appended. Human mode does not stage this addon.
-The verdict records `server=candidate+test_addon`, `test_addon_sha256` and the measured
+using that launch line. The server keeps the candidate config and mod order, with the test addon appended.
+R3 edits `profiles/HollowCountry/settings.json` in place to set only
+`EnableSmokeFixtures=true`; it does not stage `FortifyBreachSeconds`. The receipt holds
+an original byte backup. Restore puts those bytes back even if the server rewrites
+the staged settings, printing one line naming the changed path. Missing settings or
+a non-object JSON value refuses before staging. Human and non-scripted runs stage nothing.
+
+After the map, inventory and admin menus, before either `enter` step, the driver runs:
+
+1. `admin fx_food`, then stand 5 s: creates pack `_DON` food after startup through the
+   existing fixture, serving `FoodCompat/food_compat_guard`.
+2. `admin fx_ce_gun`, then stand 10 s: requests four vanilla AKMs through
+   `GetCEApi().SpawnEntity` near the admin (8–15 m), serving `GunPile/piles-placed`.
+   Only the real CE creation hook may enqueue piles; the fixture never credits uses.
+
+Require `[HC Fixture] cmd=fx_ce_gun fixture=1 result=ok`, then
+`[HC Loot] gun pile enqueue_entry`, plus positive `[HC Use]` counts for
+`module=GunPile feature=piles-placed` and `module=FoodCompat feature=food_compat_guard`.
+A successful void CE request alone does not prove spawning or hook execution. If the
+hook never fires, retain the INERT failure for the lead; do not bypass it. Fixtures
+off refuses with `EnableSmokeFixtures-off`; no spot refuses with `no-spot-8-15m`;
+absent pack food retains `food-pack-absent` and the disabled FoodCompat has no row.
+No fixture moves the admin.
+
+The verdict records `server=candidate+test_addon`,
+`staged_settings=EnableSmokeFixtures`, `test_addon_sha256` and the measured
 `soak_duration_seconds` after graceful shutdown. Client dependency parity is checked
 against the installed candidate. Restore runs only after both processes are gone;
 failed cleanup retains the receipt for recovery on the next invocation.

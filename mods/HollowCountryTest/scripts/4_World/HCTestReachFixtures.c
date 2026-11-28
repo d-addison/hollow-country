@@ -3,10 +3,11 @@
 // a player action would, logs fixture=1, and the real HC code then counts on its own. No counter
 // is bumped, faked or credited here; no player is moved. Server side only, honours
 // EnableSmokeFixtures (HCAdminFixtures.HCEnabled); one object set per fixture (a repeat call
-// deletes only the objects this provider created, held weakly). The one-shot kill fixture instead
+// deletes only the objects this provider created, held weakly). CE-spawned guns stay CE-owned.
+// The one-shot kill fixture instead
 // kills one existing site-patrol member through native health; it never deletes or stops the patrol.
 // Commands: fx_animal (OptionalPacks/animal_seen), fx_food (FoodCompat/food_compat_guard),
-// fx_cooking (CookingCompat/cooking_dish_cooked), fx_kit_place and fx_kit_refuse
+// fx_ce_gun (GunPile/piles-placed), fx_cooking (CookingCompat/cooking_dish_cooked), fx_kit_place and fx_kit_refuse
 // (Fortify/fortify_placed and fortify_refused), fx_barricade (Fortify/barricade_breached),
 // fx_melee (Melee/hit_processed, wall_veto, parity_probe, zombie-hit-bonuses), fx_shoot
 // (retired: refuses; a world-weapon Weapon.Fire crashed the server natively in soak 201),
@@ -65,7 +66,7 @@ class HCTestReachFixtures : HCAdminFixtureProvider
 
     static bool HCOwns(string command)
     {
-        if (command == "fx_animal" || command == "fx_food" || command == "fx_cooking") { return true; }
+        if (command == "fx_animal" || command == "fx_food" || command == "fx_ce_gun" || command == "fx_cooking") { return true; }
         if (command == "fx_kit_place" || command == "fx_kit_refuse") { return true; }
         if (command == "fx_barricade" || command == "fx_melee" || command == "fx_shoot") { return true; }
         if (command == "fx_shoot_held" || command == "fx_door_press" || command == "fx_die") { return true; }
@@ -90,6 +91,7 @@ class HCTestReachFixtures : HCAdminFixtureProvider
                     if (command == "fx_site_patrol_kill") { done = HCSitePatrolKill(pos, reason); }
                     if (command == "fx_animal") { done = HCAnimal(pos, reason, created); }
                     if (command == "fx_food") { done = HCFood(pos, reason, created); }
+                    if (command == "fx_ce_gun") { done = HCCEGun(pos, reason, created); }
                     if (command == "fx_cooking") { done = HCCooking(pos, reason, created); }
                     if (command == "fx_kit_place") { done = HCKit(pos, true, reason, created); }
                     if (command == "fx_kit_refuse") { done = HCKit(pos, false, reason, created); }
@@ -111,7 +113,7 @@ class HCTestReachFixtures : HCAdminFixtureProvider
 
     override void HCFixtureKit(array<string> lines)
     {
-        array<string> commands = {"fx_animal", "fx_food", "fx_cooking", "fx_kit_place", "fx_kit_refuse", "fx_barricade", "fx_melee", "fx_shoot", "fx_shoot_held", "fx_door_press", "fx_die", "fx_car_zeds", "fx_site_patrol_kill", "fx_site_clear"};
+        array<string> commands = {"fx_animal", "fx_food", "fx_ce_gun", "fx_cooking", "fx_kit_place", "fx_kit_refuse", "fx_barricade", "fx_melee", "fx_shoot", "fx_shoot_held", "fx_door_press", "fx_die", "fx_car_zeds", "fx_site_patrol_kill", "fx_site_clear"};
         string value = "0";
         string why = "EnableSmokeFixtures-off";
         if (HCAdminFixtures.HCEnabled())
@@ -255,9 +257,11 @@ class HCTestReachFixtures : HCAdminFixtureProvider
 
     protected bool HCSpot(vector origin, float minRadius, float maxRadius, out vector spot)
     {
+        int ring;
         for (int attempt = 0; attempt < 12; attempt++)
         {
-            int ring = attempt % 4;
+            ring = attempt;
+            while (ring >= 4) { ring -= 4; }
             float radius = minRadius + (maxRadius - minRadius) * ring / 3.0;
             float angle = attempt * 2.399963;
             vector candidate = origin + Vector(Math.Cos(angle) * radius, 0, Math.Sin(angle) * radius);
@@ -313,6 +317,27 @@ class HCTestReachFixtures : HCAdminFixtureProvider
         reason = "food-create-refused";
         if (!m_Food) { return false; }
         reason = "food-set;init-temperature-guard-runs";
+        return true;
+    }
+
+    // ---- fx_ce_gun ----------------------------------------------------------------------
+    // Vanilla AKM has Mag_AKM_30Rnd / Ammo_762x39 and no refused special-family ancestor.
+    // Native CentralEconomy.c:456 SpawnEntity is void: ok means the CE request ran, not
+    // proof of creation or a pile. Only the real Weapon_Base.EEOnCECreate hook may enqueue.
+    // Four guns exercise the normal 0.75 pile chance. The 1 m CE radius stays 8-15 m away.
+    protected bool HCCEGun(vector pos, out string reason, out string created)
+    {
+        vector spot;
+        CEApi economy = GetCEApi();
+        created = "AKM";
+        reason = "ce-unavailable";
+        if (!economy) { return false; }
+        reason = "gun-class-absent";
+        if (!GetGame().ConfigIsExisting("CfgWeapons AKM")) { return false; }
+        reason = "no-spot-8-15m";
+        if (!HCSpot(pos, 9, 14, spot)) { return false; }
+        GetCEApi().SpawnEntity(created, spot, 1, 4);
+        reason = "ce-spawn-requested;count=4";
         return true;
     }
 
