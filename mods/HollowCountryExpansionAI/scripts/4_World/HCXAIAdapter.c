@@ -23,6 +23,12 @@ class HCXAIAdapter extends HCModule
     protected bool m_CaravanRequested;
     protected ref HCWorkBudget m_AdjunctWork = new HCWorkBudget;
     protected int m_AdjunctCursor;
+    protected ref HCStepTimer m_TickSteps;
+    protected int m_StepAdmit;
+    protected int m_StepSites;
+    protected int m_StepCamp;
+    protected int m_StepCaravan;
+    protected int m_StepEncounters;
     protected ref map<string, int> m_StagePeaks = new map<string, int>;
     // Admission: the adapter admits itself as soon as the bridge is up (HCServer.Start ran). It never
     // waits for Expansion READY: every provider call is gated by HCXExpansionBridge.HCGate and refuses
@@ -64,6 +70,12 @@ class HCXAIAdapter extends HCModule
         if (!GetGame() || !GetGame().IsServer()) { return; }
         m_AdjunctCursor = 0;
         m_StagePeaks.Clear();
+        m_TickSteps = new HCStepTimer("optional-expansion-human-ai");
+        m_StepAdmit = m_TickSteps.HCDefine("admit");
+        m_StepSites = m_TickSteps.HCDefine("sites");
+        m_StepCamp = m_TickSteps.HCDefine("camp");
+        m_StepCaravan = m_TickSteps.HCDefine("caravan");
+        m_StepEncounters = m_TickSteps.HCDefine("encounters");
         m_ReadinessStarted = GetGame().GetTickTime();
         m_ReadinessProbeAfter = 0;
         m_ReadinessDependency = "";
@@ -227,17 +239,29 @@ class HCXAIAdapter extends HCModule
     override void OnTick(float deltaTime)
     {
         if (!GetGame() || !GetGame().IsServer()) { return; }
+        int tickBegan = TickCount(0);
+        int began = tickBegan;
         this.HCAdmitStep();
-        if (!m_Admitted) { return; }
+        int ticks = TickCount(began);
+        m_TickSteps.HCAdd(m_StepAdmit, ticks);
+        if (ticks >= 40000) { m_TickSteps.HCItem("admit", ticks); }
+        if (!m_Admitted)
+        {
+            m_TickSteps.HCEndTick(TickCount(tickBegan));
+            return;
+        }
         // Keep the site's maintenance priority. After a long native call, yield
         // adjunct work rather than adding it to the same module tick. A retained
         // round-robin cursor prevents a costly adjunct starving the next one.
         // Stop starting adjunct stages at 12 ms, leaving 4 ms of the 16 ms
         // target for the final stage. Atomic native work can still exceed it.
         m_AdjunctWork.HCReset(3, 12);
-        int began = TickCount(0);
+        began = TickCount(0);
         int moduleBegan = began;
         if (m_Sites) { m_Sites.Step(); }
+        ticks = TickCount(began);
+        m_TickSteps.HCAdd(m_StepSites, ticks);
+        if (ticks >= 40000 && m_Sites) { m_TickSteps.HCItem("sites:" + m_Sites.HCTickHeavy(), ticks); }
         this.HCStageCost("sites", began);
         for (int step = 0; step < 3; step++)
         {
@@ -248,20 +272,30 @@ class HCXAIAdapter extends HCModule
             if (stage == 0)
             {
                 if (m_CampRoutine) { m_CampRoutine.Step(); }
+                ticks = TickCount(began);
+                m_TickSteps.HCAdd(m_StepCamp, ticks);
+                if (ticks >= 40000) { m_TickSteps.HCItem("camp", ticks); }
                 this.HCStageCost("camp", began);
             }
             else if (stage == 1)
             {
                 if (m_Caravan) { m_Caravan.Step(); this.HCDropCaravanHandles(); }
                 this.HCPublishCaravanStatus(false);
+                ticks = TickCount(began);
+                m_TickSteps.HCAdd(m_StepCaravan, ticks);
+                if (ticks >= 40000) { m_TickSteps.HCItem("caravan", ticks); }
                 this.HCStageCost("caravan", began);
             }
             else
             {
                 if (m_Encounters) { m_Encounters.Step(); this.HCRefreshReadiness(); }
+                ticks = TickCount(began);
+                m_TickSteps.HCAdd(m_StepEncounters, ticks);
+                if (ticks >= 40000) { m_TickSteps.HCItem("encounters", ticks); }
                 this.HCStageCost("encounters", began);
             }
         }
+        m_TickSteps.HCEndTick(TickCount(tickBegan));
     }
     override void OnStop()
     {

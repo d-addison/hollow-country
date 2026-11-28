@@ -63,9 +63,21 @@ modded class HCXAICacheRow
 
 modded class HCXAISiteDirector
 {
+    // Allow transient scan/save contention, but bound the hold on all endpoints.
+    static const int HC_SEED_MAX_VISITS = 30;
     protected int m_HCPickerCacheCursor;
     protected bool m_HCPickerCacheScanBlocked;
     protected string m_HCPickerCacheRefusal;
+    protected string m_HCPickerCacheLabel;
+    protected string m_HCSeedKey;
+    protected int m_HCSeedStage;
+    protected int m_HCSeedVisits;
+    protected int m_HCSeedCursor;
+    protected bool m_HCSeedSource;
+    protected vector m_HCSeedAt;
+    protected bool m_HCSeedExisting;
+    protected bool m_HCSeedAdded;
+    protected ref HCXAICacheRowMemo m_HCSeedMemo;
 
     // One log line per distinct refusal, never one per step.
     void HCPickerCacheRefused(string reason)
@@ -75,9 +87,23 @@ modded class HCXAISiteDirector
         Print("[HC Pickers] caches refused reason=" + reason + " runtime=PENDING");
     }
 
+    override void Stop()
+    {
+        if (m_HCSeedKey != "")
+        {
+            Print("[HC Pickers] cache key=" + m_HCSeedKey + " outcome=seed_cancelled reason=stop");
+            this.HCPickerSeedCancel();
+        }
+        super.Stop();
+    }
+
     override void StepCache()
     {
+        int began = TickCount(0);
         super.StepCache();
+        int siteTicks = TickCount(began);
+        this.HCSiteStageCost("cache_sites", began);
+        if (siteTicks >= 40000) { return; }
         if (!GetGame() || !GetGame().IsServer() || !m_Caches || !m_Policy || !HCPickers.Get()) { return; }
         HCScavengeTrip trip = HCPickers.Get().HCTrip();
         if (!trip || !trip.m_IO || !trip.m_IO.Survey || !trip.m_Ready) { return; }
@@ -92,12 +118,21 @@ modded class HCXAISiteDirector
         int now = HCXExpansionBridge.HCGetTimestamp();
         if (now < 0) { return; }
         if (!HCServer.HCTickWork().HCTakeAISlice(HCUnitBudget.HC_AI_PICKER_CACHE, HCUnitBudget.HC_WORK_AI_SITES, 1)) { return; }
+        began = TickCount(0);
+        m_HCPickerCacheLabel = "scan";
+        if (m_HCSeedKey != "")
+        {
+            this.HCPickerSeedContinue(survey);
+            if (TickCount(began) >= 40000) { this.HCSiteStageCost("cache_picker_" + m_HCPickerCacheLabel, began); }
+            return;
+        }
         int endpoints = survey.Routes.Count() * 2;
         if (m_HCPickerCacheCursor >= endpoints) { m_HCPickerCacheCursor = 0; }
         HCPickerRoute route = survey.Routes[m_HCPickerCacheCursor / 2];
         bool source = (m_HCPickerCacheCursor % 2) == 1;
         m_HCPickerCacheCursor++;
         this.HCPickerCacheStep(survey, route, source, now);
+        if (TickCount(began) >= 40000) { this.HCSiteStageCost("cache_picker_" + m_HCPickerCacheLabel, began); }
     }
 
     EntityAI HCPickerFindCache(HCPickerSurvey survey, vector at, HCXAICacheRow row)
@@ -166,11 +201,13 @@ modded class HCXAISiteDirector
         if (action == "refill" && source && items > 0) { action = "adopt"; }
         if (action == "seed" || action == "refill")
         {
+            m_HCPickerCacheLabel = "intent";
             this.HCPickerSeedCache(survey, key, at, source, row, crate, now);
             return;
         }
         if (action == "adopt")
         {
+            m_HCPickerCacheLabel = "adopt";
             row.State = "seeded";
             row.HCPickerCrateId = HCSearchSupplyRegistry.PersistentId(crate);
             this.SaveCaches();
@@ -178,6 +215,7 @@ modded class HCXAISiteDirector
         }
         if (action == "mark-looted")
         {
+            m_HCPickerCacheLabel = "looted";
             row.State = "looted";
             row.LootedAt = now;
             row.NextRefillAt = HCXAISiteRules.RefillAt(now, survey.CacheCooldownSeconds);
@@ -217,19 +255,118 @@ modded class HCXAISiteDirector
             Print("[HC Pickers] cache key=" + key + " outcome=seed_refused reason=cache_intent_unsaved runtime=PENDING");
             return;
         }
-        if (!crate)
+        m_HCSeedKey = key;
+        m_HCSeedStage = 1;
+        m_HCSeedVisits = 0;
+        m_HCSeedCursor = m_HCPickerCacheCursor - 1;
+        m_HCSeedSource = source;
+        m_HCSeedAt = at;
+        m_HCSeedExisting = existing;
+        m_HCSeedAdded = wasAdded;
+        m_HCSeedMemo = memo;
+    }
+
+    protected void HCPickerSeedClear()
+    {
+        m_HCSeedKey = "";
+        m_HCSeedStage = 0;
+        m_HCSeedVisits = 0;
+        m_HCSeedCursor = 0;
+        m_HCSeedSource = false;
+        m_HCSeedAt = vector.Zero;
+        m_HCSeedExisting = false;
+        m_HCSeedAdded = false;
+        m_HCSeedMemo = null;
+    }
+
+    protected void HCPickerSeedCancel()
+    {
+        HCXAICacheRow row = this.CacheRow(m_HCSeedKey);
+        // Before crate creation, use the existing cancel-after-intent rollback.
+        // Once its id is durable, retain seeding for adopt-without-stock recovery.
+        if (m_HCSeedStage == 1 && row && row.State == "seeding" && m_HCSeedMemo)
         {
-            crate = EntityAI.Cast(GetGame().CreateObjectEx(survey.CacheClass, at, ECE_SETUP | ECE_CREATEPHYSICS | ECE_KEEPHEIGHT | ECE_NOLIFETIME));
-            HCGroundSnap.Snap(crate);
-            // Movable crates keep native item pathgraph behaviour; forcing a
-            // static obstacle here would leave it behind after a player moves it.
+            this.HCCacheSeedRevert(row, m_HCSeedMemo, m_HCSeedAdded);
+            this.HCQueueCaches();
         }
-        if (!crate || !crate.GetInventory()) { return; }
-        row.HCPickerCrateId = HCSearchSupplyRegistry.PersistentId(crate);
-        if (row.HCPickerCrateId == "" || !this.SaveCaches()) { return; }
+        this.HCPickerSeedClear();
+    }
+
+    void HCPickerSeedContinue(HCPickerSurvey survey)
+    {
+        m_HCSeedVisits++;
+        if (m_HCSeedVisits >= HC_SEED_MAX_VISITS)
+        {
+            Print("[HC Pickers] cache key=" + m_HCSeedKey + " outcome=seed_abandoned reason=visit_cap visits=" + m_HCSeedVisits.ToString());
+            // StepCache already advanced on the intent visit; do not skip twice.
+            m_HCPickerCacheCursor = m_HCSeedCursor + 1;
+            this.HCPickerSeedCancel();
+            return;
+        }
+        m_HCPickerCacheLabel = "crate";
+        if (m_HCSeedStage == 2) { m_HCPickerCacheLabel = "items"; }
+        int routeIndex = m_HCSeedCursor / 2;
+        string key = m_HCSeedKey;
+        HCPickerRoute route;
+        if (routeIndex >= 0 && routeIndex < survey.Routes.Count()) { route = survey.Routes[routeIndex]; }
+        string routeKey;
+        if (route)
+        {
+            routeKey = route.SiteId + ":picker-home";
+            if (m_HCSeedSource) { routeKey = route.SiteId + ":picker-source"; }
+        }
+        if (!route || routeKey != key)
+        {
+            Print("[HC Pickers] cache key=" + key + " outcome=seed_abandoned reason=seed_route_changed runtime=PENDING");
+            this.HCPickerSeedClear();
+            return;
+        }
+        HCXAICacheRow row = this.CacheRow(key);
+        if (!row || row.State != "seeding")
+        {
+            Print("[HC Pickers] cache key=" + key + " outcome=seed_abandoned reason=seed_row_changed runtime=PENDING");
+            this.HCPickerSeedClear();
+            return;
+        }
+        EntityAI crate = this.HCPickerFindCache(survey, m_HCSeedAt, row);
+        if (m_HCPickerCacheScanBlocked) { return; }
+        if (m_HCSeedStage == 1)
+        {
+            if (this.HCCacheSaveBusy(key)) { return; }
+            if (!crate && (this.HCPickerCacheNear(survey, route) || this.HCPickerCustody(route)))
+            {
+                this.HCCacheSeedRevert(row, m_HCSeedMemo, m_HCSeedAdded);
+                this.HCQueueCaches();
+                Print("[HC Pickers] cache key=" + key + " outcome=seed_cancelled reason=player_near runtime=PENDING");
+                this.HCPickerSeedClear();
+                return;
+            }
+            if (!crate)
+            {
+                crate = EntityAI.Cast(GetGame().CreateObjectEx(survey.CacheClass, m_HCSeedAt, ECE_SETUP | ECE_CREATEPHYSICS | ECE_KEEPHEIGHT | ECE_NOLIFETIME));
+                HCGroundSnap.Snap(crate);
+                // Movable crates keep native item pathgraph behaviour; forcing a
+                // static obstacle here would leave it behind after a player moves it.
+            }
+            if (!crate || !crate.GetInventory())
+            {
+                Print("[HC Pickers] cache key=" + key + " outcome=seed_failed reason=container_create_failed runtime=PENDING");
+                this.HCPickerSeedClear();
+                return;
+            }
+            row.HCPickerCrateId = HCSearchSupplyRegistry.PersistentId(crate);
+            if (row.HCPickerCrateId == "" || !this.SaveCaches())
+            {
+                this.HCPickerSeedClear();
+                return;
+            }
+            m_HCSeedStage = 2;
+            return;
+        }
+        if (!crate) { this.HCPickerSeedClear(); return; }
         int created = 0;
         // Existing empty source can refill only on the recorded cooldown path.
-        if (source && (!existing || row.Lifecycle > 1))
+        if (m_HCSeedSource && (!m_HCSeedExisting || row.Lifecycle > 1))
         {
             for (int seedIndex = 0; seedIndex < survey.CacheLoot.Count(); seedIndex++)
             {
@@ -244,9 +381,11 @@ modded class HCXAISiteDirector
             }
         }
         row.State = "seeded";
-        this.SaveCaches();
+        this.HCQueueCaches();
         string receipt = "[HC Pickers] cache key=" + key + " outcome=seeded lifecycle=" + row.Lifecycle.ToString();
         Print(receipt + " attempts=" + created.ToString() + " runtime=PENDING");
+        HCModuleReadiness.HCUse("optional-expansion-human-ai", "picker_seed_phased");
+        this.HCPickerSeedClear();
     }
 
 }

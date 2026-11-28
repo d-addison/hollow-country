@@ -143,6 +143,10 @@ class HCXAISiteBase : Managed
     protected float m_RingDegrees;
     protected int m_Ticks;
     protected int m_RunStage;
+    protected string m_HCTickHeavy;
+    protected int m_HCTickHeavyTicks;
+    protected int m_WaitStage;
+    protected ref HCXAISiteAdmission m_WaitAdmission;
     protected int m_TransientCursor;
     protected bool m_LocalityAdmissionTurn = true;
     protected int m_RingNextProbeMs;
@@ -162,10 +166,24 @@ class HCXAISiteBase : Managed
     protected void HCSiteStageCost(string stage, int began)
     {
         int elapsed = TickCount(began);
+        // The heaviest label is tracked for every stage (the int compare runs first, so the prefix
+        // string is built only when a stage beats the current heaviest): a >= 4 ms tick made of
+        // smaller stages still names its slowest stage. Peaks and prints stay above the threshold.
+        if (elapsed > m_HCTickHeavyTicks && m_HCTickHeavy.IndexOf(stage + "_") != 0)
+        {
+            m_HCTickHeavyTicks = elapsed;
+            m_HCTickHeavy = stage;
+        }
+        if (elapsed < 40000) { return; }
         int peak;
         if (m_SiteStagePeaks.Find(stage, peak) && elapsed <= peak) { return; }
         m_SiteStagePeaks.Set(stage, elapsed);
         if (elapsed >= 40000) { Print("[HC Expansion AI] site_stage=" + stage + " ticks_max=" + elapsed.ToString() + " runtime=PENDING"); }
+    }
+    string HCTickHeavy()
+    {
+        if (m_HCTickHeavy == "") { return "other"; }
+        return m_HCTickHeavy;
     }
     protected bool m_Diagnostic;
     protected bool m_RespawnOff; // ai-respawn.disable, probed once at Start (the marker contract is probe-once)
@@ -575,14 +593,18 @@ class HCXAISiteBase : Managed
     void Step()
     {
         if (!GetGame() || !GetGame().IsServer()) { return; }
+        m_HCTickHeavy = "";
+        m_HCTickHeavyTicks = 0;
         m_Ticks++;
         if (!m_OwnedSaved && m_Ticks % 60 == 0) { this.HCQueueOwned(); }
+        int saveBegan = TickCount(0);
         this.HCPumpSiteSave(m_CacheSave);
         this.HCPumpSiteSave(m_OwnedSave);
         this.HCPumpSiteSave(m_RouteSave);
         // Selection checkpoints retain their urgent, budgeted locality pump.
         // Routine observations/refusals must also progress without another selection.
         if (m_LocalitySave && !m_LocalitySave.HCUrgent) { this.HCPumpSiteSave(m_LocalitySave); }
+        this.HCSiteStageCost("save_pump", saveBegan);
         if (m_Phase == "wait") { this.StepWait(); return; }
         if (m_Phase == "bind") { this.StepBind(); return; }
         if (m_Phase == "qualify") { this.StepQualify(); return; }
@@ -618,6 +640,25 @@ class HCXAISiteBase : Managed
     protected bool HCUpgradeRequalAllowed(HCXAISite site, string field) { return true; }
     protected void StepWait()
     {
+        int began = TickCount(0);
+        if (m_WaitStage == 0)
+        {
+            this.HCWaitObserve();
+            this.HCSiteStageCost("admit_observe", began);
+        }
+        else if (m_WaitStage == 1)
+        {
+            this.HCWaitReconcile();
+            this.HCSiteStageCost("admit_reconcile", began);
+        }
+        else
+        {
+            this.HCWaitFinish();
+            this.HCSiteStageCost("admit_finish", began);
+        }
+    }
+    protected void HCWaitObserve()
+    {
         ExpansionAISettings aiSettings = HCXExpansionBridge.HCSettings();
         bool aiLoaded = aiSettings != null;
         bool patrolLoaded = false;
@@ -625,7 +666,25 @@ class HCXAISiteBase : Managed
         if (!aiLoaded || !patrolLoaded) { return; }
         HCXAIDefaults.ProvisionLoadouts(m_Policy);
         if (!HCXAIDefaults.HCLoadoutsReady()) { return; }
-        HCXAISiteAdmission admission = this.Observe();
+        m_WaitAdmission = this.Observe();
+        m_WaitStage = 1;
+    }
+    protected void HCWaitReconcile()
+    {
+        m_WaitAdmission.OwnershipReconciled = this.Reconcile();
+        m_WaitStage = 2;
+    }
+    protected void HCWaitFinish()
+    {
+        ExpansionAISettings aiSettings = HCXExpansionBridge.HCSettings();
+        if (!aiSettings)
+        {
+            m_WaitStage = 0;
+            m_WaitAdmission = null;
+            return;
+        }
+        ref HCXAISiteAdmission admission = m_WaitAdmission;
+        m_WaitAdmission = null;
         string problem = HCXAISiteRules.AdmissionProblem(m_Policy, admission);
         if (problem != "")
         {
@@ -741,7 +800,6 @@ class HCXAISiteBase : Managed
         }
         a.ObserverPolicy = HCXAISiteDirector.OBSERVER;
         a.Marker = HCXAIQualification.Admitted() || HCXAIQualification.EncountersEnabled();
-        a.OwnershipReconciled = this.Reconcile();
         return a;
     }
     protected bool Reconcile()

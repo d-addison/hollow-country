@@ -60,7 +60,15 @@ modded class HCXAISiteDirector
         if (m_GapcodeRoutes && m_GapcodeRoutes.HCNeedsWork() && (!m_StartupRoutes || m_StartupRoutes.Finished) && m_Phase != "off" && m_Phase != "stopped" && m_Phase != "refused")
         {
             m_HCRouteCatalogTurn = !m_HCRouteCatalogTurn;
-            if (m_HCRouteCatalogTurn) { m_GapcodeRoutes.HCStep(m_Localities, m_Policy); return; }
+            if (m_HCRouteCatalogTurn)
+            {
+                m_HCTickHeavy = "";
+                m_HCTickHeavyTicks = 0;
+                int began = TickCount(0);
+                m_GapcodeRoutes.HCStep(m_Localities, m_Policy);
+                this.HCSiteStageCost("routes_catalog", began);
+                return;
+            }
         }
         super.Step();
     }
