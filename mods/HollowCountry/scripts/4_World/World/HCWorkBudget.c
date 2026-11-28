@@ -1332,7 +1332,9 @@ class HCStagedSaveImage
             }
             if (count == 0)
             {
-                if (m_Offset < 1 || (compare && m_Phase != 2 && m_Offset != expected.Length())) { return HCFail(); }
+                // Phase 2 exempts only the backup readback (checked against the prior chunks or memo above); the
+                // read_prior pass must reach the expected prior's full length, so a truncated primary refuses.
+                if (m_Offset < 1 || (compare && (m_Phase != 2 || m_CheckPrior) && m_Offset != expected.Length())) { return HCFail(); }
                 m_StreamDone = true;
             }
             if (m_WriteOpen) { m_Piece = piece; }
