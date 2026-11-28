@@ -18,7 +18,9 @@ class AcceptanceTargetsTests(unittest.TestCase):
                 with self.subTest(value=value), self.assertRaises(TargetsError):
                     load_targets(path)
             for value in (1, 2.5):
-                path.write_text(json.dumps(dict(targets, **{key: value})))
+                # The R4 ratchet may not exceed the R4 limit, so lower it with the limit.
+                ratchet = {key: value, 'readiness_ratchet_max_after_hive_seconds': value}
+                path.write_text(json.dumps(dict(targets, **ratchet)))
                 self.assertEqual(load_targets(path)[key], value)
             del targets[key]
             path.write_text(json.dumps(targets))
