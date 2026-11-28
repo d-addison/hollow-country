@@ -763,6 +763,8 @@ class HCStagedSaveImage
     // hash collision can never skip a write. Memory is one image per instance (<= the image cap).
     protected string m_VerifiedPath;
     protected string m_VerifiedText;
+    protected string m_PriorText;
+    protected bool m_PriorStale;
     protected int m_VerifiedEpoch;
     // Path -> invalidation epoch. Only paths a memo currently covers are tracked (the fixed set of
     // REPLACE stores, capped), so recovery, migration, disposition and REMOVE writers can retire
@@ -815,6 +817,14 @@ class HCStagedSaveImage
         return m_VerifiedText == text;
     }
 
+    protected bool HCRememberedPath(string path)
+    {
+        if (m_VerifiedPath != path || m_VerifiedText == "") { return false; }
+        int epoch;
+        if (!s_VerifiedEpoch.Find(path, epoch) || epoch != m_VerifiedEpoch) { return false; }
+        return true;
+    }
+
     void ~HCStagedSaveImage() { HCClose(); }
 
     protected void HCClose()
@@ -837,6 +847,7 @@ class HCStagedSaveImage
         // The failing stage may already have made its native call. Drain retained
         // handles on subsequent stages before exposing terminal failure.
         m_Failed = true;
+        m_PriorText = "";
         HCDropVerified();
         if (m_ReadOpen || m_WriteOpen) { return HCSaveJob.STEP_MORE; }
         return HCSaveJob.STEP_FAILED;
@@ -951,6 +962,11 @@ class HCStagedSaveImage
         // the skip and runs the full transaction. An intent that appeared since could only come
         // from outside; the next changed image checks for it.
         bool verified = mode == HC_IMAGE_REPLACE && HCRemembered(path, text);
+        string memoPrior = "";
+        if (!verified && mode == HC_IMAGE_REPLACE && backup && HCRememberedPath(path) && (expectedPrior == "" || expectedPrior == m_VerifiedText))
+        {
+            memoPrior = m_VerifiedText;
+        }
         bool primaryPresent = false;
         if (mode != HC_IMAGE_REMOVE && (verified || mode == HC_IMAGE_CREATE)) { primaryPresent = FileExist(path); }
         if (verified && !primaryPresent) { verified = false; }
@@ -966,6 +982,8 @@ class HCStagedSaveImage
         m_PriorChunks.Clear();
         m_PriorBytes = 0;
         m_BackupStage = 0;
+        m_PriorText = "";
+        m_PriorStale = false;
         m_BackupExists = false;
         m_Unchanged = true;
         m_PriorUnchanged = false;
@@ -995,6 +1013,15 @@ class HCStagedSaveImage
         }
         else if (mode == HC_IMAGE_REPLACE)
         {
+            if (memoPrior != "" && m_CheckPrior && m_Backup)
+            {
+                m_PriorText = memoPrior;
+                m_CheckPrior = false;
+                m_Unchanged = false;
+                m_PriorUnchanged = false;
+                m_PrimaryKnown = false;
+                HCModuleReadiness.HCUse("WorldSaves", "prior_from_memo");
+            }
             // The primary may change from here on; it is trusted again only after verification.
             HCDropVerified();
         }
@@ -1082,6 +1109,7 @@ class HCStagedSaveImage
                 HCSaveJob.HCOperation = "copy_backup_check_source";
                 m_PrimaryExists = FileExist(m_Path);
                 m_PrimaryKnown = true;
+                if (m_PriorText != "" && !m_PrimaryExists && m_ExpectedPrior != "") { return HCFail(); }
                 return HCSaveJob.STEP_MORE;
             }
             if (m_Backup && m_PrimaryExists)
@@ -1165,6 +1193,7 @@ class HCStagedSaveImage
             m_NoIntent = false;
             m_Phase = -1;
             m_Text = "";
+            m_PriorText = "";
             m_ExpectedPrior = "";
             return HCSaveJob.STEP_DONE;
         }
@@ -1188,6 +1217,7 @@ class HCStagedSaveImage
             HCClose();
             m_Phase = -1;
             m_Text = "";
+            m_PriorText = "";
             m_ExpectedPrior = "";
             return HCSaveJob.STEP_DONE;
         }
@@ -1265,7 +1295,7 @@ class HCStagedSaveImage
             }
             if (compare)
             {
-                if (m_Phase == 2 && !m_CheckPrior)
+                if (m_Phase == 2 && !m_CheckPrior && m_PriorText == "")
                 {
                     int chunk = m_BackupChunk;
                     if (m_Offset + count > m_PriorBytes || (count == 0 && m_Offset != m_PriorBytes)) { return HCFail(); }
@@ -1273,6 +1303,21 @@ class HCStagedSaveImage
                     {
                         if (chunk >= m_PriorChunks.Count() || piece != m_PriorChunks[chunk]) { return HCFail(); }
                         m_BackupChunk++;
+                    }
+                }
+                else if (m_Phase == 2 && !m_CheckPrior)
+                {
+                    if (m_Offset + count > m_PriorText.Length() || (count == 0 && m_Offset != m_PriorText.Length()))
+                    {
+                        m_PriorStale = true;
+                        m_StreamDone = true;
+                        return HCSaveJob.STEP_MORE;
+                    }
+                    if (count > 0 && piece != m_PriorText.Substring(m_Offset, count))
+                    {
+                        m_PriorStale = true;
+                        m_StreamDone = true;
+                        return HCSaveJob.STEP_MORE;
                     }
                 }
                 else
@@ -1321,6 +1366,21 @@ class HCStagedSaveImage
             return HCSaveJob.STEP_MORE;
         }
         HCSaveJob.HCOperation = operation + "_done";
+        if (m_PriorStale)
+        {
+            m_PriorStale = false;
+            m_PriorText = "";
+            HCClose();
+            m_CheckPrior = true;
+            m_PrimaryKnown = false;
+            m_Unchanged = true;
+            m_PriorUnchanged = false;
+            m_BackupStage = 0;
+            m_PriorChunks.Clear();
+            m_PriorBytes = 0;
+            Print("[HC SaveImage] state=prior_memo_stale reason=primary_changed_outside_writer runtime=PENDING");
+            return HCSaveJob.STEP_MORE;
+        }
         // Avoid rotating the backup for an identical image, but still reach
         // the normal phase-5 boundary: owners refresh newer revisions there.
         if (m_CheckPrior)
@@ -1359,6 +1419,8 @@ class HCStagedSaveImage
         // image must not suppress promotion of this newer candidate.
         m_ExpectedPrior = m_Text;
         m_Text = text;
+        m_PriorText = "";
+        m_PriorStale = false;
         m_NoIntent = false;
         HCDropVerified();
         m_Phase = 0;
