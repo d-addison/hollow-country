@@ -55,6 +55,8 @@ class HCGunPile
     protected static bool s_Scheduled;
     protected static bool s_SummaryScheduled;
     protected static bool s_Configured;
+    protected static bool s_EnqueueReported;
+    protected static bool s_StopReported;
     protected static bool s_Enabled = true;
     protected static float s_Chance = 0.75;
     protected static int s_PerTick = 4;
@@ -86,6 +88,13 @@ class HCGunPile
 
     static void HCStop()
     {
+        // Bounded boot diagnostics: distinguish a lost CE hook from a live stop.
+        // Keep #375 cancellation and teardown accounting unchanged.
+        if (!s_StopReported)
+        {
+            s_StopReported = true;
+            Print("[HC Loot] gun pile stop finishing=" + HCV2Admission.OnOff(HCServer.HCMissionFinishing()) + " configured=" + HCV2Admission.OnOff(s_Configured) + " enabled=" + HCV2Admission.OnOff(s_Enabled) + " pending=" + s_Count.ToString());
+        }
         s_Enabled = false;
         s_Configured = true;
         // Native 2_GameLib/tools.c:65 Remove(func); stop must also cancel repeating Summary.
@@ -115,6 +124,13 @@ class HCGunPile
     // Called from the CE create hook only. One chance roll and at most one append; no world query.
     static void Enqueue(Weapon_Base gun)
     {
+        // First entry, BEFORE all refusals: absence now proves this entry was not reached.
+        // No weapon-instance native calls and no per-item logging.
+        if (!s_EnqueueReported)
+        {
+            s_EnqueueReported = true;
+            Print("[HC Loot] gun pile enqueue_entry configured=" + HCV2Admission.OnOff(s_Configured) + " enabled=" + HCV2Admission.OnOff(s_Enabled) + " finishing=" + HCV2Admission.OnOff(HCServer.HCMissionFinishing()));
+        }
         if (!GetGame() || !GetGame().IsServer() || !gun) { return; }
         if (s_Configured && !s_Enabled) { return; }
         if (gun.m_HCGunPileQueued) { return; }
