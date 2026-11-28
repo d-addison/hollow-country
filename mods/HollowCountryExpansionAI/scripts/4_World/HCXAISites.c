@@ -166,12 +166,15 @@ class HCXAISiteBase : Managed
     protected void HCSiteStageCost(string stage, int began)
     {
         int elapsed = TickCount(began);
-        if (elapsed < 40000) { return; }
+        // The heaviest label is tracked for every stage (the int compare runs first, so the prefix
+        // string is built only when a stage beats the current heaviest): a >= 4 ms tick made of
+        // smaller stages still names its slowest stage. Peaks and prints stay above the threshold.
         if (elapsed > m_HCTickHeavyTicks && m_HCTickHeavy.IndexOf(stage + "_") != 0)
         {
             m_HCTickHeavyTicks = elapsed;
             m_HCTickHeavy = stage;
         }
+        if (elapsed < 40000) { return; }
         int peak;
         if (m_SiteStagePeaks.Find(stage, peak) && elapsed <= peak) { return; }
         m_SiteStagePeaks.Set(stage, elapsed);

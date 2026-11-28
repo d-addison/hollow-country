@@ -1932,6 +1932,13 @@
    ],
    "class": "diagnostic"
   },
+  "optional-expansion-human-ai/picker_seed_phased": {
+   "phase": "walk_ai",
+   "how": [
+    "timer:30m",
+    "code:HCXAIPickerCaches.c"
+   ]
+  },
   "optional-expansion-human-ai/convoy_astar": {
    "phase": "fixtures",
    "how": [
