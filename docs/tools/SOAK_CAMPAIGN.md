@@ -130,8 +130,10 @@ against the barricade (breached after 20 s), `fx_food` and `fx_cooking` create a
 (FoodCompat guard, CookingCompat dish), `fx_animal` places an animal for the pack counter, `fx_shoot_held` fires the
 requester's held weapon at the nearest HC AI (InfectedMemory heat, AITactics fire events, AISelfDefence hit
 reaction; `fx_shoot` is retired and refuses: a world-weapon `Weapon.Fire` crashed the server natively in soak 201), and `fx_melee` calls `ProcessMeleeHitName` on a spawned infected (Melee hit, wall veto, parity
-probe). `fx_ce_gun` requests four vanilla AKMs through `GetCEApi().SpawnEntity`
-8–15 m from the admin, so only the real CE hook can exercise GunPile/piles-placed.
+probe). `fx_ce_gun` creates four vanilla AKMs 9–14 m from the admin and runs their
+`EEOnCECreate` callback, the script call a retail CE spawn makes, so the real CE hooks
+exercise GunPile/piles-placed (every `CEApi` spawn native is DIAG ONLY and raised a VME in
+R3 bundle 212).
 No fixture bumps or credits a counter.
 
 Scripted R3 uses `Stager.stage_server_addon`, not the campaign profile copy: it edits

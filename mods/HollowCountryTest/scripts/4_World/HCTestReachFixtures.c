@@ -56,6 +56,7 @@ class HCTestReachFixtures : HCAdminFixtureProvider
     protected Object m_Kit;
     protected Object m_Barricade;
     protected ref array<Object> m_Zombies = new array<Object>;
+    protected ref array<Object> m_CEGuns = new array<Object>;
 
     static void HCRegisterOnce()
     {
@@ -322,22 +323,36 @@ class HCTestReachFixtures : HCAdminFixtureProvider
 
     // ---- fx_ce_gun ----------------------------------------------------------------------
     // Vanilla AKM has Mag_AKM_30Rnd / Ammo_762x39 and no refused special-family ancestor.
-    // Native CentralEconomy.c:456 SpawnEntity is void: ok means the CE request ran, not
-    // proof of creation or a pile. Only the real Weapon_Base.EEOnCECreate hook may enqueue.
-    // Four guns exercise the normal 0.75 pile chance. The 1 m CE radius stays 8-15 m away.
+    // Every CEApi spawn native (CentralEconomy.c:347-495, SpawnEntity :456) is DEVELOPER/DIAG
+    // ONLY: retail 1.30 logs "Not available in this build" and raised a VME in R3 bundle 212.
+    // A retail CE spawn then calls the script callback EntityAI.c:1414 EEOnCECreate on the new
+    // item; this fixture creates each AKM (Game.c CreateObjectEx) and makes that same callback,
+    // so the real chain runs: ItemBase.c:4111 (CE quantity/zone damage), HCGroundCELoot and
+    // Weapon_Base -> HCGunPile.Enqueue. Four guns on their own 9-14 m spots exercise the 0.75
+    // admission chance; placement, ground correction and the counter stay HC's own code.
     protected bool HCCEGun(vector pos, out string reason, out string created)
     {
-        vector spot;
-        CEApi economy = GetCEApi();
+        foreach (Object old : m_CEGuns) { HCDelete(old); }
+        m_CEGuns.Clear();
         created = "AKM";
-        reason = "ce-unavailable";
-        if (!economy) { return false; }
         reason = "gun-class-absent";
         if (!GetGame().ConfigIsExisting("CfgWeapons AKM")) { return false; }
-        reason = "no-spot-8-15m";
-        if (!HCSpot(pos, 9, 14, spot)) { return false; }
-        GetCEApi().SpawnEntity(created, spot, 1, 4);
-        reason = "ce-spawn-requested;count=4";
+        int made = 0;
+        int attempt = 0;
+        while (attempt < 4)
+        {
+            attempt = attempt + 1;
+            vector spot;
+            if (!HCSpot(pos, 9, 14, spot)) { continue; }
+            EntityAI gun = EntityAI.Cast(GetGame().CreateObjectEx(created, spot, ECE_PLACE_ON_SURFACE | ECE_NOPERSISTENCY_WORLD));
+            if (!gun) { continue; }
+            m_CEGuns.Insert(gun);
+            gun.EEOnCECreate();
+            made = made + 1;
+        }
+        reason = "no-gun-created-9-14m";
+        if (made == 0) { return false; }
+        reason = "ce-create-callback;count=" + made.ToString();
         return true;
     }
 
