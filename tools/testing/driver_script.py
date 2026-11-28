@@ -65,7 +65,7 @@ MAX_SITE_CANDIDATES = 64
 # Setup fixtures in the order the fixture block calls them (fxsetup brief plus the existing ones).
 FIXTURES = ("fx_car_side", "fx_car_zeds", "fx_camp_setup", "fx_wreck", "fx_holdout_due", "fx_conflict_journal", "fx_conflict",
             "fx_materialize", "fx_incident", "fx_tactic", "fx_trade", "fx_convoy_stuck",
-            "fx_animal", "fx_food", "fx_cooking", "fx_kit_place", "fx_kit_refuse", "fx_barricade",
+            "fx_animal", "fx_food", "fx_ce_gun", "fx_cooking", "fx_kit_place", "fx_kit_refuse", "fx_barricade",
             "fx_melee", "fx_shoot_held", "fx_door_press", "fx_hearth",
             "fx_site_patrol_kill", "fx_die")
 # Server commands the player's own admin RPC runs on the real module path (HCAdminModule.HCExtra and
@@ -666,6 +666,8 @@ def build_r3():
     builder.add("stand", seconds=5)
     for name in ("map", "inventory", "admin"):
         builder.add("menu", name=name, seconds=4)
+    builder.admin("fx_food", pause=5)
+    builder.admin("fx_ce_gun", pause=10)
     builder.add("enter", zone="site", sites=site_candidates(), gait="jog", hold_s=120, timeout_s=1800)
     builder.add("enter", zone="mission", gait="jog", hold_s=60, timeout_s=1500)
     builder.add("stand", seconds=30)

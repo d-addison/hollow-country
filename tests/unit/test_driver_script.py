@@ -290,7 +290,14 @@ class DriverScriptTests(unittest.TestCase):
         zones = [step["zone"] for step in script["steps"] if step["kind"] == "enter"]
         self.assertEqual(menus, ["map", "inventory", "admin"])  # the M map also opens the group controls
         self.assertEqual(zones, ["site", "mission"])
-        self.assertFalse({"admin", "action", "walk"} & {step["kind"] for step in script["steps"]})
+        self.assertFalse({"action", "walk"} & {step["kind"] for step in script["steps"]})
+        self.assertEqual(script["steps"][5:9], [
+            dict(id="s06", kind="admin", cmd="fx_food", value=""),
+            dict(id="s07", kind="stand", seconds=5),
+            dict(id="s08", kind="admin", cmd="fx_ce_gun", value=""),
+            dict(id="s09", kind="stand", seconds=10)])
+        self.assertEqual(script["steps"][9]["kind"], "enter")
+        self.assertIn("fx_ce_gun", ds.FIXTURES)
         self.assertEqual(ds.build_r3(), ds.build_r3())
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "client_driver.json"

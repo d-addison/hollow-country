@@ -105,7 +105,8 @@ UNREADABLE_POLLS = 20
 # The BattlEye launcher starts DayZ_x64 seconds after Start-Process returns (soak 178 attempt 5).
 PROCESS_APPEAR_SECONDS = 180
 APPEAR_POLL_SECONDS = 5
-EDITED_ALLOWED = {('server', 'start-server.bat'), ('mission', GAMEPLAY)}
+EDITED_ALLOWED = {('server', 'start-server.bat'), ('mission', GAMEPLAY),
+                  ('server', 'profiles/HollowCountry/settings.json')}
 CONNECT_ENABLED = 'Player connect enabled'
 # A script error before connect enabled means the soak can only fail; the shipped gate never compiles the test
 # addon, so its compile errors first show here (2026-11-23 soak 178: Unknown operator '%' in the test addon,
@@ -552,6 +553,15 @@ def settings_with_fixtures(raw):
     if not isinstance(data, dict):
         raise Refused('profile settings.json is not an object')
     data.update(SOAK_SETTINGS)
+    return (json.dumps(data, indent=2) + '\n').encode('utf-8')
+
+
+def settings_with_smoke_fixtures(raw):
+    """R3 changes only the fixture switch in the candidate's real profile."""
+    data = json.loads(raw.decode('utf-8'))
+    if not isinstance(data, dict):
+        raise Refused('profile settings.json is not an object')
+    data['EnableSmokeFixtures'] = True
     return (json.dumps(data, indent=2) + '\n').encode('utf-8')
 
 
@@ -1003,7 +1013,7 @@ class Stager:
         return self.summary()
 
     def stage_server_addon(self, addon_dir):
-        """R3: keep the candidate config/profile and append only the signed test addon."""
+        """R3: append the signed test addon and enable smoke fixtures, with byte backups."""
         if self.load() is not None:
             raise Refused('a staged test profile exists; run restore first')
         self.mission = self.mission_dir()
@@ -1011,6 +1021,11 @@ class Stager:
         for rel in (TEST_MOD, BAT_COPY):
             if (self.server / rel).exists() or (self.server / rel).is_symlink():
                 raise Refused(rel + ' exists and is not ours; move it away first')
+        settings_rel = 'profiles/HollowCountry/settings.json'
+        settings = self.server / settings_rel
+        if not settings.is_file():
+            raise Refused('missing input: settings.json')
+        staged_settings = settings_with_smoke_fixtures(settings.read_bytes())
         bat = test_bat((self.server / 'start-server.bat').read_bytes(), addon_only=True)
         self.receipt = {'schema': 1, 'roots': {k: str(v) for k, v in self.roots().items()},
                         'created': [], 'edited': []}
@@ -1018,6 +1033,7 @@ class Stager:
         self._write_new('server', BAT_COPY, bat)
         shutil.copytree(addon_dir, self._created('server', TEST_MOD, True))
         self._edit('server', 'start-server.bat', lambda raw: bat)
+        self._edit('server', settings_rel, lambda raw: staged_settings)
 
     def summary(self):
         rows = [('server', 'profile folders copied to ' + PROFILE_COPY + ' (smoke fixtures, cellar marker, initial-spawn marker)'),

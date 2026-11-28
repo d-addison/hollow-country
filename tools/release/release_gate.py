@@ -729,7 +729,8 @@ class NativeSteps:
         self.install(self.args.bundle)
         if self.scripted is not None:
             self.scripted.stage_server()
-            self.evidence.update(server='candidate+test_addon', test_addon_sha256=self.scripted.build_hash)
+            self.evidence.update(server='candidate+test_addon', staged_settings='EnableSmokeFixtures',
+                                 test_addon_sha256=self.scripted.build_hash)
         emit(self.checklist())
         if self.scripted is not None:
             self.scripted.start(self.args.profiles, set(self.args.profiles.glob('*.RPT')))

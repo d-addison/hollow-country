@@ -243,10 +243,16 @@ class ReleaseGateTests(unittest.TestCase):
                     gate.audit(rpt)
 
     def test_soak_duration_comes_from_targets(self):
-        steps = gate.NativeSteps(self.args(client_profiles=Path('client'), bundle=Path('bundle')))
-        with patch.object(steps, 'install'), patch.object(steps, 'boot') as boot, patch.object(gate, 'emit'):
-            steps.soak()
-        boot.assert_called_once_with(Path('bundle'), TARGETS['soak_minutes'])
+        for mode in ({}, dict(client_mode='human')):
+            with self.subTest(mode=mode):
+                steps = gate.NativeSteps(self.args(client_profiles=Path('client'), bundle=Path('bundle'), **mode))
+                with patch.object(steps, 'install'), patch.object(steps, 'boot') as boot, \
+                        patch.object(steps, 'prepare_scripted') as prepare, patch.object(gate, 'emit'):
+                    steps.soak()
+                boot.assert_called_once_with(Path('bundle'), TARGETS['soak_minutes'])
+                prepare.assert_not_called()
+                self.assertIsNone(steps.scripted)
+                self.assertNotIn('staged_settings', steps.evidence)
 
     def test_error_limits_come_from_targets(self):
         cases = [('SCRIPT (E): synthetic', 'max_script_errors', False),
@@ -414,7 +420,8 @@ class ReleaseGateTests(unittest.TestCase):
                     patch.object(steps, 'boot', side_effect=boot), patch.object(gate, 'emit') as emit:
                 steps.soak()
             self.assertEqual(order, ['stage', 'install', 'server-stage', 'start', 'boot', 'launched'])
-            self.assertEqual(steps.evidence, dict(server='candidate+test_addon', test_addon_sha256='b' * 64))
+            self.assertEqual(steps.evidence, dict(server='candidate+test_addon', staged_settings='EnableSmokeFixtures',
+                                                 test_addon_sha256='b' * 64))
             self.assertEqual(steps.client_rpt, staged / 'DayZ_x64_fresh.RPT')
             emit.assert_called_once_with(gate.SCRIPTED_CHECKLIST)
             self.assertNotIn('tester', gate.SCRIPTED_CHECKLIST.lower())
@@ -443,6 +450,14 @@ class ReleaseGateTests(unittest.TestCase):
         self.assertEqual((scripted['client_mode'], scripted['client']), ('scripted', 'scripted client'))
         self.assertNotIn('tester', json.dumps(scripted))
         self.assertEqual((human['client_mode'], human['client']), ('human', 'one tester'))
+
+    def test_verdict_serializes_staged_settings_evidence(self):
+        steps = Mock(evidence=dict(server='candidate+test_addon',
+                                   staged_settings='EnableSmokeFixtures'))
+        with patch.object(gate, 'host_lock', return_value=contextlib.nullcontext()):
+            result = gate.run_gate(self.args(client_mode='scripted'), steps)
+        verdict = json.loads(json.dumps(result))
+        self.assertEqual(verdict['staged_settings'], 'EnableSmokeFixtures')
 
     def test_client_mode_defaults_to_scripted(self):
         seen = {}
@@ -648,12 +663,12 @@ class ScriptedClientTests(unittest.TestCase):
             self.client.stage()
         folder = self.server.parent / gate.SCRIPTED_FOLDER
         script = json.loads((folder / 'profile' / self.campaign.STEP_REL).read_text())
-        kinds = [step['kind'] for step in script['steps']]
         self.assertEqual([step.get('zone') for step in script['steps'] if step['kind'] == 'enter'],
                          ['site', 'mission'])
         self.assertEqual([step['name'] for step in script['steps'] if step['kind'] == 'menu'],
                          ['map', 'inventory', 'admin'])
-        self.assertNotIn('admin', kinds)  # no server command; the R3 route is player input only
+        self.assertEqual([step['cmd'] for step in script['steps'] if step['kind'] == 'admin'],
+                         ['fx_food', 'fx_ce_gun'])
         self.assertTrue((folder / '@HollowCountryTest/addons/test.pbo').is_file())
         self.assertIsNone(self.client.arguments)  # resolve candidate dependencies only after install
         self.client.restore()
@@ -665,6 +680,9 @@ class ScriptedClientTests(unittest.TestCase):
         (mission / 'cfggameplay.json').write_text('{}')
         (self.server / 'start-server.bat').write_bytes(b'launch "-mod=@CF;@HollowCountry"\r\n')
         (self.server / 'serverDZ.cfg').write_bytes(b'candidate cfg')
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        settings.parent.mkdir(parents=True)
+        settings.write_bytes(b'{ \"EnableSmokeFixtures\": false, \"Keep\": 7 }\r\n')
         before = {p.relative_to(self.server): p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
         with patch.object(gate, 'emit'):
             self.client.stage()

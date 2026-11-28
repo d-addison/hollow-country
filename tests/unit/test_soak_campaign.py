@@ -380,8 +380,53 @@ class StagerTests(Tmp):
                          (self.server / 'start-server.bat').read_bytes())
         self.assertEqual((self.server / 'serverDZ.cfg').read_bytes(), CFG)
         self.assertFalse((self.server / camp.PROFILE_COPY).exists())
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        expected = json.loads(self.original[settings])
+        expected['EnableSmokeFixtures'] = True
+        self.assertEqual(json.loads(settings.read_bytes()), expected)
+        receipt = self.stager.load()
+        row, = [row for row in receipt['edited'] if row['rel'] == 'profiles/HollowCountry/settings.json']
+        self.assertEqual((self.stager.state / row['backup']).read_bytes(), self.original[settings])
         self.stager.restore(log=lambda line: None)
         self.assertEqual(self.snapshot(), self.original)
+
+    def test_r3_settings_refused_before_any_staging(self):
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        for raw in (None, b'[]', b'null', b'42', b'"text"', b'{invalid'):
+            with self.subTest(raw=raw):
+                if raw is None:
+                    settings.unlink()
+                else:
+                    settings.write_bytes(raw)
+                before = self.snapshot()
+                message = 'missing input: settings.json' if raw is None else 'profile settings.json is not an object'
+                if raw == b'{invalid':
+                    error = ValueError
+                else:
+                    error = camp.Refused
+                with self.assertRaises(error) as raised:
+                    self.stager.stage_server_addon(self.addon)
+                if raw != b'{invalid':
+                    self.assertEqual(str(raised.exception), message)
+                self.assertEqual(self.snapshot(), before)
+                self.assertFalse(self.stager.receipt_path.exists())
+                self.assertFalse(self.stager.state.exists())
+
+    def test_r3_restores_original_settings_after_server_changes(self):
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        original = b'{ "EnableSmokeFixtures": false, "FortifyBreachSeconds": 91, "Keep": 7 }\r\n'
+        settings.write_bytes(original)
+        before = self.snapshot()
+        self.stager.stage_server_addon(self.addon)
+        self.assertEqual(json.loads(settings.read_bytes()),
+                         dict(EnableSmokeFixtures=True, FortifyBreachSeconds=91, Keep=7))
+        settings.write_bytes(b'{"changed_by_server":true}')
+        lines = []
+        self.stager.restore(log=lines.append)
+        self.assertEqual(self.snapshot(), before)
+        changed = [line for line in lines if 'changed since it was staged' in line]
+        self.assertEqual(len(changed), 1)
+        self.assertIn('profiles/HollowCountry/settings.json', changed[0])
 
     def test_r3_restore_failure_retains_receipt_and_reports_relative_path(self):
         self.stager.stage_server_addon(self.addon)

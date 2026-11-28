@@ -123,14 +123,28 @@ reads the first stop of `events/scene-chains.json` (the other sources are `ai/si
 `travel/route-surveys.json`); the driver still walks there on foot.
 
 Setup-only fixtures added in the test addon (`mods/HollowCountryTest/scripts/4_World/HCTestReachFixtures.c`, catalog
-rows `fx_animal`, `fx_food`, `fx_cooking`, `fx_kit_place`, `fx_kit_refuse`, `fx_barricade`, `fx_melee`, `fx_shoot` in
+rows `fx_animal`, `fx_food`, `fx_ce_gun`, `fx_cooking`, `fx_kit_place`, `fx_kit_refuse`, `fx_barricade`, `fx_melee`, `fx_shoot` in
 `HCAdminCatalog.c`) log `[HC Fixture] cmd=<c> fixture=1 result=ok` and then the real code path runs: `fx_kit_place` and
 `fx_kit_refuse` finish a real deploy action (Fortify placed and refused), `fx_barricade` presses an infected
 against the barricade (breached after 20 s), `fx_food` and `fx_cooking` create a `_DON` food and a `CookZ_` pot
 (FoodCompat guard, CookingCompat dish), `fx_animal` places an animal for the pack counter, `fx_shoot_held` fires the
 requester's held weapon at the nearest HC AI (InfectedMemory heat, AITactics fire events, AISelfDefence hit
 reaction; `fx_shoot` is retired and refuses: a world-weapon `Weapon.Fire` crashed the server natively in soak 201), and `fx_melee` calls `ProcessMeleeHitName` on a spawned infected (Melee hit, wall veto, parity
-probe). No fixture bumps or credits a counter.
+probe). `fx_ce_gun` requests four vanilla AKMs through `GetCEApi().SpawnEntity`
+8–15 m from the admin, so only the real CE hook can exercise GunPile/piles-placed.
+No fixture bumps or credits a counter.
+
+Scripted R3 uses `Stager.stage_server_addon`, not the campaign profile copy: it edits
+only `EnableSmokeFixtures=true` in `profiles/HollowCountry/settings.json`, with an
+original byte backup in the receipt. `FortifyBreachSeconds` is untouched. Missing or
+non-object settings refuses before staging; restore recovers the original bytes even
+when the server rewrites the staged file and names that path once. Human and
+non-scripted runs stage nothing. After its three menus and before entering either
+radius, R3 runs `admin fx_food` (stand 5 s) for FoodCompat/food_compat_guard and
+`admin fx_ce_gun` (stand 10 s) for GunPile/piles-placed. Its verdict records
+`staged_settings=EnableSmokeFixtures` next to `server=candidate+test_addon`.
+The next native run must prove the CE enqueue line and positive use counts; a void
+CE spawn request returning is not proof that `EEOnCECreate` ran.
 
 `Cellars/visual_applied` is an owner check: the client counter needs the player more than 2 m below terrain inside
 a building, no repo file names a cellar, and a player may not be teleported, so there is no honest scripted
