@@ -1415,7 +1415,7 @@
       "needs_player": false,
       "source": "mods/HollowCountry/scripts/4_World/Compat/HCFoodCompat.c",
       "scope": "runtime",
-      "note": "Pack food, boxes or bundles passed the 1.30 temperature-init contract guard (pass-through evidence). Refusals are counted separately by food_compat_refused, a fault counter with no row. Module is enabled only when the food pack is present."
+      "note": "Pack food, boxes or bundles passed the 1.30 temperature-init contract guard (pass-through evidence). HCFoodCompat.c ItemBase.InitTemperature -> Guarded -> HCModuleReadiness.HCUseGuarded refuses startup items as init_path; HCModuleReadiness.HCSummary closes that window even without a player. needs_player stays false: later CE/debug creation can count without one, but a startup fill alone cannot satisfy this row and stored items are not replayed for activity. Exercise a real pack-item creation after the init window closes. Refusals are counted separately by food_compat_refused, a fault counter with no row. Module is enabled only when the food pack is present."
     },
     {
       "module": "CookingCompat",
