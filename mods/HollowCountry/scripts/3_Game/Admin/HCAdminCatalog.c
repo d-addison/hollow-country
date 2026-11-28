@@ -126,7 +126,7 @@ class HCAdminCatalog
         HCAdd("fx_wreck", "world", "Test setup: salvage wreck", "Dev test addon only: place one reviewed car wreck 8-15 m away; the real salvage code runs.", false, true, false, 0, 0, 0, "");
         HCAdd("fx_animal", "world", "Test setup: otter", "Dev test addon only: place one Animal_Otter 8-15 m away when the animal pack is loaded; its normal init runs.", false, true, false, 0, 0, 0, "");
         HCAdd("fx_food", "world", "Test setup: pack food", "Dev test addon only: place one food-pack item 3-8 m away; its normal temperature init runs.", false, true, false, 0, 0, 0, "");
-        HCAdd("fx_ce_gun", "world", "Test setup: CE guns", "Dev test addon only: spawn four AKM through the Central Economy 8-15 m away; the normal CE create hooks run.", false, true, false, 0, 0, 0, "");
+        HCAdd("fx_ce_gun", "world", "Test setup: CE guns", "Dev test addon only: create four AKM 9-14 m away and run their CE create callback (retail has no CE spawn API); the normal CE create hooks run.", false, true, false, 0, 0, 0, "");
         HCAdd("fx_cooking", "world", "Test setup: cooking pot", "Dev test addon only: light a fire with a tripod and a pot holding a pack dish 6-12 m away; the normal cooking tick runs.", false, true, false, 0, 0, 0, "");
         HCAdd("fx_kit_place", "world", "Test setup: shelter kit", "Dev test addon only: run the real deploy finish for a shelter-scale fortification kit; the normal claim gate decides.", false, true, false, 0, 0, 0, "");
         HCAdd("fx_kit_refuse", "world", "Test setup: oversize kit", "Dev test addon only: run the real deploy finish for a non-shelter RaG kit; the normal claim gate refuses it.", false, true, false, 0, 0, 0, "");

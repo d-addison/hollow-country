@@ -626,9 +626,10 @@ After the map, inventory and admin menus, before either `enter` step, the driver
 
 1. `admin fx_food`, then stand 5 s: creates pack `_DON` food after startup through the
    existing fixture, serving `FoodCompat/food_compat_guard`.
-2. `admin fx_ce_gun`, then stand 10 s: requests four vanilla AKMs through
-   `GetCEApi().SpawnEntity` near the admin (8–15 m), serving `GunPile/piles-placed`.
-   Only the real CE creation hook may enqueue piles; the fixture never credits uses.
+2. `admin fx_ce_gun`, then stand 10 s: creates four vanilla AKMs near the admin
+   (9–14 m) and runs their `EEOnCECreate` callback (retail has no CE spawn API; `CEApi`
+   spawns are DIAG ONLY), serving `GunPile/piles-placed`. Only the CE creation hooks may
+   enqueue piles; the fixture never credits uses.
 
 Require `[HC Fixture] cmd=fx_ce_gun fixture=1 result=ok`, then
 `[HC Loot] gun pile enqueue_entry`, plus positive `[HC Use]` counts for

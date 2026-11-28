@@ -160,6 +160,15 @@ class HCSaveJob
     static const int STEP_MORE = 1;
     static const int STEP_FAILED = 2;
     static string HCOperation; // operation executed by the current scheduler stage
+    // R3 bundle 212 (window 13): four cheap stages plus one 18.5 ms OpenFile on a freshly
+    // written .bak made a 20.4 ms dispatch. The scheduler publishes the 1-based stage index
+    // for the one HCStep it runs (0 everywhere else); HCStagedSaveImage.HCStepImage consumes
+    // it on entry, so a native open defers at most once per scheduled stage and synchronous
+    // drains (HCFlush, Finish, nested flushes) always see 0 and never defer. A deferral sets
+    // HCYieldDispatch and the dispatch loop ends; the open runs first in the next dispatch.
+    static int HCDispatchStage;
+    static bool HCYieldDispatch;
+    static int HCOpenDeferred;
     bool HCDirty;
     float HCDue;
     // Routine debounce is measured from the last clean commit.
@@ -422,9 +431,11 @@ class HCSaveScheduler : HCModule
         // this job (build 151: NULL 'HCInFlight' after HCInfectedSaveJob.HCStep). Hold it for the call.
         HCSaveJob hold = job;
         HCSaveJob.HCOperation = "checkpoint";
+        HCSaveJob.HCDispatchStage = m_TickStages;
         int started = TickCount(0);
         int result = job.HCStep();
         int ticks = TickCount(started);
+        HCSaveJob.HCDispatchStage = 0;
         job.HCStatStages = job.HCStatStages + 1;
         job.HCStatTotalTicks = job.HCStatTotalTicks + ticks;
         if (ticks > job.HCStatStageMax)
@@ -482,12 +493,18 @@ class HCSaveScheduler : HCModule
         // A job not in flight starts a new checkpoint; a flush may have left old counters.
         if (!job.HCInFlight) { job.HCResetStats(); }
         job.HCStatJobTicks = job.HCStatJobTicks + 1;
+        HCSaveJob.HCYieldDispatch = false;
         while (m_StageBudget.HCContinue())
         {
             m_TickStages = m_TickStages + 1;
             if (m_TickStages > job.HCStatMaxPerTick) { job.HCStatMaxPerTick = m_TickStages; }
             HCRunStep(job, now);
             HCReached.Mark("world_saves.stage");
+            if (HCSaveJob.HCYieldDispatch)
+            {
+                HCSaveJob.HCYieldDispatch = false;
+                break;
+            }
             if (!m_Active) { break; }
         }
     }
@@ -1040,12 +1057,25 @@ class HCStagedSaveImage
         return Begin(path, ".", 1, false, false, "", HC_IMAGE_REMOVE);
     }
 
+    // A native OpenFile that is not the first stage of its scheduler dispatch waits one dispatch;
+    // no file call runs and no image state changes, so the retried call is the same open.
+    protected int HCDeferOpen(string operation)
+    {
+        HCSaveJob.HCOperation = operation + "_open_deferred";
+        HCSaveJob.HCYieldDispatch = true;
+        HCSaveJob.HCOpenDeferred = HCSaveJob.HCOpenDeferred + 1;
+        return HCSaveJob.STEP_MORE;
+    }
+
     // Optional prior verification leaves original files untouched. Every chunk
     // in phases 0..4 retains .tmp: partial temp/backup/primary is never admitted.
     // 0 write_tmp, 1 read_tmp, 2 copy_backup, 3 copy_primary, 4 read_primary,
     // 5 clear_intent. Old primary is retained until temp verification succeeds.
     int HCStepImage()
     {
+        // Consumed on entry: only the first image call of a scheduled stage may defer an open.
+        int dispatchStage = HCSaveJob.HCDispatchStage;
+        HCSaveJob.HCDispatchStage = 0;
         if (m_Failed)
         {
             if (m_ReadOpen)
@@ -1248,6 +1278,8 @@ class HCStagedSaveImage
             if (m_OpenStage == 1) { m_OpenStage = 3; }
             if (m_OpenStage == 3)
             {
+                // Deferral returns before the state advances: the same open runs next dispatch.
+                if (source != "" && dispatchStage > 1) { return HCDeferOpen(operation); }
                 m_OpenStage = 4;
                 if (source != "")
                 {
@@ -1260,6 +1292,7 @@ class HCStagedSaveImage
             }
             if (m_OpenStage == 4)
             {
+                if (target != "" && dispatchStage > 1) { return HCDeferOpen(operation); }
                 m_OpenStage = 5;
                 if (target != "")
                 {
