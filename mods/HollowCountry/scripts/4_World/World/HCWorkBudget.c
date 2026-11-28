@@ -612,6 +612,9 @@ class HCSaveScheduler : HCModule
             return;
         }
         m_InDispatch = true;
+        // A stage that threw leaves these set; start every dispatch clean.
+        HCSaveJob.HCDispatchStage = 0;
+        HCSaveJob.HCYieldDispatch = false;
         if (m_Active && (s_Jobs.Find(m_Active) < 0 || !m_Active.HCInFlight))
         {
             // Completed or abandoned outside the scheduler (barrier write, stop).
@@ -1167,6 +1170,7 @@ class HCStagedSaveImage
                             return HCSaveJob.STEP_MORE;
                         }
                     }
+                    if (dispatchStage > 1) { return HCDeferOpen("copy_backup"); }
                     HCSaveJob.HCOperation = "copy_backup";
                     if (!CopyFile(m_Path, backup)) { return HCFail(); }
                     m_BackupStage = 3;
@@ -1206,6 +1210,9 @@ class HCStagedSaveImage
                     return HCSaveJob.STEP_MORE;
                 }
             }
+            // A native copy reads a just-written file (scanner stalls), so it
+            // also runs only as the first stage of a dispatch.
+            if (dispatchStage > 1) { return HCDeferOpen("copy_primary"); }
             HCSaveJob.HCOperation = "copy_primary";
             if (!CopyFile(m_Temporary, m_Path)) { return HCFail(); }
             m_PrimaryExists = true;
