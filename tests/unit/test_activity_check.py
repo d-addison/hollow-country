@@ -329,3 +329,20 @@ class ActivityCLITests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MillisecondClockTests(unittest.TestCase):
+    def test_unpadded_clock_order_and_missing_milliseconds(self):
+        activity = audit.Activity(entries=[])
+        for stamp in ('12:15:00', '12:15:00.55', '12:15:00.454'):
+            activity.observe(stamp + ' tick')
+        self.assertAlmostEqual(activity.now, .454)
+        # Restart evidence uses the same integer millisecond convention.
+        from datetime import datetime
+        from tools.testing.restart_campaign import event_time
+        import re
+        boot = datetime(2026, 11, 28, 12, 15, 0).timestamp()
+        times = [event_time('12:15:00' + suffix + ' marker', re.compile('marker'), boot)
+                 for suffix in ('', '.55', '.454')]
+        self.assertAlmostEqual(times[1] - times[0], .055, places=5)
+        self.assertAlmostEqual(times[2] - times[0], .454, places=5)

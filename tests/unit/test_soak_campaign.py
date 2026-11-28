@@ -369,6 +369,38 @@ class StagerTests(Tmp):
     def snapshot(self):
         return {p: p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
 
+    def test_r3_addon_only_staging_and_restore_preserve_candidate_bytes(self):
+        (self.server / 'keys').mkdir()
+        (self.server / 'keys/development.bikey').write_bytes(b'key')
+        self.original = self.snapshot()
+        self.stager.stage_server_addon(self.addon)
+        self.assertEqual(camp.server_mods((self.server / 'start-server.bat').read_bytes()),
+                         camp.server_mods(BAT) + [camp.TEST_MOD])
+        self.assertEqual((self.server / camp.BAT_COPY).read_bytes(),
+                         (self.server / 'start-server.bat').read_bytes())
+        self.assertEqual((self.server / 'serverDZ.cfg').read_bytes(), CFG)
+        self.assertFalse((self.server / camp.PROFILE_COPY).exists())
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_r3_restore_failure_retains_receipt_and_reports_relative_path(self):
+        self.stager.stage_server_addon(self.addon)
+        with mock.patch.object(camp.shutil, 'rmtree', side_effect=PermissionError), \
+                self.assertRaisesRegex(camp.Refused, 'scripted restore incomplete path=@HollowCountryTest'):
+            self.stager.restore(log=lambda line: None)
+        self.assertTrue(self.stager.receipt_path.is_file())
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_r3_unowned_collision_touches_nothing(self):
+        (self.server / camp.TEST_MOD).mkdir()
+        (self.server / camp.TEST_MOD / 'keep').write_bytes(b'keep')
+        before = self.snapshot()
+        with self.assertRaisesRegex(camp.Refused, 'not ours; move it away first'):
+            self.stager.stage_server_addon(self.addon)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(self.stager.receipt_path.exists())
+
     def test_stage_creates_copies_and_leaves_the_real_profile_untouched(self):
         rows = self.stager.stage(self.addon, {'version': 1, 'steps': []})
         self.assertTrue(rows)

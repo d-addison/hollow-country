@@ -95,6 +95,16 @@ class ReadinessTimingTests(unittest.TestCase):
             timing.observe(line)
         return timing.result(limit)
 
+    def test_unpadded_milliseconds_and_31_minute_span(self):
+        result = self.timing(['12:15:00.55 ' + rpt.HIVE_FINISHED,
+            '12:15:00.454 [HC Ready] module=Core enabled=true ready=true'])
+        self.assertAlmostEqual(result['max_after_hive_seconds'], .399)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'soak.RPT'
+            path.write_text('12:15:00.55 ' + rpt.HIVE_FINISHED + '\n'
+                            '12:46:00.55 tick\n12:46:00.454 Server modules stopped\n')
+            self.assertAlmostEqual(rpt.soak_span(path), 1860.399)
+
     def test_boundary_and_overrun_use_same_boot_hive(self):
         for elapsed, expected in ((30, 'passed'), (30.001, 'failed')):
             result = self.timing(['12:00:00 ' + rpt.HIVE_FINISHED,

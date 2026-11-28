@@ -216,3 +216,12 @@ class ConfigAuditTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ItemsLoadedNoiseTests(unittest.TestCase):
+    def test_only_zero_failed_items_are_noise(self):
+        rules = audit.category_rules()
+        self.assertEqual(audit.classify('12:15:00.55 1234 items loaded. (0 failed)', rules), audit.ENGINE_NOISE)
+        for body in ('1234 items loaded. (3 failed)', '1234 items loaded. (10 failed)',
+                     '1234 items loaded. (0 failed) error'):
+            self.assertEqual(audit.classify('12:15:00.454 ' + body, rules), 0)

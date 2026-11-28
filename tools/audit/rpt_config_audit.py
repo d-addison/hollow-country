@@ -55,7 +55,7 @@ ENGINE_NOISE = 16
 HC_TELEMETRY = 17
 NOISE = re.compile(
     r'No components in |Way too much components|Sliding pose|Initializing ragdoll NONE|'
-    r'Player Simulation entity eAI_Survivor|^Loaded\b|'
+    r'Player Simulation entity eAI_Survivor|^Loaded\b|^\d+ items loaded\. \(0 failed\)$|'
     r'Door .*missing geometry components|DamageSystem Warning:|unknown animation source|'
     r'^(?:ANIMATION|WORLD|AUDIO|RESOURCES|MATERIAL|PHYSICS)\s+\([EW]\):|'
     r'^SCRIPT\s+\(W\):|^NetServer|^!!! \[Inputs\]|Unknown flag |'

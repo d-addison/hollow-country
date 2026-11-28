@@ -139,7 +139,7 @@ def event_time(text, pattern, boot_at):
             if h < 24 and m < 60 and sec < 60:
                 base = datetime.fromtimestamp(boot_at).replace(hour=h, minute=m, second=sec, microsecond=0)
                 candidates = [(base + timedelta(days=d)).timestamp() for d in (-1, 0, 1)]
-                return min(candidates, key=lambda at: abs(at - boot_at)) + float('0.' + (stamp[4] or '0'))
+                return min(candidates, key=lambda at: abs(at - boot_at)) + int(stamp[4] or 0) / 1000
         return None  # Never substitute a later event for an untimestamped first attempt.
     return None
 

@@ -52,7 +52,7 @@ class ReadinessTiming:
         if stamp:
             h, m, sec = map(int, stamp.group(1, 2, 3))
             if h < 24 and m < 60 and sec < 60:
-                clock = h * 3600 + m * 60 + sec + float('0.' + (stamp[4] or '0'))
+                clock = h * 3600 + m * 60 + sec + int(stamp[4] or 0) / 1000
                 if self.previous is None:
                     self.clock = clock
                     self.previous = clock
@@ -111,7 +111,7 @@ def soak_span(path):
             if not stamp or stopped is not None:
                 return None
             h, m, sec = map(int, stamp.group(1, 2, 3))
-            clock = h * 3600 + m * 60 + sec + float('0.' + (stamp[4] or '0'))
+            clock = h * 3600 + m * 60 + sec + int(stamp[4] or 0) / 1000
             if h >= 24 or m >= 60 or sec >= 60 or timing.previous != clock:
                 return None
             stopped = timing.clock
