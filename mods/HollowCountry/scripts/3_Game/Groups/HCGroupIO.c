@@ -46,22 +46,31 @@ class HCGroupIO
     // (server crash 0xc0000374 in CreateZones; 65391 bytes booted, 68049
     // crashed), and boot 136 refused valid 73-176 KB stores after whole-image
     // Trim. So the file is read in ReadFile chunks of at most 4096 bytes
-    // (EnSystem.c:425; HCXAIDefaults.c:126 precedent); line breaks and tabs
-    // become spaces before Trim (FGets used to drop them). Bounded by bytes
-    // and by step count; it passes only when end of file was reached with no
-    // NUL or oversized chunk.
+    // (EnSystem.c:425; the staged-save read-back in HCWorkBudget.c proves the
+    // chunks equal the file) and scanned one character at a time, like
+    // HCXAISiteStore.HCWholeCacheText. Chunk Replace+Trim refused a valid
+    // 257 KB routes store on build 216, so neither is used here. Bounded by
+    // bytes and by step count; it passes only when end of file was reached
+    // with no NUL or oversized chunk.
+    static bool HCIsBlank(string character)
+    {
+        return character == " " || character == "\n" || character == "\r" || character == "\t";
+    }
+
     static bool HCLooksWholeObject(string path, int limit)
     {
         if (limit < 1 || limit > HCGroupIO.HC_RAW_READ_CAP) { return false; }
         FileHandle handle = OpenFile(path, FileMode.READ);
         if (!handle) { return false; }
         string chunk;
-        string piece;
+        string character;
         string first = "";
         string last = "";
         int count = 0;
         int size = 0;
         int bytes = 0;
+        int index = 0;
+        int back = 0;
         int steps = limit / 4096 + 2;
         bool ended = false;
         bool bad = false;
@@ -73,16 +82,18 @@ class HCGroupIO
             size = chunk.Length();
             bytes = bytes + count;
             if (count < 0 || count > 4096 || size != count || bytes > limit) { bad = true; break; }
-            // Trim is documented for whitespace only; map line breaks and tabs first.
-            chunk.Replace("\r", " ");
-            chunk.Replace("\n", " ");
-            chunk.Replace("\t", " ");
-            piece = chunk.Trim();
-            size = piece.Length();
-            if (size > 0)
+            if (first == "")
             {
-                if (first == "") { first = piece.Substring(0, 1); }
-                last = piece.Substring(size - 1, 1);
+                for (index = 0; index < size; index++)
+                {
+                    character = chunk.Substring(index, 1);
+                    if (!HCGroupIO.HCIsBlank(character)) { first = character; break; }
+                }
+            }
+            for (back = size - 1; back >= 0; back--)
+            {
+                character = chunk.Substring(back, 1);
+                if (!HCGroupIO.HCIsBlank(character)) { last = character; break; }
             }
         }
         CloseFile(handle);
