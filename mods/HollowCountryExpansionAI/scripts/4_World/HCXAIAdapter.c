@@ -29,6 +29,7 @@ class HCXAIAdapter extends HCModule
     protected int m_StepCamp;
     protected int m_StepCaravan;
     protected int m_StepEncounters;
+    protected int m_StepAdjuncts;
     protected ref map<string, int> m_StagePeaks = new map<string, int>;
     // Admission: the adapter admits itself as soon as the bridge is up (HCServer.Start ran). It never
     // waits for Expansion READY: every provider call is gated by HCXExpansionBridge.HCGate and refuses
@@ -76,6 +77,7 @@ class HCXAIAdapter extends HCModule
         m_StepCamp = m_TickSteps.HCDefine("camp");
         m_StepCaravan = m_TickSteps.HCDefine("caravan");
         m_StepEncounters = m_TickSteps.HCDefine("encounters");
+        m_StepAdjuncts = m_TickSteps.HCDefine("adjuncts");
         m_ReadinessStarted = GetGame().GetTickTime();
         m_ReadinessProbeAfter = 0;
         m_ReadinessDependency = "";
@@ -236,9 +238,30 @@ class HCXAIAdapter extends HCModule
         Print("[HC Expansion AI] tick_stage=" + stage + " ticks_max=" + ticks.ToString() + " runtime=PENDING");
     }
 
+    // Extension point for the modded adapter addons. Each addon's former
+    // post-super OnTick work lives in an override that calls super first, so
+    // the load-order chain is the same as before. Base does nothing.
+    protected void HCAdjunctTick() {}
+
+    // Timed like the other steps so the addons' work shows in [HC Step].
+    protected void HCRunAdjuncts()
+    {
+        int began = TickCount(0);
+        this.HCAdjunctTick();
+        int ticks = TickCount(began);
+        m_TickSteps.HCAdd(m_StepAdjuncts, ticks);
+        if (ticks >= 40000) { m_TickSteps.HCItem("adjuncts", ticks); }
+        this.HCStageCost("adjuncts", began);
+    }
+
     override void OnTick(float deltaTime)
     {
-        if (!GetGame() || !GetGame().IsServer()) { return; }
+        if (!GetGame() || !GetGame().IsServer())
+        {
+            // No step accounting on this path before; the hook stays untimed.
+            this.HCAdjunctTick();
+            return;
+        }
         int tickBegan = TickCount(0);
         int began = tickBegan;
         this.HCAdmitStep();
@@ -247,6 +270,7 @@ class HCXAIAdapter extends HCModule
         if (ticks >= 40000) { m_TickSteps.HCItem("admit", ticks); }
         if (!m_Admitted)
         {
+            this.HCRunAdjuncts();
             m_TickSteps.HCEndTick(TickCount(tickBegan));
             return;
         }
@@ -295,6 +319,7 @@ class HCXAIAdapter extends HCModule
                 this.HCStageCost("encounters", began);
             }
         }
+        this.HCRunAdjuncts();
         m_TickSteps.HCEndTick(TickCount(tickBegan));
     }
     override void OnStop()

@@ -315,6 +315,8 @@ These registry prefixes identify separate owners, not nested objects in `HollowC
 | `Performance.SliceMs` | `4` | Cooperative per-slice time guard in milliseconds; native calls cannot be interrupted. |
 | `Performance.SaveStageTargetMs` | `10` | Cooperative save-stage target in milliseconds; new peaks are logged. |
 | `Performance.SaveReadSettleMs` | `1000` | Routine and urgent saves (not the event journal) wait up to this many milliseconds after closing a `.tmp` before reading it back (0 = off, max 2000). |
+| `Performance.HeavyTickBudgetMs` | `15` | Per-tick budget in milliseconds for the heavy-item gate: a gated heavy item (wildlife file job, interior resolve, holdout cache I/O) runs only when elapsed core tick work plus its estimate fits; otherwise it waits for a later tick (0 to 50, 0 = gate off). |
+| `Performance.HeavyMaxWaitTicks` | `5` | Core ticks a deferred heavy item waits before it is admitted regardless of the budget (1 to 20). |
 | `Performance.EcologyRowsPerTick` | `4` | Maximum ecology rows per tick. |
 | `Performance.InteriorStepsPerTick` | `1` | Maximum interior steps per tick. |
 | `Performance.HoldoutRowsPerTick` | `1` | Maximum holdout rows per tick. |

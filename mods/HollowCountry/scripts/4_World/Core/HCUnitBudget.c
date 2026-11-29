@@ -333,7 +333,8 @@ class HCUnitBudget
     {
         m_WindowIndex = m_WindowIndex + 1;
         string report = "[HC TickWork] window=" + m_WindowIndex.ToString() + " ticks=" + m_WindowTicks.ToString();
-        report = report + " limit=" + m_Limit.ToString() + HCWindowFields() + "; runtime=PENDING";
+        report = report + " limit=" + m_Limit.ToString() + HCWindowFields() + HCWorkBudget.HCHeavyFields() + "; runtime=PENDING";
+        HCWorkBudget.HCHeavyWindowReset();
         HCWindowReset();
         return report;
     }

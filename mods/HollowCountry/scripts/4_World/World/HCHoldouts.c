@@ -270,6 +270,8 @@ class HCHoldouts : HCModule
     protected ref map<string, bool> m_FixtureRows = new map<string, bool>;
     protected int m_Next;
     protected int m_TickPhase;
+    // Estimated cost of one gated cache phase (4 link, 11 materializer) in ms; provisional, from R3 218 window 1.
+    static const float HOLDOUT_CACHE_HEAVY_MS = 4;
     protected int m_TickMeasuredStage;
     protected ref HCStepTimer m_TickSteps = new HCStepTimer("Holdouts");
     protected bool m_MeasuringTick;
@@ -1590,6 +1592,9 @@ class HCHoldouts : HCModule
         }
         if (m_TickPhase == 11)
         {
+            // #386: cache materialization is a heavy item (cache_io, R3 218 window 1: 3.7 ms). A refusal returns
+            // before any state change; m_TickPhase, the row and the intent stay as they are for a later tick.
+            if (!HCWorkBudget.HCHeavyAdmit("holdouts_cache", HOLDOUT_CACHE_HEAVY_MS)) { return; }
             if (!HCObserverTransitionGate.CanTransition(row.Cache.Position, 500))
             {
                 // No crate was created. Clear the durable intent through the
@@ -1610,6 +1615,8 @@ class HCHoldouts : HCModule
         }
         if (m_TickPhase == 4)
         {
+            // #386: cache link (cache_io); same rule as phase 11, a refusal changes nothing.
+            if (!HCWorkBudget.HCHeavyAdmit("holdouts_cache", HOLDOUT_CACHE_HEAVY_MS)) { return; }
             int cachePhase = row.Cache.Phase;
             string cacheRef = row.Cache.EntityRef;
             if (row.Cache.Phase != 0) m_Caches[index].LinkCache(row.Cache);

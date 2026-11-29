@@ -691,9 +691,9 @@ modded class HCXAIAdapter
         HCXConvoyService.HCOpenService();
     }
 
-    override void OnTick(float deltaTime)
+    override void HCAdjunctTick()
     {
-        super.OnTick(deltaTime);
+        super.HCAdjunctTick();
         if (HCXAIService.Adapter() != this) { return; }
         HCXConvoyService service = HCXConvoyService.HCGet();
         if (service) { service.HCStep(); }

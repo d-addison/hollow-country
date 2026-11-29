@@ -238,6 +238,8 @@ class HCServer
         m_TickWork.HCReset(m_Settings.MaxTickWorkItems);
         m_TickActive = true;
         int perfStart = TickCount(0);
+        // #386: open the heavy-item gate for exactly this module loop; HCTickEnd below runs on every way out of it.
+        HCWorkBudget.HCTickBegin();
         int moduleIndex = 0;
         foreach (HCModule module : m_Active)
         {
@@ -251,6 +253,8 @@ class HCServer
             m_Perf.SampleModule(moduleIndex, TickCount(moduleStart));
             moduleIndex++;
         }
+        // The break above (a stopped tick) also lands here, so a stopped tick never leaves the gate open.
+        HCWorkBudget.HCTickEnd();
         if (!m_Started) { return; }
         m_TickActive = false;
         // One line per perf window (same 60 s as m_Perf.Start): shared_used_max / shared_starved.
@@ -306,6 +310,7 @@ class HCServer
         m_Started = false;
         HCStartupPump.HCStop();
         m_TickActive = false;
+        HCWorkBudget.HCTickEnd();
         // Retain off/unknown receipts even if a later stop callback aborts.
         m_Operational.HCStopAll();
         m_Changes.HCReset();

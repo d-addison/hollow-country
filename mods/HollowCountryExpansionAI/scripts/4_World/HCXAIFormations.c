@@ -871,9 +871,9 @@ modded class HCXAIAdapter
         m_HCFormations.Open(config, HCXAIFormationLoader.Problem(), encounters);
     }
 
-    override void OnTick(float deltaTime)
+    override void HCAdjunctTick()
     {
-        super.OnTick(deltaTime);
+        super.HCAdjunctTick();
         if (m_HCFormations) { m_HCFormations.Step(); }
     }
 
