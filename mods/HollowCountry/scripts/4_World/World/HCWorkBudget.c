@@ -17,6 +17,17 @@ class HCWorkBudget
     protected static bool s_ClockSeeded;
     protected static int s_ClockRejected;
     protected static int s_ClockReported;
+    // #386 heavy-item gate (statics, no controller). Open only between HCServer.Tick's HCTickBegin/HCTickEnd.
+    protected static bool s_HeavyOpen;
+    protected static int s_HeavyTickStart;
+    protected static float s_HeavyTickTime;
+    protected static int s_HeavyTickSeq;
+    protected static string s_HeavySlot;
+    protected static int s_HeavyLastClaim;
+    protected static int s_HeavyWaited;
+    protected static int s_HeavyDeferred;
+    protected static int s_HeavyForced;
+    protected static int s_HeavyWaitMax;
     protected float m_Deadline;
     protected int m_SliceStart;
     protected float m_SliceTicksPerMs;
@@ -37,6 +48,94 @@ class HCWorkBudget
     }
 
     static float HCTicksPerMs() { return s_TicksPerMs; }
+
+    // Opens the heavy-item gate for one core tick (HCServer.Tick, before the module loop). A reservation
+    // that was not re-claimed for 2 ticks is dropped here, so a slot that stopped asking cannot block others.
+    static void HCTickBegin()
+    {
+        s_HeavyOpen = true;
+        s_HeavyTickStart = TickCount(0);
+        s_HeavyTickTime = 0;
+        if (GetGame()) { s_HeavyTickTime = GetGame().GetTickTime(); }
+        s_HeavyTickSeq = s_HeavyTickSeq + 1;
+        if (s_HeavySlot != "" && s_HeavyTickSeq - s_HeavyLastClaim > 2)
+        {
+            s_HeavySlot = "";
+            s_HeavyWaited = 0;
+        }
+    }
+
+    // Closes the gate. Idempotent; HCServer.Tick calls it on every exit from the module loop.
+    static void HCTickEnd()
+    {
+        s_HeavyOpen = false;
+    }
+
+    // True only inside an open core tick. GetTickTime is fixed within one server tick (#278), so a gate left
+    // open by a tick that threw (no HCTickEnd) reads as closed in any later tick or frame.
+    static bool HCTickOpen()
+    {
+        if (!s_HeavyOpen || !GetGame()) { return false; }
+        return GetGame().GetTickTime() == s_HeavyTickTime;
+    }
+
+    // #386: may a heavy item (one whole native file job, resolve or cache I/O) run now? Outside an open core
+    // tick, or with HeavyTickBudgetMs 0 (rollback), always true and no counter moves. Inside, true when the
+    // elapsed tick work plus estimateMs fits HeavyTickBudgetMs. On refusal the caller keeps its cursor and state
+    // exactly as before the call and returns "more work", so the same item is retried on a later tick.
+    // One reservation exists at a time (the first refused slot); other slots are refused while it is held. The
+    // holder is force-admitted after HeavyMaxWaitTicks refused core ticks (heavy_forced), so nothing starves.
+    static bool HCHeavyAdmit(string slot, float estimateMs)
+    {
+        HCPerfConfig config = HCPerfConfig.HCGet();
+        if (config.HeavyTickBudgetMs <= 0 || !HCTickOpen()) { return true; }
+        if (s_HeavySlot != "" && s_HeavySlot != slot)
+        {
+            s_HeavyDeferred = s_HeavyDeferred + 1;
+            return false;
+        }
+        float ticksPerMs = s_TicksPerMs;
+        bool fits = true;
+        if (ticksPerMs > 0)
+        {
+            float elapsedMs = (float)TickCount(s_HeavyTickStart) / ticksPerMs;
+            fits = elapsedMs + estimateMs <= config.HeavyTickBudgetMs;
+        }
+        if (s_HeavySlot == slot)
+        {
+            if (!fits && s_HeavyWaited < config.HeavyMaxWaitTicks)
+            {
+                if (s_HeavyLastClaim != s_HeavyTickSeq) { s_HeavyWaited = s_HeavyWaited + 1; }
+                s_HeavyLastClaim = s_HeavyTickSeq;
+                s_HeavyDeferred = s_HeavyDeferred + 1;
+                return false;
+            }
+            if (!fits) { s_HeavyForced = s_HeavyForced + 1; }
+            if (s_HeavyWaited > s_HeavyWaitMax) { s_HeavyWaitMax = s_HeavyWaited; }
+            s_HeavySlot = "";
+            s_HeavyWaited = 0;
+            return true;
+        }
+        if (fits) { return true; }
+        s_HeavyDeferred = s_HeavyDeferred + 1;
+        s_HeavySlot = slot;
+        s_HeavyWaited = 1;
+        s_HeavyLastClaim = s_HeavyTickSeq;
+        return false;
+    }
+
+    // Per-window counters for the [HC TickWork] line; reset when the window rolls.
+    static string HCHeavyFields()
+    {
+        return " heavy_deferred=" + s_HeavyDeferred.ToString() + " heavy_forced=" + s_HeavyForced.ToString() + " heavy_wait_max_ticks=" + s_HeavyWaitMax.ToString();
+    }
+
+    static void HCHeavyWindowReset()
+    {
+        s_HeavyDeferred = 0;
+        s_HeavyForced = 0;
+        s_HeavyWaitMax = 0;
+    }
 
     protected static void HCRejectCalibration()
     {
@@ -202,7 +301,8 @@ class HCSaveJob
     bool HCFaulted;
     int HCPeakTicks;   // slowest stage logged so far; the [HC Save] line prints only on a new peak
     // Checkpoint counters for the [HC Save] summary, per job so a parked job keeps its own.
-    int HCStatStages;
+    int HCStatStages;   // work stages; settle waits are counted in HCStatSettles (#386 P3a)
+    int HCStatSettles;  // dispatches that only waited for the read settle (no file call ran)
     int HCStatStageMax;
     int HCStatStageMaxIndex;
     string HCStatStageMaxOperation;
@@ -212,6 +312,7 @@ class HCSaveJob
     void HCResetStats()
     {
         HCStatStages = 0;
+        HCStatSettles = 0;
         HCStatStageMax = 0;
         HCStatStageMaxIndex = 0;
         HCStatStageMaxOperation = "";
@@ -447,14 +548,18 @@ class HCSaveScheduler : HCModule
         HCSaveJob.HCOperation = "checkpoint";
         HCSaveJob.HCDispatchStage = m_TickStages;
         HCSaveJob.HCDispatchSettle = HCPriority(job) < 2;
+        int settleBefore = HCSaveJob.HCSettleDeferred;
         int started = TickCount(0);
         int result = job.HCStep();
         int ticks = TickCount(started);
         HCSaveJob.HCDispatchStage = 0;
         HCSaveJob.HCDispatchSettle = false;
-        job.HCStatStages = job.HCStatStages + 1;
+        // A settle wait runs no file call; count it apart so stages= stays the number of work stages.
+        bool settleWait = HCSaveJob.HCSettleDeferred != settleBefore;
+        if (settleWait) { job.HCStatSettles = job.HCStatSettles + 1; }
+        else { job.HCStatStages = job.HCStatStages + 1; }
         job.HCStatTotalTicks = job.HCStatTotalTicks + ticks;
-        if (ticks > job.HCStatStageMax)
+        if (!settleWait && ticks > job.HCStatStageMax)
         {
             job.HCStatStageMax = ticks;
             job.HCStatStageMaxIndex = job.HCStatStages;
@@ -477,7 +582,7 @@ class HCSaveScheduler : HCModule
             if (job.HCStatStageMax > job.HCPeakTicks)
             {
                 job.HCPeakTicks = job.HCStatStageMax;
-                string timing = "[HC Save] job=" + job.HCName() + " stages=" + job.HCStatStages.ToString() + " max_stage_ticks=" + job.HCStatStageMax.ToString() + " total_ticks=" + job.HCStatTotalTicks.ToString();
+                string timing = "[HC Save] job=" + job.HCName() + " stages=" + job.HCStatStages.ToString() + " settles=" + job.HCStatSettles.ToString() + " max_stage_ticks=" + job.HCStatStageMax.ToString() + " total_ticks=" + job.HCStatTotalTicks.ToString();
                 timing += " scheduler_ticks=" + job.HCStatJobTicks.ToString() + " max_stages_per_tick=" + job.HCStatMaxPerTick.ToString();
                 timing += " stage_limit=" + m_StageLimit.ToString() + " slowest_stage=" + job.HCStatStageMaxIndex.ToString() + " op=" + job.HCStatStageMaxOperation + " runtime=PENDING";
                 Print("" + timing);
@@ -499,12 +604,18 @@ class HCSaveScheduler : HCModule
 
     // Check both limits between stages; one atomic native operation may overrun.
     // budgetMs 0 = the configured SaveStageTargetMs; a smaller value only tightens it.
-    protected void HCRunStages(HCSaveJob job, float now, int budgetMs = 0)
+    // routine = the 1 Hz module-tick dispatch. #386: while HCServer.Tick's heavy-item gate is open, that
+    // dispatch runs one stage even for an urgent or preempt job; the per-frame dispatch keeps HC_URGENT_DISPATCH_STAGES.
+    protected void HCRunStages(HCSaveJob job, float now, int budgetMs = 0, bool routine = false)
     {
         int targetMs = HCPerfConfig.HCGet().SaveStageTargetMs;
         if (budgetMs > 0) { targetMs = Math.Min(targetMs, budgetMs); }
         m_StageLimit = HC_DISPATCH_STAGES;
-        if (job.HCPreempt || job.HCUrgent) { m_StageLimit = HC_URGENT_DISPATCH_STAGES; }
+        if (job.HCPreempt || job.HCUrgent)
+        {
+            m_StageLimit = HC_URGENT_DISPATCH_STAGES;
+            if (routine && HCWorkBudget.HCTickOpen()) { m_StageLimit = HC_DISPATCH_STAGES; }
+        }
         m_StageBudget.HCReset(m_StageLimit, targetMs);
         // A job not in flight starts a new checkpoint; a flush may have left old counters.
         if (!job.HCInFlight) { job.HCResetStats(); }
@@ -655,7 +766,7 @@ class HCSaveScheduler : HCModule
         {
             m_Active = job;
             m_DispatchedName = job.HCName();
-            HCRunStages(job, now, budgetMs);
+            HCRunStages(job, now, budgetMs, routine);
             HCAfterDispatch();
         }
         else if (routine) { m_Budget.HCDeferred(GetName(), count - examined); }

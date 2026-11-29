@@ -11,6 +11,10 @@ class HCPerfConfig
     int StartupDeadlineSeconds = 30;
     int SaveStageTargetMs = 10;
     int SaveReadSettleMs = 1000;
+    // #386: heavy-item gate. Per-tick elapsed work plus an item's estimate must fit this many ms (0 = gate off).
+    int HeavyTickBudgetMs = 15;
+    // A deferred heavy item is force-admitted after this many core ticks of waiting.
+    int HeavyMaxWaitTicks = 5;
     int EcologyRowsPerTick = 4;
     int InteriorStepsPerTick = 1;
     int HoldoutRowsPerTick = 1;
@@ -106,6 +110,8 @@ class HCPerfConfig
         if (HCJsonFields.Has(text, "SliceMs") && HCOperatorSettingsRegistry.HCValid("Performance.SliceMs", decoded.SliceMs)) { SliceMs = decoded.SliceMs; }
         if (HCJsonFields.Has(text, "SaveStageTargetMs") && HCOperatorSettingsRegistry.HCValid("Performance.SaveStageTargetMs", decoded.SaveStageTargetMs)) { SaveStageTargetMs = decoded.SaveStageTargetMs; }
         if (HCJsonFields.Has(text, "SaveReadSettleMs") && HCOperatorSettingsRegistry.HCValid("Performance.SaveReadSettleMs", decoded.SaveReadSettleMs)) { SaveReadSettleMs = decoded.SaveReadSettleMs; }
+        if (HCJsonFields.Has(text, "HeavyTickBudgetMs") && HCOperatorSettingsRegistry.HCValid("Performance.HeavyTickBudgetMs", decoded.HeavyTickBudgetMs)) { HeavyTickBudgetMs = decoded.HeavyTickBudgetMs; }
+        if (HCJsonFields.Has(text, "HeavyMaxWaitTicks") && HCOperatorSettingsRegistry.HCValid("Performance.HeavyMaxWaitTicks", decoded.HeavyMaxWaitTicks)) { HeavyMaxWaitTicks = decoded.HeavyMaxWaitTicks; }
         if (HCJsonFields.Has(text, "EcologyRowsPerTick") && HCOperatorSettingsRegistry.HCValid("Performance.EcologyRowsPerTick", decoded.EcologyRowsPerTick)) { EcologyRowsPerTick = decoded.EcologyRowsPerTick; }
         if (HCJsonFields.Has(text, "InteriorStepsPerTick") && HCOperatorSettingsRegistry.HCValid("Performance.InteriorStepsPerTick", decoded.InteriorStepsPerTick)) { InteriorStepsPerTick = decoded.InteriorStepsPerTick; }
         if (HCJsonFields.Has(text, "HoldoutRowsPerTick") && HCOperatorSettingsRegistry.HCValid("Performance.HoldoutRowsPerTick", decoded.HoldoutRowsPerTick)) { HoldoutRowsPerTick = decoded.HoldoutRowsPerTick; }

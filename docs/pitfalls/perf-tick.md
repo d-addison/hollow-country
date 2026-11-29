@@ -23,6 +23,10 @@ Skill: `hc-perf-tick`. Rule ids come from `tools/validate/enforce_lint.py` and `
 Comments under `mods/` that cite a build or issue and say what failed. Open the file before changing the code they describe.
 
 
+### `mods/HollowCountry/scripts/4_World/Core/HCPerfSampler.c`
+
+- #386: [HC Perf] must stay inside the engine's 1024 character Print limit (build 218 cut mod_max at 1025). mod_max keeps only the HC_PERF_MODMAX_TOP largest modules; work_max_top names the HC_PERF_WORKTOP_COUNT modules that made up the tick that set the window work_max. Literal 3 in the arrays below equals the count.
+
 ### `mods/HollowCountry/scripts/4_World/Ecology/HCEcologySteps.c`
 
 - Shared raw-counter window, owned by the module. Native EnSystem.c:106 TickCount. Child cycle spans are subtracted from cycle housekeeping, never double counted. Source audit for build 173's isolated 34.17 ms tick (not a native verdict): - HC-29 prune/sample/probe retain cursors under HCPerfSlices; default four rows/tick explains deferred falling by ...

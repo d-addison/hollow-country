@@ -23,6 +23,12 @@ const int HC_PERF_MAX_MODULES = 128;
 // Per-module [HC Cost] lines per emission (plus the pinned Ecology line when outside the top N);
 // a single [HC CostTotal] line covers all modules.
 const int HC_PERF_COST_TOP = 8;
+// #386: [HC Perf] must stay inside the engine's 1024 character Print limit (build 218 cut mod_max at 1025).
+// mod_max keeps only the HC_PERF_MODMAX_TOP largest modules; work_max_top names the HC_PERF_WORKTOP_COUNT
+// modules that made up the tick that set the window work_max. Literal 3 in the arrays below equals the count.
+const int HC_PERF_LINE_MAX = 1020;
+const int HC_PERF_MODMAX_TOP = 12;
+const int HC_PERF_WORKTOP_COUNT = 3;
 const int HC_PERF_MAX_WINDOW_SECONDS = 120;
 const float HC_PERF_MIN_TICKS_PER_MS = 0.01;
 const float HC_PERF_MAX_TICKS_PER_MS = 100000.0;
@@ -52,6 +58,12 @@ class HCPerfSampler
     protected ref array<string> m_SortedModuleNames = new array<string>();
     protected ref array<int> m_SortedModuleSlots = new array<int>();
     protected ref array<HCModule> m_Modules = new array<HCModule>();
+    // #386 attribution: each module's cost in the CURRENT tick (reset when module 0 is sampled), and the top
+    // modules of the tick that set the window work_max. Fixed size, no allocation per tick.
+    protected ref array<int> m_TickModuleTicks = new array<int>();
+    protected ref array<int> m_TopSlots = new array<int>();
+    protected ref array<int> m_TopTicks = new array<int>();
+    protected ref array<int> m_ModPicked = new array<int>();
     // Four maxima per existing module slot: startup, native callback, save,
     // admission. Attribution can overlap module work; these are not additive.
     // Fixed 128*4 integers, no new registry, clock, player scan or profiler.
@@ -75,6 +87,15 @@ class HCPerfSampler
         m_SortedModuleNames.Reserve(HC_PERF_MAX_MODULES);
         m_SortedModuleSlots.Reserve(HC_PERF_MAX_MODULES);
         m_Modules.Reserve(HC_PERF_MAX_MODULES);
+        m_TickModuleTicks.Reserve(HC_PERF_MAX_MODULES);
+        m_ModPicked.Reserve(HC_PERF_MAX_MODULES);
+        int topInit = 0;
+        while (topInit < 3)
+        {
+            m_TopSlots.Insert(-1);
+            m_TopTicks.Insert(0);
+            topInit++;
+        }
         m_Ticks.Reserve(HC_PERF_MAX_SAMPLES);
         m_Works.Reserve(HC_PERF_MAX_SAMPLES);
         m_SortedTicks.Reserve(HC_PERF_MAX_SAMPLES);
@@ -102,6 +123,7 @@ class HCPerfSampler
         m_SortedModuleNames.Clear();
         m_SortedModuleSlots.Clear();
         m_Modules.Clear();
+        m_TickModuleTicks.Clear();
         ResetWindow();
         m_Active = true;
         Print("[HollowCountry] Perf sampler started, window seconds: " + m_WindowSeconds.ToString());
@@ -127,6 +149,7 @@ class HCPerfSampler
         m_CostLogLines.Insert("");
         m_CostLogTimes.Insert(0);
         m_ModuleMaxTicks.Insert(0);
+        m_TickModuleTicks.Insert(0);
         m_CostMaxTicks.Insert(-1);
         m_CostMaxTicks.Insert(-1);
         m_CostMaxTicks.Insert(-1);
@@ -137,7 +160,59 @@ class HCPerfSampler
     {
         if (!m_Active || moduleIndex < 0 || moduleIndex >= m_ModuleMaxTicks.Count()) return;
         if (workTicks > m_ModuleMaxTicks.Get(moduleIndex)) m_ModuleMaxTicks.Set(moduleIndex, workTicks);
+        // Module 0 opens a tick: clear the previous tick's costs (a stopped tick never reaches Sample).
+        if (moduleIndex == 0) HCClearTickCosts();
+        if (moduleIndex < m_TickModuleTicks.Count()) m_TickModuleTicks.Set(moduleIndex, workTicks);
         HCSampleOwner(moduleIndex);
+    }
+
+    protected void HCClearTickCosts()
+    {
+        int clearSlot = 0;
+        while (clearSlot < m_TickModuleTicks.Count())
+        {
+            m_TickModuleTicks.Set(clearSlot, 0);
+            clearSlot++;
+        }
+    }
+
+    // Called only when this tick set a new window work_max: keep its HC_PERF_WORKTOP_COUNT costliest modules,
+    // descending. At most 128 slots scanned, once per new maximum.
+    protected void HCCaptureTop()
+    {
+        int resetRank = 0;
+        while (resetRank < 3)
+        {
+            m_TopSlots.Set(resetRank, -1);
+            m_TopTicks.Set(resetRank, 0);
+            resetRank++;
+        }
+        int scanSlot = 0;
+        int place = 0;
+        int shift = 0;
+        int scanTicks = 0;
+        while (scanSlot < m_TickModuleTicks.Count())
+        {
+            scanTicks = m_TickModuleTicks.Get(scanSlot);
+            if (scanTicks > 0)
+            {
+                place = 3;
+                while (place > 0 && scanTicks > m_TopTicks.Get(place - 1)) place--;
+                if (place < 3)
+                {
+                    shift = 2;
+                    while (shift > place)
+                    {
+                        m_TopSlots.Set(shift, m_TopSlots.Get(shift - 1));
+                        m_TopTicks.Set(shift, m_TopTicks.Get(shift - 1));
+                        shift--;
+                    }
+                    m_TopSlots.Set(place, scanSlot);
+                    m_TopTicks.Set(place, scanTicks);
+                }
+            }
+            scanSlot++;
+        }
     }
 
     // Modules own optional attribution. Core never imports feature runtimes.
@@ -339,7 +414,11 @@ class HCPerfSampler
             if (m_Cursor >= HC_PERF_MAX_SAMPLES) m_Cursor = 0;
         }
         if (tickMs > m_TickMax) m_TickMax = tickMs;
-        if (safeTicks > m_WorkMaxTicks) m_WorkMaxTicks = safeTicks;
+        if (safeTicks > m_WorkMaxTicks)
+        {
+            m_WorkMaxTicks = safeTicks;
+            HCCaptureTop();
+        }
         if (m_PlayersMin < 0) m_PlayersMin = playerCount;
         if (playerCount < m_PlayersMin) m_PlayersMin = playerCount;
         if (playerCount > m_PlayersMax) m_PlayersMax = playerCount;
@@ -386,6 +465,13 @@ class HCPerfSampler
         m_Cursor = 0;
         m_TickMax = 0;
         m_WorkMaxTicks = 0;
+        int topReset = 0;
+        while (topReset < 3)
+        {
+            m_TopSlots.Set(topReset, -1);
+            m_TopTicks.Set(topReset, 0);
+            topReset++;
+        }
         m_SlowTickCount = 0;
         int moduleReset = 0;
         while (moduleReset < m_ModuleMaxTicks.Count())
@@ -442,6 +528,82 @@ class HCPerfSampler
         return m_Players.Count();
     }
 
+    // Name cut for the length guard only: numbers are never shortened. limit 0 = full name.
+    protected string HCShortName(string name, int limit)
+    {
+        if (limit <= 0 || name.Length() <= limit) return name;
+        return name.Substring(0, limit);
+    }
+
+    // work_max_top=mod:ms,... for the tick that set work_max (descending); "none" when no module cost was kept.
+    protected string HCTopReport(float ticksPerMs, int nameLimit)
+    {
+        string top = "";
+        int rank = 0;
+        while (rank < 3)
+        {
+            int topSlot = m_TopSlots.Get(rank);
+            if (topSlot >= 0 && topSlot < m_ModuleNames.Count())
+            {
+                if (top != "") top = top + ",";
+                top = top + HCShortName(m_ModuleNames.Get(topSlot), nameLimit) + ":" + FormatMs((float)m_TopTicks.Get(rank) / ticksPerMs);
+            }
+            rank++;
+        }
+        if (top == "") top = "none";
+        return " work_max_top=" + top;
+    }
+
+    // mod_max: only the HC_PERF_MODMAX_TOP largest per-window module maxima (ties keep registration order),
+    // printed in name order as before (tools/testing/perf_capture.py requires sorted names).
+    protected string HCModMaxReport(float ticksPerMs, int nameLimit)
+    {
+        int moduleCount = m_ModuleNames.Count();
+        m_ModPicked.Clear();
+        int fill = 0;
+        while (fill < moduleCount)
+        {
+            m_ModPicked.Insert(0);
+            fill++;
+        }
+        int picks = 0;
+        int best = 0;
+        int bestTicks = 0;
+        int candidate = 0;
+        while (picks < 12 && picks < moduleCount)
+        {
+            best = -1;
+            bestTicks = -1;
+            candidate = 0;
+            while (candidate < moduleCount)
+            {
+                if (m_ModPicked.Get(candidate) == 0 && m_ModuleMaxTicks.Get(candidate) > bestTicks)
+                {
+                    best = candidate;
+                    bestTicks = m_ModuleMaxTicks.Get(candidate);
+                }
+                candidate++;
+            }
+            if (best < 0) break;
+            m_ModPicked.Set(best, 1);
+            picks++;
+        }
+        string report = "";
+        int order = 0;
+        int orderSlot = 0;
+        while (order < m_SortedModuleSlots.Count())
+        {
+            orderSlot = m_SortedModuleSlots.Get(order);
+            if (orderSlot < moduleCount && m_ModPicked.Get(orderSlot) == 1)
+            {
+                if (report != "") report = report + ",";
+                report = report + HCShortName(m_ModuleNames.Get(orderSlot), nameLimit) + ":" + FormatMs((float)m_ModuleMaxTicks.Get(orderSlot) / ticksPerMs);
+            }
+            order++;
+        }
+        return " mod_max=" + report;
+    }
+
     protected void EmitWindow()
     {
         m_WindowIndex++;
@@ -469,10 +631,15 @@ class HCPerfSampler
             report = report + " work_p95=" + FormatMs(Percentile(m_SortedWorks, 95) / ticksPerMs);
             report = report + " work_max=" + FormatMs((float)m_WorkMaxTicks / ticksPerMs);
         }
+        // work_max_top is spliced in right after work_max (length guard below); the rest follows it.
+        string head = report;
+        report = "";
         report = report + " players_min=" + m_PlayersMin.ToString();
         report = report + " players_max=" + m_PlayersMax.ToString();
         if (calibrated) report = report + " ticks_per_ms=" + FormatMs(ticksPerMs);
         if (!calibrated) report = report + " calibration=invalid";
+        string topPart = "";
+        string modPart = "";
         if (calibrated)
         {
             // HCServer's validated >=500 ms interval and <=120 s window fit
@@ -485,26 +652,36 @@ class HCPerfSampler
             }
             string slowestName = "none";
             int slowestTicks = -1;
-            string moduleReport = "";
             int moduleOrder = 0;
             while (moduleOrder < m_SortedModuleSlots.Count())
             {
                 int moduleSlot = m_SortedModuleSlots.Get(moduleOrder);
-                string moduleName = m_ModuleNames.Get(moduleSlot);
                 int moduleTicks = m_ModuleMaxTicks.Get(moduleSlot);
                 if (moduleTicks > slowestTicks)
                 {
                     slowestTicks = moduleTicks;
-                    slowestName = moduleName;
+                    slowestName = m_ModuleNames.Get(moduleSlot);
                 }
-                if (moduleOrder > 0) moduleReport = moduleReport + ",";
-                moduleReport = moduleReport + moduleName + ":" + FormatMs((float)moduleTicks / ticksPerMs);
                 moduleOrder++;
             }
             report = report + " slowest_module=" + slowestName;
             report = report + " slowest_module_max_ms=" + FormatMs((float)slowestTicks / ticksPerMs);
             report = report + " slow_ticks=" + m_SlowTickCount.ToString();
-            if (m_ModuleNames.Count() > 0) report = report + " mod_max=" + moduleReport;
+            // #386: work_max_top and the 12 largest mod_max entries; shorten names (never numbers) until the
+            // whole line fits the engine's 1024 character Print limit.
+            int nameLimit = 0;
+            int attempt = 0;
+            while (attempt < 4)
+            {
+                topPart = HCTopReport(ticksPerMs, nameLimit);
+                modPart = "";
+                if (m_ModuleNames.Count() > 0) modPart = HCModMaxReport(ticksPerMs, nameLimit);
+                if (head.Length() + topPart.Length() + report.Length() + modPart.Length() <= HC_PERF_LINE_MAX) break;
+                if (nameLimit == 0) nameLimit = 18;
+                else if (nameLimit == 18) nameLimit = 12;
+                else nameLimit = 8;
+                attempt++;
+            }
         }
         m_TicksPerMs = 0;
         if (calibrated)
@@ -515,7 +692,7 @@ class HCPerfSampler
         HCRefreshOwnerCalibration();
         EmitCosts(m_TicksPerMs);
         HCWorkBudget.HCPrintCalibrationSummary();
-        Print("" + report);
+        Print("" + head + topPart + report + modPart);
         ResetWindow();
     }
 }
