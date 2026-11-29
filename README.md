@@ -314,7 +314,7 @@ These registry prefixes identify separate owners, not nested objects in `HollowC
 | `Performance.EnableSharedSaves` | `true` | Shared save scheduler preference; false refuses dependent owners before startup. |
 | `Performance.SliceMs` | `4` | Cooperative per-slice time guard in milliseconds; native calls cannot be interrupted. |
 | `Performance.SaveStageTargetMs` | `10` | Cooperative save-stage target in milliseconds; new peaks are logged. |
-| `Performance.SaveReadSettleMs` | `1000` | Routine saves wait up to this many milliseconds after closing a `.tmp` before reading it back (0 = off, max 2000). |
+| `Performance.SaveReadSettleMs` | `1000` | Routine and urgent saves (not the event journal) wait up to this many milliseconds after closing a `.tmp` before reading it back (0 = off, max 2000). |
 | `Performance.EcologyRowsPerTick` | `4` | Maximum ecology rows per tick. |
 | `Performance.InteriorStepsPerTick` | `1` | Maximum interior steps per tick. |
 | `Performance.HoldoutRowsPerTick` | `1` | Maximum holdout rows per tick. |

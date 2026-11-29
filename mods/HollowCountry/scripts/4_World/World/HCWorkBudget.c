@@ -169,10 +169,12 @@ class HCSaveJob
     static int HCDispatchStage;
     static bool HCYieldDispatch;
     static int HCOpenDeferred;
-    // R3 bundle 213: one 25.4 ms OpenFile on a just-closed .tmp (normally 5-8 ms). HCRunStep sets
-    // HCDispatchSettle for routine jobs only; HCStepImage consumes it on entry like HCDispatchStage,
-    // so urgent, preempt and synchronous drains never settle. HCReadSettleMs is cached at OnStart
-    // from Performance.SaveReadSettleMs (0 = off).
+    // R3 bundle 213: one 25.4 ms OpenFile on a just-closed .tmp (normally 5-8 ms); R3 bundle 214: the
+    // same open on an urgent job (HC-18-localities) took 160.8 ms. HCRunStep sets HCDispatchSettle for
+    // routine and plain urgent jobs; HCStepImage consumes it on entry like HCDispatchStage, so HCPreempt
+    // jobs (the EventJournal chain) and synchronous drains never settle. Urgent gates (custody claims,
+    // search refresh, group commits, receipts) stay closed up to ~1 s longer per checkpoint.
+    // HCReadSettleMs is cached at OnStart from Performance.SaveReadSettleMs (0 = off).
     static bool HCDispatchSettle;
     static int HCReadSettleMs;
     static int HCSettleDeferred;
@@ -444,7 +446,7 @@ class HCSaveScheduler : HCModule
         HCSaveJob hold = job;
         HCSaveJob.HCOperation = "checkpoint";
         HCSaveJob.HCDispatchStage = m_TickStages;
-        HCSaveJob.HCDispatchSettle = HCPriority(job) == 0;
+        HCSaveJob.HCDispatchSettle = HCPriority(job) < 2;
         int started = TickCount(0);
         int result = job.HCStep();
         int ticks = TickCount(started);
@@ -1082,7 +1084,7 @@ class HCStagedSaveImage
         return Begin(path, ".", 1, false, false, "", HC_IMAGE_REMOVE);
     }
 
-    // Scheduled routine stages wait up to HCReadSettleMs after the .tmp closed before reading it back
+    // Scheduled routine and urgent (not preempt) stages wait up to HCReadSettleMs after the .tmp closed before reading it back
     // (R3 213 read_tmp_open_read 25.4 ms). No file call runs and no image state changes except the
     // defer count, so the retried call is the same open. The cap ends the wait if GetTime stalls.
     protected bool HCSettleRead(string source, bool settle, int dispatchStage)
