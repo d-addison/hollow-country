@@ -19,8 +19,12 @@ from tools.release.ship_inputs import ADDONS
 
 ROOT = loot.REPO_ROOT
 THRESHOLD = 0.30
+# Geometry LOD resolution 1e13 (stored as float32, 9999999827968.0).
+GEOMETRY_LOW, GEOMETRY_HIGH = 9.9e12, 1.1e13
+LONG_GUN_BASES = frozenset(('rifle_base', 'archery_base', 'launcher_base'))
 RULE = 'Add shelves only when at least 30% of candidate shelf points fit; otherwise keep vanilla tags.'
-FIT = 'First visual LOD longest bounding-box dimension <= point range; category and usage match; unweighted prototype points.'
+FIT = ('Geometry LOD (else first visual LOD) longest bounding-box dimension <= point range; long guns '
+       'keep vanilla by rule; category and usage match; unweighted prototype points.')
 
 
 def encode(doc):
@@ -66,36 +70,64 @@ class Models:
                     key = pbo.normalize_path(index['prefix'] + '/' + entry['name'])
                     self.members[key] = (path, index, entry['name'])
 
+    def is_long_gun(self, name):
+        """Explicit owner rule: classes descending from a long-gun base keep the vanilla route."""
+        seen, name = set(), name.lower()
+        while name and name in self.classes and name not in seen and len(seen) < 128:
+            if name in LONG_GUN_BASES:
+                return True
+            seen.add(name)
+            name = self.classes[name].get('parent')
+        return False
+
     def longest(self, name):
+        return self.measure(name)[0]
+
+    def measure(self, name):
+        """(longest bbox dimension in metres or None, source 'geometry'|'visual'|'none')."""
         path = pbo.normalize_path(pbo.resolve_field(self.classes, name.lower(), 'model') or '')
         if path and not path.endswith('.p3d'):
             path += '.p3d'
         if path in self.cache:
             return self.cache[path]
-        result = None
+        result = (None, 'none')
         if path in self.members:
             archive, index, member = self.members[path]
             try:
                 data = pbo.read_member(archive, index, member)
                 model = odol56.read_header(data)
-                # read_header exposes addresses, not bbox_min/bbox_max. Read the
-                # exact bounded read_lod prefix, avoiding its full geometry decode.
+                # The visual LOD box includes proxies (hands, magazines, optics), so
+                # the geometry LOD is preferred; an empty geometry LOD (e.g. Pipe)
+                # falls back to the first visual LOD.
+                geometry = [i for i, r in enumerate(model.resolutions) if GEOMETRY_LOW <= r < GEOMETRY_HIGH]
                 visual = [i for i, r in enumerate(model.resolutions) if 0 <= r < 1000]
+                candidates = [('geometry', min(geometry))] if geometry else []
                 if visual:
-                    i = min(visual, key=lambda i: (model.resolutions[i], i))
-                    cur = odol56.Cursor(data, model.lod_starts[i], model.lod_ends[i])
-                    odol56._read_proxies(cur)
-                    odol56._read_bone_tables(cur)
-                    cur.count()
-                    cur.take(12)
-                    bbox_min, bbox_max = cur.floats(3), cur.floats(3)
-                    dims = [b - a for a, b in zip(bbox_min, bbox_max)]
-                    if all(math.isfinite(v) and v >= 0 for v in dims) and max(dims) > 0:
-                        result = max(dims)
+                    candidates.append(('visual', min(visual, key=lambda i: (model.resolutions[i], i))))
+                for source, i in candidates:
+                    length = self._lod_longest(data, model, i)
+                    if length is not None:
+                        result = (length, source)
+                        break
             except (ValueError, OSError):
                 pass  # Unknown is a refused admission, never a guessed fit.
         self.cache[path] = result
         return result
+
+    @staticmethod
+    def _lod_longest(data, model, i):
+        # read_header exposes addresses, not bbox_min/bbox_max. Read the exact
+        # bounded read_lod prefix, avoiding its full geometry decode.
+        cur = odol56.Cursor(data, model.lod_starts[i], model.lod_ends[i])
+        odol56._read_proxies(cur)
+        odol56._read_bone_tables(cur)
+        cur.count()
+        cur.take(12)
+        bbox_min, bbox_max = cur.floats(3), cur.floats(3)
+        dims = [b - a for a, b in zip(bbox_min, bbox_max)]
+        if all(math.isfinite(v) and v >= 0 for v in dims) and max(dims) > 0:
+            return max(dims)
+        return None
 
 
 def classify(longest, ranges):
@@ -106,6 +138,24 @@ def classify(longest, ranges):
     # Conservative quantization prevents a 0.2996 ratio rounding into admission.
     return {'candidate_points': count, 'fit_share': math.floor(share * 1000) / 1000,
             'longest_m': round(longest, 2) if longest is not None else None, 'reason': reason}
+
+
+def decide(longest, source, ranges, long_gun):
+    """(row, detail). The row keeps the shelf-fit schema; detail refines the refusal reason.
+
+    detail: fits | no_shelf_points | unmeasured | long_gun_rule | too_long (no candidate
+    point is long enough) | below_threshold (some points fit, under the share threshold).
+    """
+    entry = classify(longest, ranges)
+    if long_gun and entry['reason'] != 'no_shelf_points':
+        # The rule is explicit: a long gun never gains shelves, whatever its measured length.
+        entry.update(fit_share=0.0, reason='bounds_unknown' if longest is None else 'below_threshold')
+        return entry, 'long_gun_rule'
+    if entry['reason'] == 'bounds_unknown':
+        return entry, 'unmeasured'
+    if entry['reason'] == 'below_threshold' and entry['fit_share'] == 0:
+        return entry, 'too_long'
+    return entry, entry['reason']
 
 
 def generate(source, addons, workshop, repo=ROOT):
@@ -153,7 +203,8 @@ def generate(source, addons, workshop, repo=ROOT):
     if not paths:
         raise ValueError('installed PBO inputs unavailable')
     models = Models(paths)
-    classes, totals, nominals = {}, Counter(), Counter()
+    classes, totals, nominals, measurement = {}, Counter(), Counter(), {}
+    decisions, sources = Counter(), Counter()
     for name, row in sorted(table.items()):
         cats, tags, _, nominal, usages = row
         if name not in authored_names and not floor.would_gain_shelf(name, cats, tags, nominal, policy):
@@ -170,9 +221,13 @@ def generate(source, addons, workshop, repo=ROOT):
                     if not math.isfinite(value) or value < 0:
                         raise ValueError('invalid candidate point range')
                     ranges.append(value)
-        entry = classify(models.longest(name), ranges)
+        longest, source = models.measure(name)
+        entry, detail = decide(longest, source, ranges, models.is_long_gun(name))
         classes[name] = entry
+        measurement[name] = {'decision': detail, 'source': source}
         totals[entry['reason']] += 1
+        decisions[detail] += 1
+        sources[source] += 1
         nominals[entry['reason']] += nominal
     repo_inputs = [repo / floor.FLOOR_POLICY, repo / 'tools/setup/workshop_mods.json',
                    repo / variety_packs.RULES, repo / 'mission/hollow-country/loot-points/new-buildings.json']
@@ -186,8 +241,10 @@ def generate(source, addons, workshop, repo=ROOT):
            'authored_candidates_sha256': hashlib.sha256(json.dumps(sorted(
                (name, sorted(row[0]), row[3], sorted(row[4])) for name, row in table.items()
                if name in authored_names), separators=(',', ':')).encode()).hexdigest(),
-           'classes': classes}
-    report = {'classes_by_reason': dict(sorted(totals.items())), 'nominal_by_reason': dict(sorted(nominals.items()))}
+           'classes': classes, 'measurement': dict(sorted(measurement.items()))}
+    report = {'classes_by_reason': dict(sorted(totals.items())),
+              'classes_by_decision': dict(sorted(decisions.items())), 'classes_by_source': dict(sorted(sources.items())),
+              'nominal_by_reason': dict(sorted(nominals.items()))}
     unknown = [(name, table[name][3]) for name, r in classes.items()
                if r['reason'] == 'bounds_unknown' and table[name][3] > 0]
     if len(unknown) > 60:
