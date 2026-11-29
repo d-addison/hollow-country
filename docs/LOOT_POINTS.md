@@ -1617,8 +1617,12 @@ through the production overlay functions. It reuses `_scan`/`_matches` for
 category/tag/usage matching and counts prototype points without weighting by
 placed buildings. Config ancestry resolves models across vanilla and installed
 Workshop dependencies/optional packs. `odol56.read_header` locates LODs; the
-bounded `read_lod` prefix supplies the first visual LOD's bounding box. A point
-fits when its range covers the longest box dimension. Unknown bounds and absent
+bounded `read_lod` prefix supplies the bounding boxes of the Geometry LOD and the
+first visual LOD; the shorter longest dimension is the item length (#372: the visual
+box includes proxies, and some Geometry LODs carry a stray component, e.g. P1 2.03 m
+against 0.33 m). Classes under `Rifle_Base`, `Archery_Base` and `Launcher_Base`
+(SMGs included) keep vanilla tags by rule. A point fits when its range covers that
+length. Unknown bounds and absent
 candidate points refuse admission. Shares are conservatively truncated to three
 decimals; admission uses the unrounded ratio. No quantities are changed by this rule.
 

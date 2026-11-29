@@ -1,5 +1,6 @@
 """Host calibration helpers; synthetic metadata is never engine placement evidence."""
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from tools.package import shelf_fit
@@ -21,6 +22,43 @@ class ShelfFit(unittest.TestCase):
             models.cache.clear()
             with patch.object(shelf_fit.pbo, 'read_member', return_value=raw):
                 self.assertIsNone(models.longest('Tool'))
+
+    def _models(self):
+        models = shelf_fit.Models([])
+        models.classes['gun'] = {'model': 'gun.p3d'}
+        models.members['gun.p3d'] = (None, None, 'gun.p3d')
+        return models
+
+    def test_shorter_lod_box_wins_then_visual_fallback(self):
+        header = SimpleNamespace(resolutions=[0.0, 9999999827968.0, 999999986991104.0],
+                                 lod_starts=[0, 1, 2], lod_ends=[1, 2, 3])
+        sizes = {0: 2.06, 1: .19}
+        for geometry, expected in ((.19, (.19, 'geometry')), (None, (2.06, 'visual')), (3.5, (2.06, 'visual'))):
+            sizes[1] = geometry
+            models = self._models()
+            with patch.object(shelf_fit.pbo, 'read_member', return_value=b''), \
+                    patch.object(shelf_fit.odol56, 'read_header', return_value=header), \
+                    patch.object(models, '_lod_longest', side_effect=lambda d, m, i: sizes.get(i)):
+                self.assertEqual(models.measure('Gun'), expected)
+
+    def test_missing_model_is_unmeasured(self):
+        models = shelf_fit.Models([])
+        self.assertEqual(models.measure('Nothing'), (None, 'none'))
+
+    def test_long_gun_rule_is_explicit(self):
+        models = shelf_fit.Models([])
+        models.classes.update({'rifle_base': {'parent': 'riflecore'}, 'ak': {'parent': 'rifle_base'},
+                               'ak_black': {'parent': 'ak'}, 'glock': {'parent': 'pistol_base'}})
+        self.assertTrue(models.is_long_gun('AK_Black'))
+        self.assertFalse(models.is_long_gun('Glock'))
+        row, detail = shelf_fit.decide(.3, 'geometry', [1.0] * 10, True)
+        self.assertEqual((row['reason'], row['fit_share'], detail), ('below_threshold', 0.0, 'long_gun_rule'))
+        row, detail = shelf_fit.decide(None, 'none', [1.0], True)
+        self.assertEqual((row['reason'], detail), ('bounds_unknown', 'long_gun_rule'))
+        self.assertEqual(shelf_fit.decide(.3, 'geometry', [1.0] * 10, False)[1], 'fits')
+        self.assertEqual(shelf_fit.decide(2, 'geometry', [1.0] * 10, False)[1], 'too_long')
+        self.assertEqual(shelf_fit.decide(None, 'none', [1.0], False)[1], 'unmeasured')
+        self.assertEqual(shelf_fit.decide(.3, 'geometry', [], True)[0]['reason'], 'no_shelf_points')
 
     def test_authored_tags_restore_only_native_tags(self):
         import xml.etree.ElementTree as ET
