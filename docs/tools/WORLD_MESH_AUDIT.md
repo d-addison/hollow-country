@@ -16,7 +16,7 @@ stay byte-identical, see [REGENERATE.md](REGENERATE.md)). Installed PBOs are ind
 asset extraction, dumps or changes to placement data. Full-client Addons are
 needed for visual cost evidence; dedicated-server stripped meshes produce SKIP.
 
-Missing Addons print SKIP and return zero. Invalid available inputs or
+Missing Addons print SKIP and return zero (reviewed classification entries are then not evaluated, not stale). Invalid available inputs or
 findings return nonzero. `--require-installed` also returns nonzero for any
 SKIP, including unresolved classes, missing Geometry, incomplete door selections
 or unavailable section counts. A permissive `pass` with skips is incomplete.
@@ -24,6 +24,23 @@ JSON goes to `--report`, or stdout when omitted, followed by SKIP reason lines
 and `world_mesh_audit: pass|fail checked=N findings=N skipped=N`.
 `checked` counts decoded placed classes, findings/skipped count report records.
 There are no timestamps or installation paths in the report. Ordering is stable.
+
+Server versus client Addons (#351): the dedicated server ships stripped visual LODs (a LOD0 of a few
+dozen faces; the MTVR wreck reads 100 faces and a bottom 0.19 m below the client's). The report's
+`coverage` field is `full_client`, `server_stripped` (the `DayZServer_x64.exe` heuristic) or `none`
+(Addons missing). Without `full_client` the audit makes no ground-contact verdict and no `contact_*`
+metrics (`FULL_CLIENT_VISUALS_REQUIRED`), writes no `--contact-out` file
+(`CONTACT_REFERENCE_REQUIRES_FULL_CLIENT_VISUALS`) and produces no triangle/section findings. The result
+is `pass` with skips, which preland reports as incomplete and strict fails. Geometry-only findings
+(piece/host intersection, doors, paths) are still made.
+
+Classification (`config/world-mesh-classification.json`) is keyed to full-client findings. A reviewed
+entry is judged `CLASSIFICATION_STALE` only when this run could have produced it: on `server_stripped`
+entries for `VISUAL_TRIANGLE_COST`, `VISUAL_SECTION_COST`, `SINKING_PLACEMENT` and `FLOATING_PLACEMENT`
+are not evaluated, on `none` no entry is. They are counted as `not_evaluated=N` on the
+`world_mesh_classification:` line and as one `CLASSIFICATION_NOT_EVALUATED` skip (never a pass, never
+suppressing a finding). `needs_live` and `real` entries still block when a full-client run produces their
+finding.
 
 Inputs and loaders:
 

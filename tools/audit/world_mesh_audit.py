@@ -29,6 +29,11 @@ GEOMETRY, VIEW_GEOMETRY, PATHS = 1e13, 6e15, 4e15
 COMPONENT = re.compile(r'component\d+', re.IGNORECASE)
 CLASS_CATALOG = 'config/map-overlays/classes.json'
 CLASSIFICATION = 'config/world-mesh-classification.json'
+# Findings that only the full client's visual LODs can establish. The dedicated server ships
+# stripped visual LODs (a LOD0 of a few dozen faces), so triangle/section counts and the visible
+# ground contact read from them are not evidence.
+CLIENT_VISUAL_REASONS = frozenset({'VISUAL_TRIANGLE_COST', 'VISUAL_SECTION_COST',
+                                   'SINKING_PLACEMENT', 'FLOATING_PLACEMENT'})
 SHELTER_PROPS = ('StaticObj_Furniture_fireplace_grill', 'StaticObj_Misc_Chair_Camp1',
                  'StaticObj_Furniture_PaperBox_01_small_closed')
 WIRING = ('Local preland runs this audit using HC_GENERATED_GEOMETRY_ADDONS when set '
@@ -563,11 +568,16 @@ def audit(rows, installed, catalog=()):
             else:
                 boxes[name] = box
                 parts[name] = convex_parts(model, lod_for(model, GEOMETRY))
-                contacts[name] = contact_box(model)
                 center = tuple((box[0][i]+box[1][i])/2 for i in range(3))
                 metric.update(geometry_bounds=box, geometry_center=center, lowest_y_m=box[0][1],
-                              components=len(parts[name]), contact_lowest_y_m=contacts[name][0][0][1],
-                              contact_source=contacts[name][1])
+                              components=len(parts[name]))
+                if installed.visual_available:
+                    # The visible bottom is only known from the full client's visual LODs; the
+                    # server's stripped LOD0 would report a bottom that is not the shipped mesh,
+                    # and Geometry alone is not the ground contact (FULL_CLIENT_VISUALS_REQUIRED
+                    # below records the class as not checked).
+                    contacts[name] = contact_box(model)
+                    metric.update(contact_lowest_y_m=contacts[name][0][0][1], contact_source=contacts[name][1])
                 # Facts about the vanilla model, not defects: whether a placement depends on
                 # them is decided per placed row below (ground contact, interaction).
                 if math.dist(center, (0, 0, 0)) > POLICY['pivot_offset_m']:
@@ -689,16 +699,17 @@ def audit(rows, installed, catalog=()):
                 record(findings, row.classname, 'STAIR_PATH_INTERSECTION', segments=hit[True], **detail)
             if hit[False]:
                 record(findings, row.classname, 'PATH_LOD_INTERSECTION', segments=hit[False], **detail)
-    result = report(rows, metrics, findings, skips)
+    result = report(rows, metrics, findings, skips,
+                    'full_client' if installed.visual_available else 'server_stripped')
     result['models'] = sorted(models, key=lambda m: (m['classname'], m['fact']))
     result['hosts'] = sorted(hosts, key=lambda h: h['classname'])
     result['catalog_bounds'] = {n: catalog_bounds[n] for n in sorted(catalog_bounds)}
     return result
 
 
-def report(rows, metrics=(), findings=(), skips=()):
+def report(rows, metrics=(), findings=(), skips=(), coverage='full_client'):
     ordered = lambda values: sorted(values, key=lambda v: json.dumps(v, sort_keys=True))
-    return {'schema': 1, 'status': 'fail' if findings else 'pass', 'checked': len(metrics),
+    return {'schema': 1, 'status': 'fail' if findings else 'pass', 'checked': len(metrics), 'coverage': coverage,
             'placements': len(rows), 'findings': ordered(findings), 'skipped': ordered(skips),
             'classes': ordered(metrics), 'policy': POLICY, 'reader_revision': gen.READER_REVISION,
             'reader_sha256': gen.READER_HASHES, 'wiring_needed': WIRING,
@@ -720,6 +731,13 @@ def classify(result, path, repo):
     Real defects and pending live checks can never be suppressed by classification.
     """
     findings = result['findings']
+    coverage = result.get('coverage', 'full_client')
+    # A reviewed finding is judged stale only when this run could have produced it: nothing was
+    # read with coverage 'none'; a dedicated-server tree ('server_stripped') cannot produce the
+    # findings that depend on the client's visual LODs. Those entries are reported as not evaluated.
+    evaluable = lambda finding: coverage == 'full_client' or (
+        coverage == 'server_stripped' and finding.get('reason') not in CLIENT_VISUAL_REASONS)
+    not_evaluated = 0
     identity = lambda finding: json.dumps(finding, sort_keys=True, allow_nan=False)
     current = {identity(f): f for f in findings}
     reviewed, errors = {}, []
@@ -754,17 +772,24 @@ def classify(result, path, repo):
                     raise ValueError('invalid evidence line')
             reviewed[key] = entry
             counts[verdict] += 1
-        for key in reviewed.keys() - current.keys():
-            errors.append({'reason': 'CLASSIFICATION_STALE', 'finding': reviewed[key]['finding']})
+        for key in sorted(reviewed.keys() - current.keys()):
+            if evaluable(reviewed[key]['finding']):
+                errors.append({'reason': 'CLASSIFICATION_STALE', 'finding': reviewed[key]['finding']})
+            else:
+                not_evaluated += 1
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         errors = [{'reason': 'CLASSIFICATION_INVALID'}]
         reviewed = {}
     blocking = [f for key, f in current.items() if key not in reviewed
                 or reviewed[key]['verdict'] in {'real', 'needs_live'}]
+    if not_evaluated:
+        result['skipped'] = list(result['skipped']) + [
+            {'reason': 'CLASSIFICATION_NOT_EVALUATED', 'entries': not_evaluated, 'coverage': coverage}]
     result['raw_findings'] = findings
     result['findings'] = blocking + errors
     result['classification'] = {'counts': dict(sorted(counts.items())),
-                                'unclassified': len(current.keys() - reviewed.keys()), 'errors': len(errors)}
+                                'unclassified': len(current.keys() - reviewed.keys()), 'errors': len(errors),
+                                'not_evaluated': not_evaluated}
     result['status'] = 'fail' if result['findings'] else 'pass'
     return result
 
@@ -795,11 +820,16 @@ def main(argv=None):
         if not args.addons.is_dir() or not any(args.addons.glob('*.pbo')):
             missing.append('INSTALLED_ADDONS_UNAVAILABLE')
         if missing:
-            result = report(rows, skips=[{'reason': reason} for reason in missing])
+            result = report(rows, skips=[{'reason': reason} for reason in missing], coverage='none')
         else:
             result = audit(rows, Installed(args.addons), catalog)
             proposal = bounds_update(result, catalog)
             contact = contact_report(result)
+            if args.contact_out and result['coverage'] != 'full_client':
+                # Without the client's visual LODs every class would be listed unmeasured and the
+                # committed reference would be overwritten with nothing.
+                contact = None
+                result['skipped'].append({'reason': 'CONTACT_REFERENCE_REQUIRES_FULL_CLIENT_VISUALS'})
     except Exception:
         # External reader/PBO diagnostics can contain private filesystem paths.
         # Keep errors machine-readable without echoing paths or raw exceptions.
@@ -820,7 +850,8 @@ def main(argv=None):
         print('SKIP ' + reason)
     review = result['classification']
     print('world_mesh_classification: ' + ' '.join(f'{k}={v}' for k, v in review['counts'].items())
-          + f" unclassified={review['unclassified']} errors={review['errors']}")
+          + f" unclassified={review['unclassified']} errors={review['errors']}"
+          + f" not_evaluated={review['not_evaluated']}")
     print(f"world_mesh_audit: {result['status']} checked={result['checked']} "
           f"findings={len(result['findings'])} skipped={len(result['skipped'])}")
     return int(bool(result['findings']) or (args.require_installed and bool(result['skipped'])))

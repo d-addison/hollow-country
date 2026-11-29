@@ -294,6 +294,30 @@ class WorldMeshAuditTests(unittest.TestCase):
         self.assertIn('FULL_CLIENT_VISUALS_REQUIRED', {s['reason'] for s in result['skipped']})
         self.assertNotIn('lowest_visual_triangles', result['classes'][0])
 
+    def test_server_stripped_visual_lod_gives_no_ground_contact_verdict(self):
+        # The dedicated server's stripped LOD0 reaches 0.19 m below the shipped mesh (the MTVR wreck
+        # read -0.187 m against -0.034 m on the client): a sunk-base finding from it is not evidence.
+        geometry = cube((-.3, 0, -.3), (.3, .5, .3))
+        stripped = lod(1, list(audit.corners(((-.3, -.19, -.3), (.3, .5, .3)))), [(0, 1, 2)])
+        rows = [audit.Placement('g', 'a', 'P', ground_y=0., interactive=True)]
+        client = audit.audit(rows, Installed({'P': prop(geometry, [stripped])}))
+        self.assertEqual([f['reason'] for f in client['findings']], ['SINKING_PLACEMENT'])
+        server = Installed({'P': prop(geometry, [stripped])})
+        server.visual_available = False
+        result = audit.audit(rows, server)
+        self.assertEqual(result['findings'], [])
+        self.assertEqual(result['coverage'], 'server_stripped')
+        self.assertNotIn('contact_lowest_y_m', result['classes'][0])
+        self.assertIn('FULL_CLIENT_VISUALS_REQUIRED', {s['reason'] for s in result['skipped']})
+        self.assertEqual(audit.contact_report(result)['unmeasured'], ['P'])
+
+    def test_geometry_findings_are_still_made_without_client_visuals(self):
+        floating = cube((-.3, .5, -.3), (.3, 1, .3))
+        server = Installed({'P': prop(floating)})
+        server.visual_available = False
+        near = [audit.Placement('g', 'a', 'P'), audit.Placement('g', 'b', 'P', (.1, 0, 0))]
+        self.assertIn('PIECE_GEOMETRY_INTERSECTION', {f['reason'] for f in audit.audit(near, server)['findings']})
+
     def test_host_collision_and_door_report_each_placement(self):
         sel = NS(name='door1', vertices=[0, 1, 2, 3], faces=[0])
         host = model(lod(audit.GEOMETRY, [(-1, 0, 0), (1, 0, 0), (1, 2, 0), (-1, 2, 0)],
@@ -401,6 +425,26 @@ class WorldMeshAuditTests(unittest.TestCase):
             written = json.loads(out.read_text())
             self.assertEqual(written['classes']['Crate']['footprint_m'], [2.0, 4.0])
             self.assertNotIn(str(root), out.read_text())
+
+    def test_contact_reference_is_not_written_from_server_visuals(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            addons = root / 'Addons'
+            addons.mkdir()
+            (addons / 'a.pbo').touch()
+            installed = Installed({'Crate': prop()})
+            installed.visual_available = False
+            out = root / 'contact.json'
+            output = io.StringIO()
+            with patch.object(audit, 'discover', return_value=[audit.Placement('g', 'a', 'Crate')]), \
+                    patch.object(audit, 'Installed', return_value=installed), \
+                    contextlib.redirect_stdout(output):
+                code = audit.main(['--repo', str(root), '--addons', str(addons),
+                                   '--contact-out', str(out), '--report', str(root / 'r.json')])
+            self.assertEqual(code, 0)
+            self.assertFalse(out.exists())
+            reasons = {s['reason'] for s in json.loads((root / 'r.json').read_text())['skipped']}
+            self.assertIn('CONTACT_REFERENCE_REQUIRES_FULL_CLIENT_VISUALS', reasons)
 
     def test_missing_dependencies_permissive_and_strict_and_json(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -513,6 +557,45 @@ class ClassificationTests(unittest.TestCase):
         cost = {'classname': 'Vanilla', 'reason': 'VISUAL_TRIANGLE_COST', 'triangles': 3000}
         result = self.run_review([], [self.review(cost)])
         self.assertEqual(result['findings'][0]['reason'], 'CLASSIFICATION_STALE')
+
+    def test_server_run_cannot_call_client_only_reviews_stale_but_keeps_geometry_ones(self):
+        cost = {'classname': 'Vanilla', 'reason': 'VISUAL_TRIANGLE_COST', 'triangles': 3000}
+        sink = {'classname': 'Prop', 'reason': 'SINKING_PLACEMENT', 'key': 'p1', 'offset_m': -.3}
+        piece = {'classname': 'Prop', 'reason': 'PIECE_GEOMETRY_INTERSECTION', 'key': 'p2', 'penetration_m': .2}
+        entries = [self.review(cost), self.review(sink, 'needs_live'), self.review(piece, 'real')]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'evidence.md').write_text('Review\n')
+            path = root / 'review.json'
+            path.write_text(json.dumps({'schema': 1, 'policy': audit.POLICY, 'entries': entries}))
+            for coverage, stale, evaluated in (('full_client', 3, 0), ('server_stripped', 1, 2), ('none', 0, 3)):
+                result = audit.classify(audit.report([], coverage=coverage), path, root)
+                self.assertCountEqual([f['finding'] for f in result['findings']],
+                                      [piece] if coverage == 'server_stripped' else
+                                      [cost, sink, piece] if stale else [])
+                self.assertEqual(result['classification']['errors'], stale)
+                self.assertEqual(result['classification']['not_evaluated'], evaluated)
+                skips = [s for s in result['skipped'] if s['reason'] == 'CLASSIFICATION_NOT_EVALUATED']
+                self.assertEqual([s['entries'] for s in skips], [evaluated] if evaluated else [])
+                self.assertEqual(result['status'], 'fail' if stale else 'pass')
+
+    def test_missing_installed_addons_do_not_make_every_review_stale(self):
+        cost = {'classname': 'Vanilla', 'reason': 'VISUAL_TRIANGLE_COST', 'triangles': 3000}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'evidence.md').write_text('Review\n')
+            (root / 'config').mkdir()
+            (root / 'config' / 'world-mesh-classification.json').write_text(json.dumps(
+                {'schema': 1, 'policy': audit.POLICY, 'entries': [self.review(cost)]}))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = audit.main(['--repo', str(root), '--addons', str(root / 'absent'),
+                                   '--report', str(root / 'r.json')])
+            self.assertEqual(code, 0)
+            self.assertIn('world_mesh_audit: pass checked=0 findings=0 skipped=2', output.getvalue())
+            self.assertIn('not_evaluated=1', output.getvalue())
+            reasons = {s['reason'] for s in json.loads((root / 'r.json').read_text())['skipped']}
+            self.assertEqual(reasons, {'INSTALLED_ADDONS_UNAVAILABLE', 'CLASSIFICATION_NOT_EVALUATED'})
 
     def test_real_and_needs_live_remain_blocking(self):
         finding = {'classname': 'Prop', 'reason': 'SINKING_PLACEMENT', 'key': 'p1', 'offset_m': -.3}
