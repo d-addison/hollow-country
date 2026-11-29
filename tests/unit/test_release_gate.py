@@ -321,7 +321,7 @@ class ReleaseGateTests(unittest.TestCase):
         upgrade_minutes = calls.boot.call_args_list[0].args[1]
         self.assertGreater(upgrade_minutes, 0)
         self.assertEqual(calls.mock_calls, [
-            unittest.mock.call.install(Path('old')), unittest.mock.call.baseline_world(),
+            unittest.mock.call.baseline_world(), unittest.mock.call.install(Path('old')),
             unittest.mock.call.boot(Path('old'), upgrade_minutes, startup_only=True),
             unittest.mock.call.stop(), unittest.mock.call.install(Path('new')),
             unittest.mock.call.boot(Path('new'), upgrade_minutes, startup_only=True), unittest.mock.call.stop()])
@@ -771,6 +771,48 @@ class UpgradeWorldTests(unittest.TestCase):
             self.assertEqual((moved / 'nested/data.bin').read_bytes(), b'world bytes')
             self.assertFalse(world.exists())
             self.assertIn('origin=previous_bundle', emit.call_args.args[0])
+
+    def test_hc_profile_moves_aside_and_keeps_only_admins(self):
+        from tests.unit.test_soak_campaign import make_server
+        with tempfile.TemporaryDirectory() as tmp:
+            server = make_server(Path(tmp))
+            profiles = Path(tmp) / 'profiles'
+            hc = profiles / 'HollowCountry'
+            (hc / 'debug').mkdir(parents=True)
+            (hc / 'debug/snapshot.json').write_text('{}')
+            (hc / 'admins.json').write_text('{"PlainIds":[]}')
+            steps = gate.NativeSteps(SimpleNamespace(server_root=str(server), profiles=profiles))
+            with patch('tools.testing.soak_campaign.default_linux', side_effect=Path), \
+                    patch.object(gate.winproc, 'process_state', return_value='gone'), patch.object(gate, 'emit') as emit:
+                steps.baseline_world()
+            moved, = profiles.glob('HollowCountry.pre-r3-*')
+            self.assertEqual((moved / 'debug/snapshot.json').read_text(), '{}')
+            self.assertEqual(sorted(p.name for p in hc.iterdir()), ['admins.json'])
+            self.assertIn('admins=kept', emit.call_args.args[0])
+
+    def test_hc_profile_move_failure_rolls_back_world(self):
+        from tests.unit.test_soak_campaign import make_server
+        with tempfile.TemporaryDirectory() as tmp:
+            server = make_server(Path(tmp))
+            world = server / 'mpmissions/dayzOffline.chernarusplus/storage_1'
+            world.mkdir()
+            (world / 'data').write_bytes(b'keep')
+            profiles = Path(tmp) / 'profiles'
+            (profiles / 'HollowCountry').mkdir(parents=True)
+            real = Path.rename
+            def rename(path, target):
+                if path.name == 'HollowCountry':
+                    raise PermissionError
+                return real(path, target)
+            steps = gate.NativeSteps(SimpleNamespace(server_root=str(server), profiles=profiles))
+            with patch('tools.testing.soak_campaign.default_linux', side_effect=Path), \
+                    patch.object(gate.winproc, 'process_state', return_value='gone'), \
+                    patch.object(Path, 'rename', rename), \
+                    self.assertRaisesRegex(gate.Refused, 'upgrade world baseline move refused'):
+                steps.baseline_world()
+            self.assertEqual((world / 'data').read_bytes(), b'keep')
+            self.assertEqual(list(world.parent.glob('storage_1.pre-r3-*')), [])
+            self.assertTrue((profiles / 'HollowCountry').is_dir())
 
     def test_move_failure_refuses_before_any_boot(self):
         steps = gate.NativeSteps(SimpleNamespace(previous_bundle=Path('old'), bundle=Path('new')))

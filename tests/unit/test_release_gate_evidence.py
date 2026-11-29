@@ -125,7 +125,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(rows['bar']['active_runs'], ['gate'])
         self.assertEqual(result['count'], 0)
 
-    def test_r2b_warn_only_and_owner_r2_remains_separate(self):
+    def test_r2b_peak_and_owner_r2_remains_separate(self):
         self.rpt.write_text('[HC Perf] window=4 work_max=23.09\n[HC Perf] window=5 work_max=21.61\n')
         self.assertEqual(rpt_summary.r2b_warnings(self.rpt, 20),
                          ['WARN perf_rule=R2b combined_work_max_ms=23.09 limit_ms=20'])
@@ -239,18 +239,24 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(row['usage_multiplier'], 3.5)
         self.assertEqual(row['capacity_multiplier'], 1.0)
 
-    def test_r2b_does_not_refuse_gate_audit(self):
-        self.rpt.write_text('12:00:00 Player connect enabled\n'
-                            '12:00:00 [CE][Hive] :: Init sequence finished\n'
-                            '12:00:01 [HC Ready] module=Core enabled=true ready=true\n'
-                            '12:01:00 [HC Perf] window=1 work_max=23.09\n')
+    def test_r2b_over_limit_refuses_soak_audit_only(self):
+        head = ('12:00:00 Player connect enabled\n'
+                '12:00:00 [CE][Hive] :: Init sequence finished\n'
+                '12:00:01 [HC Ready] module=Core enabled=true ready=true\n')
         targets = gate.load_targets()
         targets['rpt_category_ceilings'] = {str(k): 0 for k in census.RULES}
+        self.rpt.write_text(head + '12:01:00 [HC Perf] window=1 work_max=23.09\n')
         output = io.StringIO()
         with contextlib.redirect_stdout(output), patch.object(gate, 'perf_rules', return_value=[]):
+            with self.assertRaisesRegex(gate.Refused, 'perf R2b over 20 ms'):
+                gate.audit(self.rpt, targets=targets)
+            # Upgrade boots keep their one-minute observation and only warn.
+            gate.audit(self.rpt, targets=targets, startup_only=True)
+        self.assertIn('WARN perf_rule=R2b combined_work_max_ms=23.09', output.getvalue())
+        self.rpt.write_text(head + '12:01:00 [HC Perf] window=1 work_max=20\n')
+        with contextlib.redirect_stdout(io.StringIO()), patch.object(gate, 'perf_rules', return_value=[]):
             evidence = gate.audit(self.rpt, targets=targets)
-        self.assertIn('WARN perf_rule=R2b', output.getvalue())
-        self.assertEqual(len(evidence['warnings']), 1)
+        self.assertEqual(evidence['warnings'], [])
 
     def test_oversized_final_crash_or_campaign_line_is_incomplete(self):
         self.rpt.write_text('12:00:00 [CE][Hive] :: Init sequence finished\n'

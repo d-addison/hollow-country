@@ -86,15 +86,19 @@ Order:
    Mission load. The older `mission-loaded-runtime-json` PASS certifies Mission.
    An `initialized` or `timeout` PASS also needs the explicit clean Mission marker.
 2. Require the candidate `BUILD_MANIFEST.json` commit to match exactly.
-3. Install the previous bundle, boot for a minute, gracefully stop, install the
-   candidate with the same server/storage, boot and stop. Refuse error/readiness
+3. Move `storage_1` and `profiles/HollowCountry` aside to timestamped
+   `.pre-r3-*` siblings (only the local `admins.json` is copied into the fresh
+   profile folder; a partial move is rolled back). Then install the previous
+   bundle, boot for a minute, gracefully stop, install the candidate with the
+   same server/storage, boot and stop. The candidate upgrades a world and HC
+   state that the previous bundle saved, never older testbed state. Refuse error/readiness
    failures and store quarantine evidence. While
    `upgrade_from_previous_release_required` is true, missing both `--previous-bundle` and `--previous-release`
    refuses the release; only with it false is the step omitted (no upgrade claimed).
 4. Install the candidate and run `checkstart --start` with `--settle-minutes`
    from `soak_minutes` and an overall deadline of that duration plus 15 minutes. Audit its one fresh RPT through `rpt_summary` and
    `tick_cost_report.perf_rules`: apply `max_script_errors`, `max_vme_server` and `perf_r2_max_ms` from the
-   targets file. Failed self-tests, quarantine and failed/absent readiness refuse.
+   targets file. The measured R2b peak (`[HC Perf]` `work_max`) above `perf_r2_max_ms` refuses too. Failed self-tests, quarantine and failed/absent readiness refuse.
 5. Run `activity_check --release` on the server and fresh client RPT together;
    `activity_requires_active_for_default_on` controls whether INERT features fail.
 6. Print the client checklist and wait up to 900 seconds (configurable with
@@ -284,7 +288,9 @@ its pending cellar-entry driver is recorded in `soak_phases.json`.
 R2 remains the existing per-owner cost check. R2b is the directly measured combined
 per-tick `work_max` in `[HC Perf]`, rather than a sum of unrelated owner maxima.
 Above `perf_r2_max_ms` it emits
-`WARN perf_rule=R2b combined_work_max_ms=23.09 limit_ms=20` and never refuses.
+`WARN perf_rule=R2b combined_work_max_ms=23.09 limit_ms=20`, and the soak audit
+refuses with `perf R2b over 20 ms` (owner, 2026-11-29: R2b blocks a release).
+Upgrade boots (startup-only) and client audits only warn.
 Gate verdict JSON, `rpt_summary` JSON/text and release activity output expose the
 warning. The campaign Markdown renderer in `tools/testing/soak_campaign.py`
 does not yet copy this warnings field into `report.md`; that file is outside

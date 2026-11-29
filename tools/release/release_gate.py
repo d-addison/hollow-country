@@ -354,6 +354,9 @@ def audit(path, *, client=False, startup_only=False, targets=None, entries=None,
             value = re.search(r'\bms=([0-9.]+)', rule)
             if value is None or float(value[1]) > targets['perf_r2_max_ms']:
                 raise Refused(f"perf R2 over {targets['perf_r2_max_ms']:g} ms")
+    if warnings:
+        # R2b blocks a release (owner 2026-11-29); the WARN line above names the peak.
+        raise Refused(f"perf R2b over {targets['perf_r2_max_ms']:g} ms")
     evidence = dict(warnings=warnings, engine_noise_count=counts[rpt_config_audit.ENGINE_NOISE],
                     hc_diagnostic_count=counts[rpt_config_audit.HC_TELEMETRY],
                     rpt_categories={str(key): dict(count=value,
@@ -691,23 +694,48 @@ class NativeSteps:
             self.scripted.stage()  # build/sign refusal precedes any install
 
     def baseline_world(self):
+        """Move the world and HC profile state aside before the previous bundle installs (#385, #389).
+
+        Only the local admins.json is carried into the fresh profile folder; the previous
+        bundle's installer then writes its own config. A partial move is rolled back.
+        """
         from tools.testing.soak_campaign import Stager, default_linux
         if winproc.process_state(SERVER_IMAGE) != 'gone':
             raise Refused('upgrade world baseline move refused')
         mission = Stager(default_linux(self.args.server_root), None).mission_dir()
         world = mission / 'storage_1'
-        saved = None
-        if world.exists() or world.is_symlink():
-            stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-            saved = world.with_name('storage_1.pre-r3-' + stamp)
+        profiles = getattr(self.args, 'profiles', None)
+        hc = Path(profiles) / 'HollowCountry' if profiles else None
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        moves, created, admins = [], False, 'none'
+        try:
+            for path in (world, hc):
+                if path is not None and (path.exists() or path.is_symlink()):
+                    saved = path.with_name(path.name + '.pre-r3-' + stamp)
+                    if saved.exists():
+                        raise OSError('collision')
+                    path.rename(saved)
+                    moves.append((path, saved))
+            if hc is not None and moves and moves[-1][0] == hc:
+                kept = moves[-1][1] / 'admins.json'
+                if kept.is_file() and not kept.is_symlink():
+                    hc.mkdir()
+                    created = True
+                    shutil.copy2(kept, hc / 'admins.json')
+                    admins = 'kept'
+        except OSError:
             try:
-                if saved.exists():
-                    raise OSError('collision')
-                world.rename(saved)
+                if created:
+                    shutil.rmtree(hc)
+                for path, saved in reversed(moves):
+                    saved.rename(path)
             except OSError:
-                raise Refused('upgrade world baseline move refused') from None
-        emit('upgrade world origin=previous_bundle fresh=storage_1 moved_aside=' +
-             (saved.name if saved else 'none'))
+                raise Refused('upgrade world baseline rollback incomplete') from None
+            raise Refused('upgrade world baseline move refused') from None
+        emit('upgrade world origin=previous_bundle fresh=storage_1' +
+             (',profiles/HollowCountry' if hc is not None else '') + ' moved_aside=' +
+             (','.join(saved.name for _, saved in moves) or 'none') + ' admins=' + admins +
+             ('' if hc is not None else ' hc_profile=not_configured'))
         return world
 
     def upgrade(self):
@@ -720,11 +748,11 @@ class NativeSteps:
             return
         # checkstart still enforces startup readiness for both versions. The
         # candidate census, ratchet and performance checks use the soak RPT.
+        world = self.baseline_world()
         try:
             self.install(self.args.previous_bundle)
         except Refused as error:
             raise Refused('upgrade previous-install-refused reason=' + str(error)) from None
-        world = self.baseline_world()
         self.boot(self.args.previous_bundle, 1, startup_only=True)
         self.stop_server()
         post_stop_check(self.boot_rpt)
