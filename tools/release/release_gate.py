@@ -519,12 +519,30 @@ class ScriptedClient:
         if restore:
             self.restore()
 
+    def keep_client_logs(self, cache=None):
+        """Copy the client RPT and script logs out of the folder restore deletes, so a
+        failed client step can be triaged. Local cache only: these hold player identity."""
+        target = (Path(cache) if cache else Path.home() / '.cache/hollow-country/release-gate')
+        target = target / ('client-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
+        try:
+            files = [path for pattern in ('*.RPT', 'script*.log') for path in self.profile.glob(pattern)]
+            if not files:
+                return
+            target.mkdir(parents=True, exist_ok=True)
+            for path in files:
+                shutil.copy2(path, target / path.name)
+            emit('scripted client logs kept files=%d dir=~/.cache/hollow-country/release-gate/%s'
+                 % (len(files), target.name))
+        except OSError:
+            emit('scripted client logs not kept (copy failed)')
+
     def restore(self):
         if self.folder.exists() and self.ours():
             self.require_gone()
             if self.host.state(SERVER_IMAGE) != 'gone':
                 raise Refused('scripted restore requires stopped server')
             self.stager.restore(log=emit)
+            self.keep_client_logs()
             try:
                 shutil.rmtree(self.folder)
             except OSError:
