@@ -40,39 +40,54 @@ class HCGroupIO
     }
 
     // Torn-file shape check before the native JSON parser sees the file: the
-    // first non-blank line opens with "{" and the last non-blank line ends
-    // with "}". Line-based like the vanilla loader (3_Game/tools/
-    // JsonFileLoader.c:118 FGets >= 0; EnSystem.c:501, -1 ends the file) so it
-    // never runs Trim/Substring over a whole large image: that check refused
-    // valid 73-176 KB stores on boot 136. Bounded by bytes and line count.
+    // first non-whitespace character is "{" and the last one is "}". #388: no
+    // native line or string op may see more than 64 KiB at once. FGets plus
+    // Trim/Substring on the 68 KB single-line debug snapshot corrupted the heap
+    // (server crash 0xc0000374 in CreateZones; 65391 bytes booted, 68049
+    // crashed), and boot 136 refused valid 73-176 KB stores after whole-image
+    // Trim. So the file is read in ReadFile chunks of at most 4096 bytes
+    // (EnSystem.c:425; HCXAIDefaults.c:126 precedent); line breaks and tabs
+    // become spaces before Trim (FGets used to drop them). Bounded by bytes
+    // and by step count; it passes only when end of file was reached with no
+    // NUL or oversized chunk.
     static bool HCLooksWholeObject(string path, int limit)
     {
         if (limit < 1 || limit > HCGroupIO.HC_RAW_READ_CAP) { return false; }
         FileHandle handle = OpenFile(path, FileMode.READ);
         if (!handle) { return false; }
-        string line;
+        string chunk;
+        string piece;
         string first = "";
         string last = "";
+        int count = 0;
+        int size = 0;
         int bytes = 0;
-        int lines = 0;
-        int read = FGets(handle, line);
-        while (read >= 0)
+        int steps = limit / 4096 + 2;
+        bool ended = false;
+        bool bad = false;
+        for (int step = 0; step < steps; step++)
         {
-            bytes = bytes + read;
-            lines++;
-            if (bytes > limit || lines > limit) { CloseFile(handle); return false; }
-            string piece = line.Trim();
-            if (piece != "")
+            chunk = "";
+            count = ReadFile(handle, chunk, 4096);
+            if (count == 0) { ended = true; break; }
+            size = chunk.Length();
+            bytes = bytes + count;
+            if (count < 0 || count > 4096 || size != count || bytes > limit) { bad = true; break; }
+            // Trim is documented for whitespace only; map line breaks and tabs first.
+            chunk.Replace("\r", " ");
+            chunk.Replace("\n", " ");
+            chunk.Replace("\t", " ");
+            piece = chunk.Trim();
+            size = piece.Length();
+            if (size > 0)
             {
-                if (first == "") { first = piece; }
-                last = piece;
+                if (first == "") { first = piece.Substring(0, 1); }
+                last = piece.Substring(size - 1, 1);
             }
-            read = FGets(handle, line);
         }
         CloseFile(handle);
-        if (first.Length() < 1 || last.Length() < 1) { return false; }
-        if (first.Substring(0, 1) != "{") { return false; }
-        return last.Substring(last.Length() - 1, 1) == "}";
+        if (bad || !ended) { return false; }
+        return first == "{" && last == "}";
     }
 
     static bool WriteNew(string path, string text, int limit)
