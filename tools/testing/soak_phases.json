@@ -1872,6 +1872,13 @@
     "code:HCWorkBudget.c"
    ]
   },
+  "WorldSaves/read_tmp_settled": {
+   "phase": "idle",
+   "how": [
+    "timer:5m",
+    "code:HCWorkBudget.c"
+   ]
+  },
   "WreckSalvage/part_created": {
    "phase": "actions",
    "how": [

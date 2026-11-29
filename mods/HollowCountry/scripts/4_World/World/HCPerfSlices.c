@@ -10,6 +10,7 @@ class HCPerfConfig
     int StartupFrameMs = 4;
     int StartupDeadlineSeconds = 30;
     int SaveStageTargetMs = 10;
+    int SaveReadSettleMs = 1000;
     int EcologyRowsPerTick = 4;
     int InteriorStepsPerTick = 1;
     int HoldoutRowsPerTick = 1;
@@ -104,6 +105,7 @@ class HCPerfConfig
         if (HCJsonFields.Has(text, "StartupDeadlineSeconds") && HCOperatorSettingsRegistry.HCValid("Performance.StartupDeadlineSeconds", decoded.StartupDeadlineSeconds)) { StartupDeadlineSeconds = decoded.StartupDeadlineSeconds; }
         if (HCJsonFields.Has(text, "SliceMs") && HCOperatorSettingsRegistry.HCValid("Performance.SliceMs", decoded.SliceMs)) { SliceMs = decoded.SliceMs; }
         if (HCJsonFields.Has(text, "SaveStageTargetMs") && HCOperatorSettingsRegistry.HCValid("Performance.SaveStageTargetMs", decoded.SaveStageTargetMs)) { SaveStageTargetMs = decoded.SaveStageTargetMs; }
+        if (HCJsonFields.Has(text, "SaveReadSettleMs") && HCOperatorSettingsRegistry.HCValid("Performance.SaveReadSettleMs", decoded.SaveReadSettleMs)) { SaveReadSettleMs = decoded.SaveReadSettleMs; }
         if (HCJsonFields.Has(text, "EcologyRowsPerTick") && HCOperatorSettingsRegistry.HCValid("Performance.EcologyRowsPerTick", decoded.EcologyRowsPerTick)) { EcologyRowsPerTick = decoded.EcologyRowsPerTick; }
         if (HCJsonFields.Has(text, "InteriorStepsPerTick") && HCOperatorSettingsRegistry.HCValid("Performance.InteriorStepsPerTick", decoded.InteriorStepsPerTick)) { InteriorStepsPerTick = decoded.InteriorStepsPerTick; }
         if (HCJsonFields.Has(text, "HoldoutRowsPerTick") && HCOperatorSettingsRegistry.HCValid("Performance.HoldoutRowsPerTick", decoded.HoldoutRowsPerTick)) { HoldoutRowsPerTick = decoded.HoldoutRowsPerTick; }

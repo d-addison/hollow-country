@@ -202,8 +202,9 @@ class ReleaseGateTests(unittest.TestCase):
             rpt = Path(temp) / 'upgrade.RPT'
             rpt.write_text(header)
             gate.audit(rpt, startup_only=True, targets=TARGETS)
+            unmeasured = dict(TARGETS, rpt_category_ceilings={**TARGETS['rpt_category_ceilings'], '15': None})
             with self.assertRaisesRegex(gate.Refused, 'ceiling unavailable'):
-                gate.audit(rpt, targets=TARGETS)
+                gate.audit(rpt, targets=unmeasured)
 
             rpt.write_text(header + 'Unknown synthetic diagnostic\n')
             gate.audit(rpt, startup_only=True, targets=TARGETS)
