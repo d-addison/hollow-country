@@ -23,7 +23,7 @@ THRESHOLD = 0.30
 GEOMETRY_LOW, GEOMETRY_HIGH = 9.9e12, 1.1e13
 LONG_GUN_BASES = frozenset(('rifle_base', 'archery_base', 'launcher_base'))
 RULE = 'Add shelves only when at least 30% of candidate shelf points fit; otherwise keep vanilla tags.'
-FIT = ('Geometry LOD (else first visual LOD) longest bounding-box dimension <= point range; long guns '
+FIT = ('Shorter of the Geometry LOD and first visual LOD longest bounding-box dimension <= point range; long guns '
        'keep vanilla by rule; category and usage match; unweighted prototype points.')
 
 
@@ -96,9 +96,11 @@ class Models:
             try:
                 data = pbo.read_member(archive, index, member)
                 model = odol56.read_header(data)
-                # The visual LOD box includes proxies (hands, magazines, optics), so
-                # the geometry LOD is preferred; an empty geometry LOD (e.g. Pipe)
-                # falls back to the first visual LOD.
+                # Both boxes over-state on some models: the visual LOD box includes
+                # proxies (hands, magazines, optics), and some geometry LODs carry a
+                # stray component (P1 geometry 2.03 m against a 0.33 m visual). The
+                # item is no longer than either box, so the shorter valid one is used;
+                # an empty geometry LOD (e.g. Pipe) leaves only the visual box.
                 geometry = [i for i, r in enumerate(model.resolutions) if GEOMETRY_LOW <= r < GEOMETRY_HIGH]
                 visual = [i for i, r in enumerate(model.resolutions) if 0 <= r < 1000]
                 candidates = [('geometry', min(geometry))] if geometry else []
@@ -106,9 +108,8 @@ class Models:
                     candidates.append(('visual', min(visual, key=lambda i: (model.resolutions[i], i))))
                 for source, i in candidates:
                     length = self._lod_longest(data, model, i)
-                    if length is not None:
+                    if length is not None and (result[0] is None or length < result[0]):
                         result = (length, source)
-                        break
             except (ValueError, OSError):
                 pass  # Unknown is a refused admission, never a guessed fit.
         self.cache[path] = result

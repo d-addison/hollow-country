@@ -29,11 +29,11 @@ class ShelfFit(unittest.TestCase):
         models.members['gun.p3d'] = (None, None, 'gun.p3d')
         return models
 
-    def test_geometry_lod_preferred_then_visual_fallback(self):
+    def test_shorter_lod_box_wins_then_visual_fallback(self):
         header = SimpleNamespace(resolutions=[0.0, 9999999827968.0, 999999986991104.0],
                                  lod_starts=[0, 1, 2], lod_ends=[1, 2, 3])
         sizes = {0: 2.06, 1: .19}
-        for geometry, expected in ((.19, (.19, 'geometry')), (None, (2.06, 'visual'))):
+        for geometry, expected in ((.19, (.19, 'geometry')), (None, (2.06, 'visual')), (3.5, (2.06, 'visual'))):
             sizes[1] = geometry
             models = self._models()
             with patch.object(shelf_fit.pbo, 'read_member', return_value=b''), \
