@@ -790,9 +790,9 @@ modded class HCXAIAdapter
         }
     }
 
-    override void OnTick(float deltaTime)
+    override void HCAdjunctTick()
     {
-        super.OnTick(deltaTime);
+        super.HCAdjunctTick();
         if (HCXAIService.Adapter() != this) { return; }
         HCXAICarRepair.HCTick();
         HCObserveCarFix();
