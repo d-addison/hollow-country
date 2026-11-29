@@ -207,10 +207,17 @@ class EvidenceTests(unittest.TestCase):
         from types import SimpleNamespace
         args = SimpleNamespace(previous_bundle=Path('previous'), bundle=Path('candidate'))
         steps = gate.NativeSteps(args)
-        with patch.object(steps, 'install', side_effect=gate.Refused('install failed code=overlays-map')) as install:
+        order = []
+        # The world and HC profile move aside before the previous installer writes its config (#385).
+        def refused_install(bundle):
+            order.append('install')
+            raise gate.Refused('install failed code=overlays-map')
+        with patch.object(steps, 'baseline_world', side_effect=lambda: order.append('baseline') or self.root), \
+                patch.object(steps, 'install', side_effect=refused_install) as install:
             with self.assertRaisesRegex(gate.Refused, 'upgrade previous-install-refused reason=install failed code=overlays-map'):
                 steps.upgrade()
             install.assert_called_once_with(Path('previous'))
+        self.assertEqual(order, ['baseline', 'install'])
 
     def test_stop_checks_final_rpt_after_server_exits(self):
         from types import SimpleNamespace
