@@ -119,7 +119,7 @@ class HCInteriorsModule : HCModule
         bool exact = true;
         foreach (Object object : objects)
         {
-            if (!object || object.GetType() != type || vector.DistanceSq(object.GetPosition(), point) >= 0.0625) continue;
+            if (!object || object.IsPlainObject() || object.GetType() != type || vector.DistanceSq(object.GetPosition(), point) >= 0.0625) continue;
             matches++;
             // Only exact nearby type/position matches need an ownership lookup;
             // the retained prop array is capped by MaxFurnishedProps (<=1500).
