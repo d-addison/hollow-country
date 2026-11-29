@@ -665,9 +665,9 @@ modded class HCXAIAdapter
         HCCampProbes.HCBindVisitor(m_HCVisitorParty);
         Print("[HC CampVisitors] addon provider=bound runtime=PENDING");
     }
-    override void OnTick(float deltaTime)
+    override void HCAdjunctTick()
     {
-        super.OnTick(deltaTime);
+        super.HCAdjunctTick();
         if (HCXAIService.Adapter() == this)
         {
             // Alternate first service on the same bounded consumer so visits
