@@ -25,7 +25,7 @@ Comments under `mods/` that cite a build or issue and say what failed. Open the 
 
 ### `mods/HollowCountry/scripts/3_Game/Groups/HCGroupIO.c`
 
-- chunks equal the file) and scanned one character at a time, like HCXAISiteStore.HCWholeCacheText. Chunk Replace+Trim refused a valid 257 KB routes store on build 216, so neither is used here. Bounded by bytes and by step count; it passes only when end of file was reached with no NUL or oversized chunk.
+- Torn-file shape check before the native JSON parser sees the file: the first non-whitespace character is "{" and the last one is "}". #388 crash (build 209 server crash 0xc0000374, heap corruption seen in CreateZones): FGets plus Trim/Substring on the 68 KB single-line debug snapshot corrupted the heap; 65391 bytes booted, 68049 crashed. No native line or ...
 
 ### `mods/HollowCountry/scripts/4_World/Groups/HCGroupService.c`
 

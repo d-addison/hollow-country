@@ -40,18 +40,27 @@ class HCGroupIO
     }
 
     // Torn-file shape check before the native JSON parser sees the file: the
-    // first non-whitespace character is "{" and the last one is "}". #388: no
-    // native line or string op may see more than 64 KiB at once. FGets plus
-    // Trim/Substring on the 68 KB single-line debug snapshot corrupted the heap
-    // (server crash 0xc0000374 in CreateZones; 65391 bytes booted, 68049
-    // crashed), and boot 136 refused valid 73-176 KB stores after whole-image
-    // Trim. So the file is read in ReadFile chunks of at most 4096 bytes
-    // (EnSystem.c:425; the staged-save read-back in HCWorkBudget.c proves the
-    // chunks equal the file) and scanned one character at a time, like
-    // HCXAISiteStore.HCWholeCacheText. Chunk Replace+Trim refused a valid
-    // 257 KB routes store on build 216, so neither is used here. Bounded by
-    // bytes and by step count; it passes only when end of file was reached
-    // with no NUL or oversized chunk.
+    // first non-whitespace character is "{" and the last one is "}".
+    // #388 crash (build 209 server crash 0xc0000374, heap corruption seen in CreateZones):
+    // FGets plus Trim/Substring on the 68 KB single-line debug snapshot corrupted the heap;
+    // 65391 bytes booted, 68049 crashed. No native line or string op may see more than
+    // 64 KiB at once. Whole-image Trim refused valid 73-176 KB stores (boot 136) and chunk
+    // Replace+Trim refused a valid 257 KB routes store on build 216, so neither is used.
+    // The file is read in ReadFile chunks of at most 4096 bytes (EnSystem.c:425; the
+    // staged-save read-back in HCWorkBudget.c proves the chunks equal the file) and scanned
+    // one character at a time, like HCXAISiteStore.HCWholeCacheText. Bounded by bytes and
+    // by step count; it passes only when end of file was reached with no NUL or oversized
+    // chunk. A refusal prints its reason once per path, at most HC_SHAPE_NOTES paths.
+    static const int HC_SHAPE_NOTES = 16;
+    protected static ref map<string, bool> s_HCShapeNoted = new map<string, bool>();
+
+    static void HCNoteShapeRefusal(string path, string reason, int bytes)
+    {
+        if (s_HCShapeNoted.Count() >= HCGroupIO.HC_SHAPE_NOTES || s_HCShapeNoted.Contains(path)) { return; }
+        s_HCShapeNoted.Insert(path, true);
+        Print("[HC Plan] HC-28 shape_check refused path=" + path + " reason=" + reason + " bytes=" + bytes.ToString() + " runtime=PENDING");
+    }
+
     static bool HCIsBlank(string character)
     {
         return character == " " || character == "\n" || character == "\r" || character == "\t";
@@ -61,7 +70,11 @@ class HCGroupIO
     {
         if (limit < 1 || limit > HCGroupIO.HC_RAW_READ_CAP) { return false; }
         FileHandle handle = OpenFile(path, FileMode.READ);
-        if (!handle) { return false; }
+        if (!handle)
+        {
+            HCGroupIO.HCNoteShapeRefusal(path, "open", 0);
+            return false;
+        }
         string chunk;
         string character;
         string first = "";
@@ -97,8 +110,22 @@ class HCGroupIO
             }
         }
         CloseFile(handle);
-        if (bad || !ended) { return false; }
-        return first == "{" && last == "}";
+        if (bad)
+        {
+            HCGroupIO.HCNoteShapeRefusal(path, "chunk_or_limit", bytes);
+            return false;
+        }
+        if (!ended)
+        {
+            HCGroupIO.HCNoteShapeRefusal(path, "step_cap", bytes);
+            return false;
+        }
+        if (first != "{" || last != "}")
+        {
+            HCGroupIO.HCNoteShapeRefusal(path, "shape", bytes);
+            return false;
+        }
+        return true;
     }
 
     static bool WriteNew(string path, string text, int limit)
