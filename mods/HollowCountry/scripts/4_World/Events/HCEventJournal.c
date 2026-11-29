@@ -362,6 +362,8 @@ modded class HCStagedSaveImage
         m_CheckPrior = false;
         m_Backup = false;
         m_Phase = 0;
+        m_TmpClosed = false;
+        m_SettleDefers = 0;
         return true;
     }
 }

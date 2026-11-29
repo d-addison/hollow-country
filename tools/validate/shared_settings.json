@@ -1317,6 +1317,14 @@
     "owner": "HCPerfConfig"
   },
   {
+    "key": "Performance.SaveReadSettleMs",
+    "type": "int",
+    "default": 1000,
+    "min": 0,
+    "max": 2000,
+    "owner": "HCPerfConfig"
+  },
+  {
     "key": "Performance.EcologyRowsPerTick",
     "type": "int",
     "default": 4,
