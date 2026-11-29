@@ -638,8 +638,14 @@ class HCXAISiteBase : Managed
     protected void HCDiscardLegacyRoutes() {  }
     protected void HCReviewCachedRoute() {  }
     protected bool HCUpgradeRequalAllowed(HCXAISite site, string field) { return true; }
+    // #386: one admission stage (observe, reconcile, finish) is a heavy item; R3 214 admit_reconcile
+    // reached 112434 ticks. Provisional estimate in ms, from R3 218 window 1.
+    static const float HCX_ADMIT_HEAVY_MS = 12;
     protected void StepWait()
     {
+        // A refusal runs nothing: m_WaitStage and m_WaitAdmission stay as they are, so the same stage
+        // runs on a later core tick (force-admitted after HeavyMaxWaitTicks). Never gates HCFlush.
+        if (!HCWorkBudget.HCHeavyAdmit("hcx_site_admit", HCX_ADMIT_HEAVY_MS)) { return; }
         int began = TickCount(0);
         if (m_WaitStage == 0)
         {
