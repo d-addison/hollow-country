@@ -259,7 +259,7 @@ class HCInteriorTemplatePlacement
         foreach (Object object : entry.Objects)
 
         {
-            if (!object || object.GetType() != row.BuildingClass || vector.DistanceSq(position, object.GetPosition()) > 0.5625)
+            if (!object || object.IsPlainObject() || object.GetType() != row.BuildingClass || vector.DistanceSq(position, object.GetPosition()) > 0.5625)
 
             {
                 continue;

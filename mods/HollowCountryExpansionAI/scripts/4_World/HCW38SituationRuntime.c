@@ -310,7 +310,8 @@ class HCW38SituationRuntime
             if (!HCServer.HCTickWork().HCTakeFor(HCUnitBudget.HC_WORK_SITUATION_RUNTIME, 1)) { return false; }
             // Reuse the reviewed vanilla wreck catalog; no vehicle creation,
             // salvage debit, extra supplies, movement or door changes.
-            if (shelter && HCWreckSalvage.Reviewed(shelter.GetType())) { return true; }
+            if (!shelter || shelter.IsPlainObject()) { continue; }
+            if (HCWreckSalvage.Reviewed(shelter.GetType())) { return true; }
         }
         return false;
     }

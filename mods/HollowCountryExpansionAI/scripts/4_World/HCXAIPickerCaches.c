@@ -145,7 +145,7 @@ modded class HCXAISiteDirector
         for (int objectIndex = 0; objectIndex < objects.Count(); objectIndex++)
         {
             Object candidate = objects[objectIndex];
-            if (!candidate || candidate.GetType() != survey.CacheClass) { continue; }
+            if (!candidate || candidate.IsPlainObject() || candidate.GetType() != survey.CacheClass) { continue; }
             EntityAI crate = EntityAI.Cast(candidate);
             string crateId = HCSearchSupplyRegistry.PersistentId(crate);
             if (crateId == "") { m_HCPickerCacheScanBlocked = true; return null; }
