@@ -9,12 +9,25 @@ class HCDriverMovement
     static const int CLIENT_ONLY = 2;
     static int Variant = 0;
     static bool Pending;
+    static string StepLabel;
+    static string ClosedReason;
+    static int LastClosedSerial;
+    static int HeldSerial;
+    static int FinishedSerial;
+    // Monotonic client time shared by walker legs, so a new leg cannot bypass log spacing.
+    static int LastFrameCorrection = -5000;
     static float Speed;
     static float Angle;
     static int CommandId;
     static int AppliedFrames;
     static bool Calibrated;
-    static float AngleSign = 1.0;
+    static float AngleSign = 1.0; // Derived diagnostic alias; steering uses AngleScale.
+    static float AngleScale = 1.0;
+    // false selects live body direction plus the measured displacement offset in the walker.
+    // HumanInputController.GetHeadingAngle is camera/aim heading (native human.c:27-28),
+    // not an observed travel frame. Mirror writes the same requested angle at each endpoint;
+    // OverrideMovementAngle (human.c:256) is opaque, so additive angle processing is unproven.
+    static bool HeadingFrame;
     static float HeadingOffset;
     static PlayerBase Owner;
     static float Lease;
@@ -51,6 +64,24 @@ class HCDriverMovement
         Sent.Insert(now);
         LastSend = now;
         if (stop) { StopPending = false; }
+    }
+#endif
+
+#ifndef SERVER
+    static void Closed(PlayerBase player, int serial, string reason)
+    {
+        if (player != GetGame().GetPlayer() || serial != Serial || serial <= LastClosedSerial || serial <= FinishedSerial) { return; }
+        LastClosedSerial = serial;
+        // Normal Stop replies are expected. Interrupted serials still report the
+        // server reason, but cannot refuse the step that is holding for that hit.
+        if (reason == "none") { return; }
+        Print("[HC Driver] lease_closed reason=" + reason);
+        if (serial == HeldSerial) { return; }
+        Stop();
+        // A short server-observed hit can finish between client ticks. It must not
+        // become a terminal step refusal merely because its local command was missed.
+        if (reason == "hit" || reason == "unconscious") { return; }
+        ClosedReason = reason;
     }
 #endif
 
@@ -98,11 +129,12 @@ class HCDriverMovement
     }
 
 #ifndef SERVER
+    // Native 3_Game/human.c:1559,1616: full-body and additive damage commands.
     static bool Guard(PlayerBase player, float dt)
     {
         Lease = Lease - dt;
         Mission mission = GetGame().GetMission();
-        if (player != GetGame().GetPlayer() || !player.IsAlive() || player.IsUnconscious() || !player.GetCommand_Move() || !player.GetInputController() || !mission || mission.IsControlDisabled() || Lease <= 0)
+        if (player != GetGame().GetPlayer() || !player.IsAlive() || player.IsUnconscious() || player.GetCommand_Damage() || player.GetCommandModifier_Damage() || !player.GetCommand_Move() || !player.GetInputController() || !mission || mission.IsControlDisabled() || Lease <= 0)
         {
             Stop();
             return false;
@@ -137,6 +169,7 @@ modded class PlayerBase
     protected bool m_HCMoveApply;
     protected int m_HCMoveFrames;
     protected int m_HCMoveLogs;
+    protected int m_HCMoveFrameLogs;
     protected string m_HCMoveRefused = "none";
     protected ref array<int> m_HCMoveReceived = new array<int>;
 
@@ -146,6 +179,8 @@ modded class PlayerBase
         if (!GetIdentity() || IsPlayerDisconnected()) { return "disconnected"; }
         if (!IsAlive()) { return "dead"; }
         if (IsUnconscious()) { return "unconscious"; }
+        // Native 3_Game/human.c:1559 full-body hit/stagger; :1616 additive light hit.
+        if (GetCommand_Damage() || GetCommandModifier_Damage()) { return "hit"; }
         if (!GetCommand_Move()) { return "command-change"; }
         if (!GetInputController()) { return "no-controller"; }
         return "none";
@@ -158,13 +193,57 @@ modded class PlayerBase
         m_HCMoveLogs++;
     }
 
+    // Native Object.c:301-305 yaw is degrees; :314 direction; :287 position.
+    // human.c:460 current movement angle is logged raw (units need runtime evidence).
+    // EnMath.c:413 Round; EnConvert.c:30,59,115 fixed two-decimal formatting.
+    protected string HCMoveNumber(float value)
+    {
+        int cents = Math.Round(Math.AbsFloat(value) * 100.0);
+        int whole = cents / 100;
+        int fraction = cents - whole * 100;
+        string sign = "";
+        if (value < 0 && cents > 0) { sign = "-"; }
+        return sign + whole.ToString() + "." + fraction.ToStringLen(2);
+    }
+
+    protected void HCMoveFrameLog(string phase)
+    {
+        // Separate lifetime cap, shared by start and close; no identity data.
+        if (m_HCMoveFrameLogs >= 64) { return; }
+        vector orientation = GetOrientation();
+        vector direction = GetDirection();
+        vector position = GetPosition();
+        HumanCommandMove move = GetCommand_Move();
+        string commandAngle = "n/a";
+        if (move) { commandAngle = HCMoveNumber(move.GetCurrentMovementAngle()); }
+        string line = "[HC Driver] server-frame serial=" + m_HCMoveSerial.ToString() + " phase=" + phase;
+        line += " yaw=" + HCMoveNumber(orientation[0]) + " dir=<" + HCMoveNumber(direction[0]) + "," + HCMoveNumber(direction[2]) + ">";
+        line += " pos=<" + HCMoveNumber(position[0]) + "," + HCMoveNumber(position[2]) + ">";
+        line += " req_angle=" + HCMoveNumber(m_HCMoveAngle) + " req_speed=" + HCMoveNumber(m_HCMoveSpeed);
+        line += " cmd_angle=" + commandAngle + " frames=" + m_HCMoveFrames.ToString();
+        Print("" + line);
+        m_HCMoveFrameLogs++;
+    }
+
     protected void HCMoveClose(string reason)
     {
         if (m_HCMoveSerial <= m_HCMoveClosed) { return; }
+        HCMoveFrameLog("close");
         if (m_HCMoveApply) { HCDriverMovement.Clear(this); }
         if (m_HCMoveRefused == "none" && reason != "none") { m_HCMoveRefused = reason; }
         // One summary per serial, hard cap per player lifetime; no identity data.
         HCMoveLog(m_HCMoveFrames, m_HCMoveRefused, m_HCMoveSerial);
+        // Reply on the same test RPC, in the opposite direction. Native 3_Game/gameplay.c:
+        // 104-117 ScriptRPC.Send(target, type, guaranteed, recipient) targets only the owner;
+        // 1_Core/proto/Serializer.c:57-58 Write/Read. No identity data enters the payload.
+        PlayerIdentity recipient = GetIdentity();
+        if (recipient)
+        {
+            ScriptRPC reply = new ScriptRPC;
+            reply.Write(m_HCMoveSerial);
+            reply.Write(reason);
+            reply.Send(this, HCDriverMoveWire.RPC_MOVE, true, recipient);
+        }
         m_HCMoveClosed = m_HCMoveSerial;
         m_HCMoveDeadline = 0;
         m_HCMoveApply = false;
@@ -211,6 +290,8 @@ modded class PlayerBase
             HCMoveClose(previous);
             m_HCMoveSerial = serial;
             m_HCMoveFrames = 0;
+            m_HCMoveSpeed = 0;
+            m_HCMoveAngle = 0;
             m_HCMoveRefused = "none";
         }
         string reason = "none";
@@ -242,12 +323,24 @@ modded class PlayerBase
         HCMoveClose("dead");
         super.EEKilled(killer);
     }
+#else
+    override void OnRPC(PlayerIdentity sender, int rpc_type, ParamsReadContext ctx)
+    {
+        if (rpc_type != HCDriverMoveWire.RPC_MOVE) { super.OnRPC(sender, rpc_type, ctx); return; }
+        int serial;
+        string reason;
+        if (!ctx.Read(serial) || !ctx.Read(reason)) { return; }
+        HCDriverMovement.Closed(this, serial, reason);
+    }
 #endif
 
     override void CommandHandler(float pDt, int pCurrentCommandID, bool pCurrentCommandFinished)
     {
 #ifndef SERVER
-        bool localDriver = this == GetGame().GetPlayer() || this == HCDriverMovement.Owner;
+        // Native scripts-1.30.164289: gameplay.c:375 GetPlayer returns Man;
+        // 1_Core/proto/EnScript.c:94 Cast returns null for an unrelated type.
+        PlayerBase localPlayer = PlayerBase.Cast(GetGame().GetPlayer());
+        bool localDriver = (localPlayer && this == localPlayer) || this == HCDriverMovement.Owner;
         if (localDriver) { HCDriverMovement.CommandId = pCurrentCommandID; }
 #endif
         super.CommandHandler(pDt, pCurrentCommandID, pCurrentCommandFinished);
@@ -263,6 +356,7 @@ modded class PlayerBase
                 input.OverrideMovementSpeed(HumanInputControllerOverrideType.ONE_FRAME, m_HCMoveSpeed);
                 input.OverrideMovementAngle(HumanInputControllerOverrideType.ONE_FRAME, m_HCMoveAngle);
                 if (m_HCMoveFrames < 1000000) { m_HCMoveFrames++; }
+                if (m_HCMoveFrames == 1) { HCMoveFrameLog("start"); }
             }
         }
 #else

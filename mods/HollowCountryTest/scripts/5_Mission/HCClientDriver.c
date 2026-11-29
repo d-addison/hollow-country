@@ -27,7 +27,9 @@ class HCClientDriver
     protected ref HCDriverCombat m_Combat = new HCDriverCombat;
     protected ref HCDriverLoot m_Loot = new HCDriverLoot;
     protected ref HCDriverSurvive m_Survive = new HCDriverSurvive;
+    protected ref HCDriverClimb m_Climb = new HCDriverClimb;
     protected ref HCDriverVehicle m_Vehicle = new HCDriverVehicle;
+    protected ref HCDriverStepHold m_Hold = new HCDriverStepHold;
     protected vector m_Start;
     protected bool m_CalibDone;
     protected int m_CalibStage;
@@ -46,7 +48,35 @@ class HCClientDriver
     protected string m_ProbeDirections;
     protected string m_ProbeTimes;
     protected float m_ProbeAngle;
-    protected float m_RightCamera;
+    protected string m_ProbeHeadings;
+    protected string m_ProbeLocalDirs;
+    protected string m_ProbeMoveSpeeds;
+    protected string m_ProbeModelSpeeds;
+    protected string m_ProbeMovement;
+    protected string m_ProbeCameras;
+    protected vector m_ProbePrevious;
+    protected bool m_ProbeStalled;
+    protected bool m_ProbeBlocked;
+    protected float m_ProbeBearing;
+    protected float m_ProbeBody;
+    protected float m_ProbeFrameOffset;
+    protected float m_ProbeExpectedScale = 2.0;
+    protected float m_ProbeClear;
+    protected float m_ProbeCamera;
+    protected bool m_ProbeFrameChanged;
+    protected float m_ProbeRotation;
+    protected int m_ClearanceRays;
+    protected int m_ProbeRotations;
+    protected string m_BlockedBearings;
+    protected ref array<float> m_ProbeRequests = {0, 90, 45, -90};
+    protected int m_ProbeIndex;
+    protected ref array<float> m_Bearings = {0, 0, 0, 0};
+    protected float m_FirstHeading;
+    protected bool m_HeadingLive;
+    protected float m_HeadingMin;
+    protected float m_HeadingMax;
+    protected float m_Resid45;
+    protected float m_ResidM90;
     protected float m_CalibTurn;
     protected float m_ForwardSettle;
     protected float m_RightSettle;
@@ -60,6 +90,7 @@ class HCClientDriver
     protected int m_CalibForwardFrames;
     protected int m_CalibRightFrames;
     protected PlayerBase m_ReadyPlayer;
+    protected bool m_HadPlayer;
     protected int m_CalibRuns;
     protected int m_CalibAttempts;
     protected float m_ReadyAge;
@@ -80,6 +111,14 @@ class HCClientDriver
     protected int m_Refused;
     protected int m_Unsupported;
     protected int m_Timeout;
+#ifndef SERVER
+    protected bool m_DeathRecovery;
+    protected bool m_RespawnRequested;
+    protected int m_RecoveryDeadline;
+    protected int m_Recoveries;
+    protected string m_RecoveryStep;
+    protected PlayerBase m_RecoveryPlayer;
+#endif
 
     void Init()
     {
@@ -126,7 +165,8 @@ class HCClientDriver
         if (stepId == "") { stepId = "s" + (m_Index + 1).ToString(); }
         if (step.kind == "walk" || step.kind == "route" || step.kind == "sprint")
         {
-            vector end = player.GetPosition();
+            vector end = m_Start;
+            if (player) { end = player.GetPosition(); }
             string travel = "start=<" + HCDriverWalker.XZ(m_Start) + "> end=<" + HCDriverWalker.XZ(end) + "> moved_m=" + Math.Round(HCDriverWalker.FlatLength(end - m_Start)).ToString();
             int controls = 0;
             Mission mission = GetGame().GetMission();
@@ -138,33 +178,123 @@ class HCClientDriver
         if (code == HCDriverResult.REFUSED) { m_Refused++; }
         if (code == HCDriverResult.UNSUPPORTED) { m_Unsupported++; }
         if (code == HCDriverResult.TIMEOUT) { m_Timeout++; }
+        HCDriverMovement.FinishedSerial = HCDriverMovement.Serial;
         m_Index++;
+        m_Hold.Reset();
+        HCDriverMovement.ClosedReason = "";
         m_StepOpen = false;
         m_StepCalibRetried = false;
+        if (m_Index >= m_Script.steps.Count())
+        {
+#ifndef SERVER
+            if (m_DeathRecovery) { return; }
+#endif
+            Conclude();
+        }
+    }
+
+#ifndef SERVER
+    protected void ConcludeReason(string reason)
+    {
+        Print("[HC Driver] conclude reason=" + reason);
+        Conclude();
+    }
+
+    protected void BeginDeathRecovery(PlayerBase player)
+    {
+        HCDriverExtra.Stop(player);
+        if (m_Recoveries >= 3)
+        {
+            // Suppress EndStep's normal final receipt until the terminal reason is printed.
+            m_DeathRecovery = true;
+            if (m_StepOpen) { EndStep(m_Script.steps[m_Index], HCDriverResult.REFUSED, "player-dead", player); }
+            m_DeathRecovery = false;
+            ConcludeReason("unscripted-death-limit");
+            return;
+        }
+        m_DeathRecovery = true;
+        m_Recoveries++;
+        m_RecoveryPlayer = player;
+        m_RecoveryStep = m_Script.steps[m_Index].id;
+        if (m_RecoveryStep == "") { m_RecoveryStep = "s" + (m_Index + 1).ToString(); }
+        m_RecoveryDeadline = GetGame().GetTime() + 60000;
+        m_RespawnRequested = false;
+        if (m_StepOpen) { EndStep(m_Script.steps[m_Index], HCDriverResult.REFUSED, "player-dead", player); }
+    }
+
+    protected void RecoverDeath(PlayerBase player)
+    {
+        HCDriverMovement.Stop();
+        if (GetGame().GetTime() >= m_RecoveryDeadline)
+        {
+            Print("[HC Driver] unscripted-death step=" + m_RecoveryStep + " respawn=timeout recoveries=" + m_Recoveries.ToString());
+            m_DeathRecovery = false;
+            ConcludeReason("unscripted-death-timeout");
+            return;
+        }
+        if (!m_RespawnRequested) { m_RespawnRequested = HCDriverExtra.RequestRespawn(); }
+        if (!m_RespawnRequested || !player || player == m_RecoveryPlayer || !player.IsPlayerLoaded() || !MovementReady(player)) { return; }
+        ResetForPlayer(player);
+        Print("[HC Driver] unscripted-death step=" + m_RecoveryStep + " respawn=ok recoveries=" + m_Recoveries.ToString());
+        m_DeathRecovery = false;
+        m_RecoveryPlayer = null;
         if (m_Index >= m_Script.steps.Count()) { Conclude(); }
     }
+
+    // Respawn must run before alive/readiness/calibration/hold gates, including the no-player gap.
+    protected bool TickRespawn(PlayerBase player, float dt)
+    {
+        if (m_Index >= m_Script.steps.Count()) { return false; }
+        HCDriverStep respawnStep = m_Script.steps[m_Index];
+        if (!respawnStep || respawnStep.kind != "respawn") { return false; }
+        if (!m_StepOpen)
+        {
+            m_StepOpen = true;
+            m_StepAge = 0;
+            m_Stage = 0;
+        }
+        m_StepAge += dt;
+        string respawnDetail;
+        int respawnCode = HCDriverExtra.Run(respawnStep, player, dt, m_Stage == 0, respawnDetail);
+        m_Stage = 1;
+        if (respawnCode != HCDriverResult.RUNNING) { EndStep(respawnStep, respawnCode, respawnDetail, player); }
+        return true;
+    }
+#endif
 
     // One call per client frame from the MissionGameplay hook.
     void Tick(float timeslice)
     {
         if (!m_Live || m_Finished) { HCDriverMovement.Stop(); return; }
         PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
+        float dt = Math.Clamp(timeslice, 0.001, 0.25);
+#ifndef SERVER
+        if (m_DeathRecovery) { RecoverDeath(player); return; }
+        if (TickRespawn(player, dt)) { return; }
+        if ((!player && m_StepOpen) || (player && !player.IsAlive()))
+        {
+            BeginDeathRecovery(player);
+            return;
+        }
+#endif
         if (!player || !player.IsPlayerLoaded())
         {
             HCDriverMovement.Stop();
             HCDriverMovement.Calibrated = false;
             m_ReadyAge = 0;
-            m_ReadyPlayer = null;
+            if (!player && m_StepOpen) { EndStep(m_Script.steps[m_Index], HCDriverResult.REFUSED, "player-dead", player); }
             return;
         }
         if (m_ReadyPlayer != player)
         {
-            HCDriverMovement.Stop();
-            HCDriverMovement.Calibrated = false;
-            m_ReadyAge = 0;
-            m_ReadyPlayer = player;
+            ResetForPlayer(player);
         }
-        float dt = Math.Clamp(timeslice, 0.001, 0.25);
+        if (!player.IsAlive())
+        {
+            HCDriverMovement.Stop();
+            if (m_StepOpen) { EndStep(m_Script.steps[m_Index], HCDriverResult.REFUSED, "player-dead", player); }
+            return;
+        }
         if (MovementReady(player)) { m_ReadyAge = m_ReadyAge + dt; }
         else { m_ReadyAge = 0; HCDriverMovement.Stop(); }
         if (!m_CalibDone)
@@ -179,7 +309,7 @@ class HCClientDriver
             if (m_Index >= m_Script.steps.Count()) { Conclude(); }
             return;
         }
-        if (!m_StepOpen && !HCDriverMovement.Calibrated && !m_StepCalibRetried && (step.kind == "walk" || step.kind == "route" || step.kind == "sprint"))
+        if (!m_StepOpen && !HCDriverMovement.Calibrated && !m_StepCalibRetried && (step.kind == "walk" || step.kind == "route"))
         {
             m_StepCalibRetried = true;
             if (m_CalibRuns < 4)
@@ -199,6 +329,33 @@ class HCClientDriver
             m_Mark = 0;
             m_AdminRefreshed = false;
             m_Text = "";
+        }
+        HCDriverMovement.StepLabel = step.id;
+        if (HCDriverMovement.StepLabel == "") { HCDriverMovement.StepLabel = "s" + (m_Index + 1).ToString(); }
+        int availability = HCDriverResult.OK;
+        // Native human.c:1512: ladder commands replace move; keep ticking their
+        // input/drain through the ground-movement availability and lease gates.
+        bool onClimb = step.kind == "climb" && (player.GetCommand_Ladder() || m_Climb.AwaitingEntry());
+        if (!onClimb) { availability = m_Hold.Check(player, HCDriverMovement.StepLabel); }
+        else { HCDriverMovement.ClosedReason = ""; }
+        if (availability != HCDriverResult.OK)
+        {
+            m_Walker.Pause();
+            m_Combat.Release(player);
+            m_Vehicle.Release();
+            m_Actions.SuspendInput(player);
+            // A hit may close the server movement command. The hold already stopped that
+            // serial; recovery opens a fresh one instead of refusing the suspended step.
+            HCDriverMovement.ClosedReason = "";
+            if (availability != HCDriverResult.RUNNING) { EndStep(step, availability, m_Hold.Detail, player); }
+            return;
+        }
+        if (HCDriverMovement.ClosedReason != "")
+        {
+            string closed = HCDriverMovement.ClosedReason;
+            HCDriverMovement.ClosedReason = "";
+            EndStep(step, HCDriverResult.REFUSED, "lease_closed reason=" + closed, player);
+            return;
         }
         m_StepAge = m_StepAge + dt;
         int code = HCDriverResult.RUNNING;
@@ -269,6 +426,33 @@ class HCClientDriver
             code = StepSurvive(step, player, dt);
             detail = m_Survive.Detail();
         }
+        else if (step.kind == "search_site")
+        {
+            code = HCDriverExtra.Run(step, player, dt, m_Stage == 0, detail);
+            m_Stage = 1;
+        }
+        else if (step.kind == "take_lead")
+        {
+            code = HCDriverExtra.Run(step, player, dt, m_Stage == 0, detail);
+            m_Stage = 1;
+        }
+        else if (step.kind == "raise")
+        {
+            code = HCDriverExtra.Run(step, player, dt, m_Stage == 0, detail);
+            m_Stage = 1;
+        }
+        else if (step.kind == "hold_ring")
+        {
+            code = HCDriverExtra.Run(step, player, dt, m_Stage == 0, detail);
+            m_Stage = 1;
+        }
+        else if (step.kind == "respawn")
+        {
+            code = HCDriverExtra.Run(step, player, dt, m_Stage == 0, detail);
+            m_Stage = 1;
+        }
+        else if (step.kind == "climb") { code = m_Climb.Run(step, player, dt, m_Walker, m_Stage == 0, detail); m_Stage = 1; }
+        else if (step.kind == "cellar") { code = HCDriverCellar.Run(step, player, dt, m_Walker, m_Stage == 0, detail); m_Stage = 1; }
         else if (step.kind == "vehicle")
         {
             code = StepVehicle(step, player, dt);
@@ -279,7 +463,48 @@ class HCClientDriver
             code = HCDriverResult.UNSUPPORTED;
             detail = "unknown-kind";
         }
+        if (step.kind == "sprint" && code != HCDriverResult.RUNNING) { detail = m_Text; }
         if (code != HCDriverResult.RUNNING) { EndStep(step, code, detail, player); }
+    }
+
+    protected void ResetForPlayer(PlayerBase player)
+    {
+        bool respawn = m_HadPlayer;
+        m_HadPlayer = true;
+        HCDriverMovement.Stop();
+        HCDriverMovement.FinishedSerial = HCDriverMovement.Serial;
+        HCDriverMovement.ClosedReason = "";
+        HCDriverMovement.Calibrated = false;
+        HCDriverMovement.HeadingOffset = 0;
+        HCDriverMovement.HeadingFrame = false;
+        HCDriverMovement.AngleScale = 1.0;
+        HCDriverMovement.AngleSign = 1.0;
+        HCDriverMovement.LastFrameCorrection = -5000;
+        m_CalibDone = false;
+        m_CalibStage = 0;
+        m_CalibAge = 0;
+        m_CalibRuns = 0;
+        m_CalibAttempts = 0;
+        m_CalibWait = 0;
+        m_CalibRetryWait = 0;
+        m_CalibOnDemand = false;
+        m_StepCalibRetried = false;
+        m_HeadingLive = false;
+        m_FirstHeading = 0;
+        m_HeadingMin = 0;
+        m_HeadingMax = 0;
+        m_Resid45 = 0;
+        m_ResidM90 = 0;
+        m_CalibTurn = 0;
+        m_ReadyAge = 0;
+        m_ReadyPlayer = player;
+        m_Hold.Reset();
+        m_Walker.Release(player);
+        m_Walker.Pause();
+        m_Combat.Release(player);
+        m_Vehicle.Release();
+        m_StepOpen = false;
+        if (respawn) { Print("[HC Driver] calib reset reason=respawn"); }
     }
 
     protected bool MovementReady(PlayerBase player)
@@ -304,10 +529,35 @@ class HCClientDriver
         m_ForwardSettle = 0;
         m_RightSettle = 0;
         m_CalibAnglesMatch = true;
+        m_ProbeIndex = 0;
+        for (int b = 0; b < 4; b++) { m_Bearings[b] = 0; }
+        m_Resid45 = 0;
+        m_ResidM90 = 0;
+        // Native 3_Game/human.c:28 GetHeadingAngle returns radians.
+#ifndef SERVER
+        m_FirstHeading = player.GetInputController().GetHeadingAngle() * -Math.RAD2DEG;
+#endif
+        m_HeadingLive = false;
+        m_HeadingMin = 0;
+        m_HeadingMax = 0;
         m_CalibTurn = 0;
         HCDriverMovement.Calibrated = false;
         HCDriverMovement.HeadingOffset = 0;
         HCDriverMovement.AngleSign = 1.0;
+        HCDriverMovement.AngleScale = 1.0;
+        HCDriverMovement.HeadingFrame = false;
+        m_ProbeRequests[0] = 0;
+        // Soak 203 mirror +90 was antiparallel, not right. Use smaller requests;
+        // FitAngles still validates all held-out bearings, never assumes the gain passes.
+        m_ProbeRequests[1] = 45;
+        m_ProbeRequests[2] = 22.5;
+        m_ProbeRequests[3] = -45;
+        m_ProbeExpectedScale = 2.0;
+        m_ProbeFrameOffset = 0;
+        m_ProbeRotation = 0;
+        m_ProbeRotations = 0;
+        m_ClearanceRays = 0;
+        m_BlockedBearings = "";
         ResetProbe(player, 0);
     }
 
@@ -330,6 +580,15 @@ class HCClientDriver
     protected void ResetProbe(PlayerBase player, float angle)
     {
         m_ProbeStart = player.GetPosition();
+        m_ProbePrevious = m_ProbeStart;
+        m_ProbeStalled = false;
+        m_ProbeBlocked = false;
+        m_ProbeBody = HCDriverWalker.BodyYaw(player);
+        m_ProbeFrameChanged = false;
+        m_ProbeCamera = HCDriverWalker.CameraYaw();
+        m_ProbeCameras = "";
+        m_ProbeClear = 0;
+        m_CalibStage = 2;
         m_ProbeAngle = angle;
         m_ProbeSamples = 0;
         m_ProbeAngleMatches = 0;
@@ -339,8 +598,90 @@ class HCClientDriver
         m_ProbeInputs = "";
         m_ProbeDirections = "";
         m_ProbeTimes = "";
+        m_ProbeHeadings = "";
+        m_ProbeLocalDirs = "";
+        m_ProbeMoveSpeeds = "";
+        m_ProbeModelSpeeds = "";
+        m_ProbeMovement = "";
         m_ProbeSettle = 0;
         m_ProbeBack = 0;
+    }
+
+    // Chest-height geometry check, never a movement command. Native
+    // 3_Game/Global/DayZPhysics.c:199: RaycastRV(beg,end,out pos,out normal,
+    // out component,results,with,ignore,sorted,ground_only,type,radius,flags).
+    // A probe drives four seconds at speed 3; soak 202 measured 13.5-14 m of travel, so a 16 m
+    // ray covers the probe plus two metres. A longer ray marks a direction blocked by a wall the
+    // probe never reaches (soak 202: hits at 18-27 m refused calibration at a fenced spawn).
+    // Each blocked ray rotates the probe set 45 degrees; eight rotations cover the full circle and
+    // bound the run at 8 x 4 rays.
+    protected void ClearProbe(PlayerBase player)
+    {
+        HCDriverMovement.Stop();
+        if (m_ProbeRotations >= 8)
+        {
+            FinishCalib(player, m_CalibRight, "calib-blocked bearings=<" + m_BlockedBearings + "> rotations=8 rays=" + m_ClearanceRays.ToString());
+            return;
+        }
+        // Use body orientation until a forward displacement supplies the missing frame offset.
+        // Native Object.c:314 GetDirection; human.c:256 does not specify a world frame.
+        float bearing = HCDriverWalker.Wrap180(HCDriverWalker.BodyYaw(player) + m_ProbeFrameOffset + m_ProbeExpectedScale * m_ProbeAngle);
+        m_ProbeBearing = bearing;
+        float radians = bearing * Math.DEG2RAD;
+        vector chest = player.GetPosition() + Vector(0, 1.2, 0);
+        vector finish = chest + Vector(Math.Sin(radians), 0, Math.Cos(radians)) * 16.0;
+        // Follow the terrain: a flat ray at chest height hits any slope steeper than ~8% over
+        // 16 m and would read a hillside as a wall. Native 3_Game/Global/Game.c:1176 SurfaceY.
+        finish[1] = GetGame().SurfaceY(finish[0], finish[2]) + 1.2;
+        vector contact;
+        vector normal;
+        int component;
+        m_ClearanceRays++;
+        bool blocked = DayZPhysics.RaycastRV(chest, finish, contact, normal, component, null, null, player, false, false, ObjIntersectGeom);
+        m_ProbeClear = 16.0;
+        if (blocked)
+        {
+            m_ProbeClear = HCDriverWalker.FlatLength(contact - chest);
+            if (m_BlockedBearings != "") { m_BlockedBearings += ";"; }
+            m_BlockedBearings += CalibNumber(bearing);
+            m_ProbeEnd = player.GetPosition();
+            LogProbe(player, "blocked");
+            RotateProbeSet(player);
+            return;
+        }
+        if (m_ProbeIndex == 0)
+        {
+            m_CalibCamera = m_ProbeCamera;
+            m_CalibYaw = m_ProbeBody;
+#ifndef SERVER
+            m_FirstHeading = player.GetInputController().GetHeadingAngle() * -Math.RAD2DEG;
+#endif
+        }
+        m_ProbeRequests[m_ProbeIndex] = m_ProbeAngle;
+        m_CalibApplied = HCDriverMovement.AppliedFrames;
+        m_CalibAge = 0;
+        m_CalibStage = 1;
+    }
+
+    protected void RotateProbeSet(PlayerBase player)
+    {
+        HCDriverMovement.Stop();
+        // Restart the entire rotated probe set: discarded samples cannot enter the fit.
+        m_ProbeRotation = HCDriverWalker.Wrap180(m_ProbeRotation + 45.0 / m_ProbeExpectedScale);
+        m_ProbeRotations++;
+        m_ProbeIndex = 0;
+        m_CalibForward = vector.Zero;
+        m_CalibRight = vector.Zero;
+        m_CalibForwardFrames = 0;
+        m_CalibRightFrames = 0;
+        m_CalibAnglesMatch = true;
+        m_ForwardSettle = 0;
+        m_RightSettle = 0;
+        m_HeadingLive = false;
+        m_HeadingMin = 0;
+        m_HeadingMax = 0;
+        for (int clearIndex = 0; clearIndex < 4; clearIndex++) { m_Bearings[clearIndex] = 0; }
+        ResetProbe(player, m_ProbeRotation);
     }
 
     protected void SampleProbe(PlayerBase player)
@@ -355,9 +696,27 @@ class HCClientDriver
         float inputAngle;
         string rawInput = "idle";
         if (move.GetCurrentInputAngle(inputAngle)) { rawInput = CalibNumber(inputAngle); }
-        if (Math.AbsFloat(HCDriverWalker.Wrap180(currentAngle - m_ProbeAngle)) <= 15.0) { m_ProbeAngleMatches++; }
+        // The human.c comment says degrees, but soak 191 read 1.57 for every sample of a 90-degree
+        // strafe (input_angle=90), so this build returns radians. Accept either unit; the motion
+        // check below still compares the measured displacement bearings, so a wrong match here
+        // cannot calibrate on its own.
+        float degAngle = currentAngle * Math.RAD2DEG;
+        bool degMatch = Math.AbsFloat(HCDriverWalker.Wrap180(currentAngle - m_ProbeAngle)) <= 15.0;
+        bool radMatch = Math.AbsFloat(HCDriverWalker.Wrap180(degAngle - m_ProbeAngle)) <= 15.0;
+        if (degMatch || radMatch) { m_ProbeAngleMatches++; }
         string separator = "";
         if (m_ProbeSamples > 0) { separator = ";"; }
+        vector samplePosition = player.GetPosition();
+        if (HCDriverWalker.FlatLength(samplePosition - m_ProbePrevious) < 0.3)
+        {
+            m_ProbeStalled = true;
+            if (currentSpeed >= 2.0) { m_ProbeBlocked = true; }
+        }
+        if (Math.AbsFloat(HCDriverWalker.Wrap180(HCDriverWalker.BodyYaw(player) - m_ProbeBody)) > 5.0) { m_ProbeFrameChanged = true; }
+        m_ProbePrevious = samplePosition;
+        float sampleCamera = HCDriverWalker.CameraYaw();
+        m_ProbeCameras += separator + CalibNumber(sampleCamera);
+        if (Math.AbsFloat(HCDriverWalker.Wrap180(sampleCamera - m_CalibCamera)) > 5.0) { m_ProbeFrameChanged = true; }
         m_ProbeTimes += separator + CalibNumber(m_CalibAge);
         m_ProbePositions += separator + CalibXZ(player.GetPosition());
         m_ProbeSpeeds += separator + CalibNumber(currentSpeed);
@@ -365,6 +724,26 @@ class HCClientDriver
         m_ProbeInputs += separator + rawInput;
         // Native 3_Game/Entities/Object.c:314: GetDirection is the player's body direction.
         m_ProbeDirections += separator + CalibXZ(player.GetDirection());
+        // Native 3_Game/human.c:22 GetMovement (local direction), :28 heading radians;
+        // :1183-1184 state fields, :1470 GetMovementState; Object.c:338 GetModelSpeed.
+#ifndef SERVER
+        HumanInputController input = player.GetInputController();
+        float heading = input.GetHeadingAngle() * -Math.RAD2DEG;
+        float movementSpeed;
+        vector localDirection;
+        input.GetMovement(movementSpeed, localDirection);
+        HumanMovementState movementState = new HumanMovementState;
+        player.GetMovementState(movementState);
+        m_ProbeHeadings += separator + CalibNumber(heading);
+        m_ProbeLocalDirs += separator + CalibXZ(localDirection);
+        m_ProbeMoveSpeeds += separator + CalibNumber(movementSpeed);
+        m_ProbeModelSpeeds += separator + CalibXZ(player.GetModelSpeed());
+        m_ProbeMovement += separator + CalibNumber(movementState.m_iMovement) + "/" + CalibNumber(movementState.m_iStanceIdx);
+        float headingDelta = HCDriverWalker.Wrap180(heading - m_FirstHeading);
+        if (headingDelta < m_HeadingMin) { m_HeadingMin = headingDelta; }
+        if (headingDelta > m_HeadingMax) { m_HeadingMax = headingDelta; }
+        if (m_HeadingMax - m_HeadingMin > 1.0 || Math.AbsFloat(HCDriverWalker.Wrap180(heading - HCDriverWalker.CameraYaw())) > 0.001) { m_HeadingLive = true; }
+#endif
         m_ProbeSamples++;
     }
 
@@ -379,16 +758,26 @@ class HCClientDriver
         line += " stop=<" + CalibXZ(m_ProbeEnd) + "> settled=<" + CalibXZ(player.GetPosition()) + ">";
         line += " moved_m=" + CalibNumber(HCDriverWalker.FlatLength(m_ProbeEnd - m_ProbeStart));
         line += " settle_m=" + CalibNumber(m_ProbeSettle) + " back_m=" + CalibNumber(m_ProbeBack);
-        line += " attempt=" + m_CalibAttempts.ToString() + " duration_s=4.00 settle_s=2.00";
-        Print(line + " samples=" + m_ProbeSamples.ToString());
+        line += " attempt=" + m_CalibAttempts.ToString();
+        if (probe == "blocked") { line += " duration_s=0.00 settle_s=0.00"; }
+        else { line += " duration_s=4.00 settle_s=2.00"; }
+        line += " samples=" + m_ProbeSamples.ToString();
+        line += " heading=<" + m_ProbeHeadings + "> local_dir=<" + m_ProbeLocalDirs + ">";
+        line += " move_speed=<" + m_ProbeMoveSpeeds + "> model_speed=<" + m_ProbeModelSpeeds + "> movement=<" + m_ProbeMovement + ">";
+        line += " ray_bearing=" + CalibNumber(m_ProbeBearing) + " body=" + CalibNumber(m_ProbeBody);
+        line += " clear_m=" + CalibNumber(m_ProbeClear) + " camera=<" + m_ProbeCameras + ">";
+        Print("" + line);
     }
 
     protected void FinishCalib(PlayerBase player, vector right, string reason)
     {
         m_Walker.Release(player);
+        HCDriverMovement.FinishedSerial = HCDriverMovement.Serial;
         string result = "refused";
         string applied = "refused";
-        if (HCDriverMovement.Calibrated) { result = "ok"; applied = "measured-camera-frame"; }
+        string frameName = "body";
+        if (HCDriverMovement.HeadingFrame) { frameName = "heading"; }
+        if (HCDriverMovement.Calibrated) { result = "ok"; applied = "measured-" + frameName + "-frame"; }
         string calibration = "[HC Driver] calib result=" + result + " variant=" + HCDriverMovement.VariantName() + " run=" + m_CalibRuns.ToString() + " reason=" + reason;
         calibration = calibration + " forward=<" + CalibXZ(m_CalibForward) + "> right=<" + CalibXZ(right) + ">";
         calibration += " threshold_m=0.30 right_moved_m=" + CalibNumber(HCDriverWalker.FlatLength(right));
@@ -396,7 +785,11 @@ class HCClientDriver
         calibration += " correction_threshold_m=0.20 back_m=" + CalibNumber(m_ProbeBack);
         calibration = calibration + " facing=" + Math.Round(m_CalibCamera).ToString() + " yaw=" + Math.Round(m_CalibYaw).ToString() + "," + Math.Round(m_CalibMidYaw).ToString() + "," + Math.Round(player.GetOrientation()[0]).ToString();
         calibration = calibration + " cmd=" + m_CalibCommand.ToString() + "," + HCDriverMovement.CommandId.ToString() + " applied_frames=" + m_CalibForwardFrames.ToString() + "," + m_CalibRightFrames.ToString();
-        calibration = calibration + " angle_sign=" + HCDriverMovement.AngleSign.ToString() + " frame_offset=" + CalibNumber(HCDriverMovement.HeadingOffset) + " right_offset=" + CalibNumber(HCDriverWalker.Wrap180(m_CalibTurn - 90.0 * HCDriverMovement.AngleSign)) + " apply=" + applied + " aim=disabled";
+        calibration = calibration + " angle_sign=" + HCDriverMovement.AngleSign.ToString() + " frame_offset=" + CalibNumber(HCDriverMovement.HeadingOffset) + " right_offset=" + CalibNumber(HCDriverWalker.Wrap180(m_CalibTurn - HCDriverMovement.AngleScale * HCDriverWalker.Wrap180(m_ProbeRequests[1] - m_ProbeRequests[0]))) + " apply=" + applied + " aim=disabled";
+        calibration += " scale=" + HCDriverMovement.AngleScale.ToString() + " frame=" + frameName;
+        calibration += " b0=" + CalibNumber(m_Bearings[0]) + " b90=" + CalibNumber(m_Bearings[1]);
+        calibration += " b45=" + CalibNumber(m_Bearings[2]) + " bm90=" + CalibNumber(m_Bearings[3]);
+        calibration += " resid45=" + CalibNumber(m_Resid45) + " residm90=" + CalibNumber(m_ResidM90);
         int controls = 0;
         Mission mission = GetGame().GetMission();
         if (mission && mission.IsControlDisabled()) { controls = 1; }
@@ -414,6 +807,13 @@ class HCClientDriver
     // Up to three startup runs; step retries share the four-run session cap. No per-frame logs.
     protected void Calibrate(PlayerBase player, float dt)
     {
+        if (HCDriverMovement.ClosedReason != "")
+        {
+            string closed = HCDriverMovement.ClosedReason;
+            HCDriverMovement.ClosedReason = "";
+            FinishCalib(player, vector.Zero, "lease_closed reason=" + closed);
+            return;
+        }
         if (m_CalibRetryWait > 0)
         {
             m_CalibRetryWait = m_CalibRetryWait - dt;
@@ -432,6 +832,12 @@ class HCClientDriver
             HCDriverMovement.Calibrated = false;
             HCDriverMovement.HeadingOffset = 0;
             HCDriverMovement.AngleSign = 1.0;
+            HCDriverMovement.AngleScale = 1.0;
+            HCDriverMovement.HeadingFrame = false;
+            for (int resetBearing = 0; resetBearing < 4; resetBearing++) { m_Bearings[resetBearing] = 0; }
+            m_Resid45 = 0;
+            m_ResidM90 = 0;
+            m_CalibTurn = 0;
             // Require ten continuous ready seconds, not ten seconds since loading began.
             if (m_ReadyAge < 10.0)
             {
@@ -450,8 +856,13 @@ class HCClientDriver
             FinishCalib(player, m_CalibRight, "readiness-lost");
             return;
         }
-        // States 1/2 drive forward/right for 4 s; states 3/4 hold stopped for 2 s.
-        if (m_CalibStage == 1 || m_CalibStage == 2)
+        if (m_CalibStage == 2)
+        {
+            ClearProbe(player);
+            return;
+        }
+        // Four smaller probes in order 0,+45,+22.5,-45; state 1 drives, state 3 settles.
+        if (m_CalibStage == 1)
         {
             SampleProbe(player);
             if (m_CalibAge < 4.0)
@@ -461,26 +872,20 @@ class HCClientDriver
                 return;
             }
             m_ProbeEnd = player.GetPosition();
+            if (Math.AbsFloat(HCDriverWalker.Wrap180(HCDriverWalker.BodyYaw(player) - m_ProbeBody)) > 5.0) { m_ProbeFrameChanged = true; }
+            if (Math.AbsFloat(HCDriverWalker.Wrap180(HCDriverWalker.CameraYaw() - m_CalibCamera)) > 5.0) { m_ProbeFrameChanged = true; }
+            if (HCDriverWalker.FlatLength(m_ProbeEnd - m_ProbePrevious) < 0.3)
+            {
+                m_ProbeStalled = true;
+                if (player.GetCommand_Move().GetCurrentMovementSpeed() >= 2.0) { m_ProbeBlocked = true; }
+            }
+            vector delta = m_ProbeEnd - m_ProbeStart;
+            m_Bearings[m_ProbeIndex] = Math.Atan2(delta[0], delta[2]) * Math.RAD2DEG;
             int frames = HCDriverMovement.AppliedFrames - m_CalibApplied;
             if (m_ProbeSamples != 5 || m_ProbeAngleMatches < 3) { m_CalibAnglesMatch = false; }
-            if (m_CalibStage == 1)
-            {
-                m_CalibForward = m_ProbeEnd - m_ProbeStart;
-                m_CalibForwardFrames = frames;
-                float forwardBearing = Math.Atan2(m_CalibForward[0], m_CalibForward[2]) * Math.RAD2DEG;
-                // Retain bearing provisionally; only the settled forward test selects this variant.
-                HCDriverMovement.HeadingOffset = HCDriverWalker.Wrap180(forwardBearing - m_CalibCamera);
-                m_CalibStage = 3;
-            }
-            else
-            {
-                m_CalibRight = m_ProbeEnd - m_ProbeStart;
-                m_CalibRightFrames = frames;
-                float rightBearing = Math.Atan2(m_CalibRight[0], m_CalibRight[2]) * Math.RAD2DEG;
-                m_CalibTurn = HCDriverWalker.Wrap180(rightBearing - m_RightCamera - HCDriverMovement.HeadingOffset);
-                if (m_CalibTurn < 0) { HCDriverMovement.AngleSign = -1.0; }
-                m_CalibStage = 4;
-            }
+            if (m_ProbeIndex == 0) { m_CalibForward = delta; m_CalibForwardFrames = frames; }
+            if (m_ProbeIndex == 1) { m_CalibRight = delta; m_CalibRightFrames = frames; }
+            m_CalibStage = 3;
             HCDriverMovement.Stop();
             m_CalibAge = 0;
             return;
@@ -495,61 +900,111 @@ class HCClientDriver
         m_ProbeBack = 0;
         if (distance > 0.001) { m_ProbeBack = -(drift[0] * displacement[0] + drift[2] * displacement[2]) / distance; }
         string probe = "fwd";
-        if (m_CalibStage == 4) { probe = "right"; m_RightSettle = m_ProbeSettle; }
-        else { m_ForwardSettle = m_ProbeSettle; }
+        if (m_ProbeIndex == 0) { m_ForwardSettle = m_ProbeSettle; }
+        if (m_ProbeIndex == 1) { probe = "right"; m_RightSettle = m_ProbeSettle; }
+        if (m_ProbeIndex == 2) { probe = "diag"; }
+        if (m_ProbeIndex == 3) { probe = "left"; }
         LogProbe(player, probe);
-        // Correction = pulled back toward this probe's start. Soak 190t6: a mirror probe moved
-        // 8.10 m and drifted 0.23 m forward/sideways after Stop (back_m=-0.15); that is not a
-        // server snap, which shows back_m close to moved_m.
-        bool corrected = m_ProbeBack > 0.2;
-        if (m_CalibStage == 4 && corrected)
+        if (m_ProbeBlocked)
+        {
+            Print("[HC Driver] calib retry reason=probe-blocked bearing=" + CalibNumber(m_ProbeBearing) + " rotation=" + m_ProbeRotations.ToString());
+            if (m_BlockedBearings != "") { m_BlockedBearings += ";"; }
+            m_BlockedBearings += CalibNumber(m_ProbeBearing);
+            RotateProbeSet(player);
+            return;
+        }
+        if (m_ProbeStalled || m_ProbeFrameChanged)
+        {
+            string sampleFailure = "probe-stalled";
+            if (m_ProbeFrameChanged) { sampleFailure = "probe-frame-changing"; }
+            FinishCalib(player, m_CalibRight, sampleFailure);
+            return;
+        }
+        // Forward/sideways settle drift is allowed; only return toward start is correction.
+        if (m_ProbeBack > 0.2)
         {
             FinishCalib(player, m_CalibRight, "server-correction");
             return;
         }
-        if (m_CalibStage == 3)
+        if (distance <= 0.3)
         {
-            if (distance <= 0.3 || corrected)
-            {
-                // Prefer prediction plus authority, then authority only, then client diagnostic.
-                if (HCDriverMovement.Variant < HCDriverMovement.CLIENT_ONLY)
-                {
-                    HCDriverMovement.Variant++;
-                    BeginCalibProbe(player);
-                    return;
-                }
-                string failure = "no-moving-variant";
-                if (corrected) { failure = "server-correction"; }
-                FinishCalib(player, vector.Zero, failure);
-                return;
-            }
-            m_CalibApplied = HCDriverMovement.AppliedFrames;
-            m_CalibMidYaw = player.GetOrientation()[0];
-            m_RightCamera = HCDriverWalker.CameraYaw();
-            m_CalibAge = 0;
-            m_CalibStage = 2;
-            ResetProbe(player, 90.0);
+            string failure = "right-no-movement";
+            if (m_ProbeIndex == 0) { failure = "no-moving-variant"; }
+            FinishCalib(player, m_CalibRight, failure);
             return;
         }
+        if (m_ProbeIndex < 3)
+        {
+            m_ProbeIndex++;
+            // Anchor all following rays to actual forward travel, not the rendered camera.
+            if (m_ProbeIndex == 1)
+            {
+                m_ProbeFrameOffset = HCDriverWalker.Wrap180(m_Bearings[0] - m_ProbeBody - m_ProbeExpectedScale * m_ProbeRequests[0]);
+            }
+            float nextAngle = 45.0;
+            if (m_ProbeIndex == 2) { nextAngle = 22.5; }
+            if (m_ProbeIndex == 3) { nextAngle = -45.0; }
+            m_CalibApplied = HCDriverMovement.AppliedFrames;
+            m_CalibMidYaw = player.GetOrientation()[0];
+            m_CalibAge = 0;
+            m_CalibStage = 1;
+            ResetProbe(player, HCDriverWalker.Wrap180(nextAngle + m_ProbeRotation));
+            return;
+        }
+        FitAngles();
         string reason = "frame-probe";
-        if (distance <= 0.3) { reason = "right-no-movement"; }
-        else if (!m_CalibAnglesMatch) { reason = "command-angle-mismatch"; }
-        // A mirrored strafe (turn near -90) is accepted; AngleSign carries it into the walker.
-        else if (Math.AbsFloat(Math.AbsFloat(m_CalibTurn) - 90.0) > 15.0) { reason = "command-angle-motion-mismatch"; }
+        if (!m_CalibAnglesMatch) { reason = "command-angle-mismatch"; }
+        else if (HCDriverMovement.AngleScale != m_ProbeExpectedScale) { reason = "probe-frame-unsupported"; }
+        else if (Math.AbsFloat(HCDriverWalker.Wrap180(m_CalibTurn - HCDriverMovement.AngleScale * HCDriverWalker.Wrap180(m_ProbeRequests[1] - m_ProbeRequests[0]))) > 15.0 || Math.AbsFloat(m_Resid45) > 15.0 || Math.AbsFloat(m_ResidM90) > 15.0) { reason = "angle-fit-mismatch"; }
         HCDriverMovement.Calibrated = reason == "frame-probe";
         FinishCalib(player, m_CalibRight, reason);
     }
 
+    protected void FitAngles()
+    {
+        float turn = HCDriverWalker.Wrap180(m_Bearings[1] - m_Bearings[0]);
+        float bestError = 1000;
+        float bestHeld = 1000;
+        // Fit the actual request differences; all three residuals must pass.
+        // Clearance uses expected gain +2 from soak 203; any other fit is refused.
+        array<float> candidates = {1, -1, 2, -2};
+        foreach (float scale : candidates)
+        {
+            float error = Math.AbsFloat(HCDriverWalker.Wrap180(turn - scale * HCDriverWalker.Wrap180(m_ProbeRequests[1] - m_ProbeRequests[0])));
+            float held = Math.AbsFloat(HCDriverWalker.Wrap180(m_Bearings[2] - m_Bearings[0] - scale * HCDriverWalker.Wrap180(m_ProbeRequests[2] - m_ProbeRequests[0])));
+            if (error < bestError - 0.001 || (Math.AbsFloat(error - bestError) <= 0.001 && held < bestHeld))
+            {
+                bestError = error;
+                bestHeld = held;
+                HCDriverMovement.AngleScale = scale;
+            }
+        }
+        HCDriverMovement.AngleSign = 1.0;
+        if (HCDriverMovement.AngleScale < 0) { HCDriverMovement.AngleSign = -1.0; }
+        HCDriverMovement.HeadingFrame = false;
+        float originFrame = m_CalibYaw;
+        HCDriverMovement.HeadingOffset = HCDriverWalker.Wrap180(m_Bearings[0] - originFrame - HCDriverMovement.AngleScale * m_ProbeRequests[0]);
+        m_CalibTurn = turn;
+        m_Resid45 = HCDriverWalker.Wrap180(m_Bearings[2] - m_Bearings[0] - HCDriverMovement.AngleScale * HCDriverWalker.Wrap180(m_ProbeRequests[2] - m_ProbeRequests[0]));
+        m_ResidM90 = HCDriverWalker.Wrap180(m_Bearings[3] - m_Bearings[0] - HCDriverMovement.AngleScale * HCDriverWalker.Wrap180(m_ProbeRequests[3] - m_ProbeRequests[0]));
+    }
+
     protected int StepSprint(HCDriverStep step, PlayerBase player)
     {
+        if (!player.GetCommand_Move()) { m_Text = "no-move-command"; return HCDriverResult.REFUSED; }
+        if (!player.GetInputController()) { m_Text = "no-input-controller"; return HCDriverResult.UNSUPPORTED; }
+        if (!MovementReady(player)) { m_Text = "not-ready"; return HCDriverResult.REFUSED; }
         if (m_StepAge >= step.seconds)
         {
             m_Walker.Release(player);
-            if (HCDriverWalker.FlatLength(player.GetPosition() - m_Start) < 0.5) { return HCDriverResult.REFUSED; }
+            if (HCDriverWalker.FlatLength(player.GetPosition() - m_Start) < 0.5)
+            {
+                m_Text = "no-movement";
+                return HCDriverResult.REFUSED;
+            }
+            m_Text = "sprinted-" + Math.Round(step.seconds).ToString() + "s";
             return HCDriverResult.OK;
         }
-        if (!HCDriverMovement.Calibrated || !player.GetCommand_Move()) { return HCDriverResult.REFUSED; }
-        if (!player.GetInputController()) { return HCDriverResult.UNSUPPORTED; }
         m_Walker.Forward(player, 3.0);
         return HCDriverResult.RUNNING;
     }

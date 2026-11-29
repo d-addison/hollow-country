@@ -1,5 +1,28 @@
 # Gameplay implementation and remaining work
 
+Persistence #360/#361 worker findings (native verification pending):
+`HCEncounterStore.HCFinish`, `HCEcologyRuntimeStore.Save` and
+`HCXAICacheSave.HCBarrierWrite` now name exhausted stage caps with
+`[HC Persistence] owner=<class> guard=save_stage_guard steps=<count>`;
+ordinary stage failures retain their existing handling without this guard line.
+The event-journal repair/staged-startup brief requires a revised design before
+implementation: this checkout has `intent-<n>.json`, `image-<n>.json` and
+`commit-<n>.json`, not `entry_n` or `compact_n`. The existing commit rule
+(`HCEventJournal.HCLoadRevision`) requires identical nonempty intent/commit
+receipts, matching version/revision/world, image length/hash and valid decoded
+state. Only a missing highest commit or a strict prefix of its intent permits
+fallback to the immediately preceding fully validated revision; a complete but
+mismatched receipt/image refuses with the immutable-journal fault. There is no
+entry replay or compaction fallback to which the proposed failure table applies.
+Existing `HCEventJournalIO.PreserveTorn` copies the top triple into `Events/torn`
+and verifies before removal, but after exhausted copy attempts it can remove
+provably torn bytes without a verified copy. That conflicts with the brief's
+never-delete preservation invariant. Journal behavior and its two startup perf
+witness rows remain unchanged and deferred; no new repair receipt or use counter
+is implemented. Lead review of the triple-format failure table, bounded load and
+preservation plan, native compile to Mission and disposable crash/upgrade/reboot
+experiments remain required. No engine experiment is accepted by this note.
+
 Persistence W3-03 note (implemented-unverified): the v1-test-14 HCRefreshIntent backup=false crash window can restore N-1 for Escalation and other V2 SaveStep users that refresh; Holdouts never refreshes, so this window cannot duplicate its loot; native upgrade/crash evidence remains pending.
 
 Custody recovery (W2-08 round 8) remains **implemented-unverified**. Rejected
@@ -26,8 +49,12 @@ unexpected ceiling read count (`reason=unexpected_count`), prints one latched
 `[HC WorldStore] custody_raw_compare_disabled reason=<reason> raw_compare=disabled string_fallback=true`;
 the ceiling count anomaly itself prints one shared `custody_ceiling_read reason=unexpected_count` line.
 World store: an existing `world.json`, `.tmp` or `.bak` that cannot be opened or read is
-`world_read_unavailable` (this boot refuses the store, files kept, retry next boot), never
-`world_parse_or_schema_failure` and never an empty start.
+`world_read_unavailable`, never `world_parse_or_schema_failure` and never an empty start.
+`world_read_unavailable` no longer goes through the quarantine gate (lead decision
+2026-11-25, matching the original design). Unavailable reads retry in-session and
+never quarantine; parse, schema and interrupted-pair damage still quarantine. The
+in-session policy is implemented below for World, custody and search-refresh;
+World retains its store until load succeeds and does not register saves while pending.
 
 Lead-only diag evidence (pending; use a fresh disposable, CE-disabled runtime,
 shared host lock and 180-second external watchdog; never a live profile):
@@ -59,6 +86,93 @@ These checks remain planned diag evidence. Lead native compile to Mission,
 retail boot/use evidence, crash/upgrade checks and persistence cross-model review
 are still required; no engine experiment is accepted here.
 
+Persistence #353 / #360 items 3–4 (implemented-unverified, 2026-11-25):
+`HCPersistenceReadRetry` in `World/HCWorldStore.c` shares a boot-local twelve-attempt
+bound (initial load included), delays 5/15/45/120 seconds then 300 seconds, a
+save refusal latch and counters; no private work budget or deferral state.
+World, Materializer and LootRefresh use bounded, nonrepeating native call-queue
+callbacks; Stop removes them, and callbacks check the running owner before
+loading. Each callback admits
+one load transaction, not a loop of retries; native reads/JSON within recovery
+remain synchronous and non-preemptible, with the existing image/scan caps.
+Custody open/read failure always returns before preservation/relocation, including
+attempt twelve; retained-source selection also propagates unreadable primary,
+intent and backup images. Search-refresh unavailable reads no longer poison its
+store; it stays degraded with `intent_read_retrying`, loads and validates the real
+state before enabling gameplay, then registers its normal save job. Custody stays
+degraded with `custody_read_retrying` and holds the AI reservation until load
+succeeds. Both store save entry points refuse pending reads with
+`save_refused reason=read_pending count=1` once per store object/boot and registered
+`custody_save_read_pending` / `intent_save_read_pending` counters counting refusals.
+Successful retries count `custody_read_recovered` / `intent_read_recovered`.
+World and search intent recovery preflight their backup before replacing it.
+
+World now retries unavailable reads through its retained store at the same bounded
+schedule. It stays not-ready with `world_read_retrying`, or `world_read_exhausted`
+after attempt twelve, and starts its normal ledger/save job only after load succeeds.
+Core's existing late-readiness refresh emits the successful `[HC Ready]` receipt
+once; the module does not emit a duplicate. OnStart resets retry bookkeeping and
+removes stale callbacks; OnStop removes callbacks even while World is not running.
+Custody only arms retries on unavailable reads, never parse/schema/write faults.
+All three owners report `<store>_read_exhausted` with `action=retain_retry_next_boot`
+once at the final failed attempt, retaining the save refusal latch.
+
+| Store | Unavailable read | Successful retry | Exhaustion |
+| --- | --- | --- | --- |
+| World | Not-ready, no save job; retained store retries | Normal startup, `world_read_ok` + `world_read_recovered` | Not-ready `world_read_exhausted`, files retained |
+| Custody | Degraded, AI reservation held; retries | Accept real custody, release reservation | Degraded `custody_read_exhausted`, files retained |
+| Search refresh | Degraded, gameplay/save job waits; retries | Validate state, normal save job | Degraded `intent_read_exhausted`, files retained |
+
+Healthy loads count `world_read_ok`, `custody_read_ok`, `intent_read_ok`, including
+valid fresh stores. Failure-only recovery/save-refusal counters use the existing
+conditional precedent at `config/activity-expectations.json:1611` (VehicleRetire).
+The checker only accepts the legacy schema token `upgrade-only`; these new rows
+use it with persistence-specific `required_when` markers. Absent faults are
+NOT_APPLICABLE; an observed unavailable read requires recovery use, and an observed
+save refusal requires refusal use. The checker's inherited idle reason text still
+mentions retirement; making that generic requires an out-of-scope activity checker
+change. This is conditional applicability, never a waiver or activity proof.
+
+Remaining work (not accepted): Legacy custody marker cleanup and depth-cap compaction are also deferred: in
+`HCSelectRetainedCustody`, `.unverified_read` is a durable route to a deeper active
+`.bak` store that can contain newer committed saves. A verified original file is
+not sufficient to remove that route. `HCCustodyDepthAllowed` counts this active
+path depth, not merely rejected archive generations. The lead must specify how to
+reconcile/promote the newest active checkpoint and move its entire sibling graph
+with crash-safe routing before deleting a marker or flattening the chain. Existing
+depth-cap refusal and rejected-slot retention behaviour remain unchanged; no
+`custody_relocation_archived` implementation/counter or depth acceptance is claimed.
+New unavailable reads do not create markers or enter that chain.
+
+#360 item 4 journal audit: materializer ids cannot alias a stale entry in the
+specified Expansion encounter journal. `HCXMaterializerBridge.c:74` passes custody
+ids only to `HCXAISiteDirector.AdmitTransient`; `HCXAISites.c:286–289,314–320` keeps
+the proposal id on the process-local transient state, without an `HCXAIJournal`
+write. `HCXAIEncounters.c:78,173,222` opens the journal for event encounter ids,
+not custody ids. Its caller `HCXAIAdapter.c:300` receives leases constructed in
+`Events/HCEventRuntime.c:796,885–886`: event session + event number + generation.
+Sessions contain `events-` (`HCEventModule.c:390`, prefixed by a lifecycle
+generation in `HCEventDirector.c:603–604`); custody ids are `lease:<integer>`
+(`HCWorldMaterializer.InterestRing`). These namespaces are disjoint even after a
+custody backup rollback. `HCXAIJournal.c:107–109` does key on id alone and refuses
+duplicates; world-session reconciliation alone is not a general uniqueness proof.
+No Expansion changes are needed for these two consumers. This does not prove that
+finite +1024/+2048 reseeds protect every other custody-id consumer or a whole-profile
+rollback: the existing F2 residual below remains planned/unverified.
+
+Lead native evidence still required: on a disposable retail server profile preserve
+all custody/world/search siblings and hash them; hold an exclusive Windows file
+lock on `ai-custody.json` for about 60 seconds across boot, then release. Repeat
+for `world.json` and for `search-refresh.json.tmp`
+with a valid pending intent. Expect `read_retrying`, no new marker/relocation, then
+`read_recovered` and real loaded readiness. With the stated delays a 60-second
+lock normally releases before attempt four at about 65 seconds. Retain a lock
+through all twelve attempts (about 2285 seconds) to prove exhaustion and unchanged
+bytes; request saves while locked to prove refusal counters. Stop a module with
+a pending callback, release the lock, and confirm no callback IO after Stop. Run
+parse/schema/hash damage controls separately. No lock, stop, depth, rollback,
+compile-to-Mission or boot/use evidence has been collected by this worker.
+
 Persistence F1 (implemented-unverified): global custody relocation faults once with `custody_relocation_depth_exceeded` at depth >=8 (L <=8); per-boot reads remain approximately (L+3) x 21 MiB + 514 MiB plus bounded lease-mark reads (independent custody and rejection budgets of 128 comparisons each, at most 1 MiB plus a 4 KiB EOF probe per side per comparison; text rejection verification additionally reads at most seven rotation pairs and one final copy pair per call, each side bounded by the caller’s file limit plus one 4 KiB probe); only a provably fresh depth-0 store with no committed image or deeper intent may reject a torn first intent and start empty loudly (`custody_fresh_tmp_rejected`), including retained-marker recovery; native depth/crash checks pending.
 Persistence F2 (implemented-unverified): v1-test-14 custody V1/V2 JSON is unchanged; absent ceilings reseed NextLease+1024, or +2048 with `custody_lease_ceiling_missing_after_restore` when rollback safety survives from disk (saturating at signed-int max). Before base-backup promotion, an existence-only `.restore_pending` witness is copied without overwrite and retained across boots until the required ceiling bound and a new custody checkpoint verify (the ceiling is rewritten only when absent, damaged or below the requested checkpoint) (then retired in a separate scheduler stage); retained-source relocation to an older image without active `.bak`/`.tmp` also forbids torn-ceiling reseeding, independently of the this-boot-only `custody_restored_older` print. A forwarded newer depth-1 image without prior backup remains reseed-safe; a retained older image prints `custody_lease_ceiling_invalid reason=retained_custody_without_active_history`. Interrupted backup promotion with invalid ceiling prints `custody_lease_ceiling_invalid reason=restore_pending_before_ceiling_commit`; invalid ceilings plus older custody stay blocked, while a raw-readable first-seed torn intent (including NUL/oversize bytes) with no primary/backup retires loudly and uses the appropriate margin. Ceiling reads first qualify native raw IO; the bounded string fallback rejects NUL/length/grammar damage as content-invalid, while open/negative-read failures retain authority for retry. Unexpected raw counts print `[HC WorldStore] custody_ceiling_read reason=unexpected_count action=string_fallback raw_compare=disabled` once and switch to string IO; unexpected string counts independently print `action=retain_retry` once, so the fallback warning cannot hide a subsequent read refusal. Open/read failures retain the primary or intent and print `custody_lease_ceiling_primary_unreadable action=retain_retry` or `custody_lease_ceiling_intent_unreadable action=retain_retry` once; callers report that load failure instead of a misleading unsafe-reseed reason; prior rejected-primary evidence changes the reseed reason to `custody_lease_ceiling_torn_after_primary_rejection`. Torn ceilings with safe custody reseed above max(custody+1024, decodable ceiling backup); that backup lower bound survives until verified ceiling promotion. Rejections use eight slots without overwriting occupied targets, their own 128-call raw comparison budget and a loud non-authoritative-copy warning when comparison cannot qualify; rotation first uses caller-bounded text equality (including empty and refresh-sized archives), then qualified raw equality. Only definite byte differences stop rotation with `staged_rejection file=<filename> reason=rotation_copy_mismatch action=retain_source_retry_next_boot`; unavailable comparison continues with `reason=rotation_copy_unverified_non_authoritative` once per source, plus distinct `reason=rotation_compare_budget_exhausted action=continue_non_authoritative` on budget exhaustion. Definite final-copy mismatch removes only the new copy and prints `reason=copy_mismatch`; failed cleanup retains the source with `reason=copy_mismatch_cleanup_failed`. Rotation mismatch retains its old source with `reason=rotation_copy_mismatch`. Missing destinations print `reason=copy_missing`/`reason=rotation_copy_missing`; ceiling rejection/promotion/verification IO failures report `custody_lease_ceiling_recovery_io_failed file=ai-custody.lease-ceiling action=retain_retry`. Unreadable ceiling backups report `custody_lease_ceiling_backup_unreadable` and retain the lower bound for retry. Copy/delete failures retain the source and print `reason=rotation_copy_failed`/`reason=rotation_delete_failed` with `action=retain_source_retry_next_boot`, once per source (64-source log caps). All staged-rejection prints identify only the filename. Missing operator-removed ceiling backups/restore witnesses do not fail cleanup. Build-171 disk schemas and retained siblings are reused without reset; native crash/upgrade validation is pending. Two-fault residual: losing both the durable ceiling history and a newer custody checkpoint can exceed either finite reseed margin; whole-profile rollback, historical pre-mark reuse and downgrade remain unverified. Operator remedy for `custody_lease_ceiling_invalid`: stop server, preserve all custody/ceiling siblings, restore witnesses and consumer journals, then restore a verified exclusive ceiling at least as high as every historically issued/reserved lease (or reconstruct that bound from complete retained evidence); never delete safety witnesses or reset the server, and keep AI blocked when the bound cannot be proven. B-09 (implemented-unverified): a failed delete of the ceiling `.bak` or the `.restore_pending` witness after a verified commit no longer fails the save job or blocks AI; the file is kept with one latched `custody_lease_ceiling_backup_retire_failed file=ai-custody.lease-ceiling.bak action=retain_retry_next_commit` or `custody_restore_witness_retire_failed file=ai-custody.json.restore_pending action=retain_retry_next_checkpoint` line plus a counter of the same name, and is retried at the next ceiling commit or checkpoint (the unsafe-reseed flag stays set while the witness exists). An unopenable copy during world intent recovery reports `world_read_unavailable` instead of `world_interrupted_pair`. Custody and recovery log lines carry `file=<basename>` and `relocation_depth`, never a `$profile:` path. Rows stay unverified until the lock experiment. Opus re-review, native crash/upgrade checks and boot/use evidence remain pending.
 Persistence F3 (implemented-unverified): v1-test-14 refresh rows remain compatible; <=4096 rows need <=5,243,136 bytes (6 MiB cap), shutdown uses the shared 33,088-stage default large-image guard (two images <18,688 stages), checks failure and preserves intent; shared recovery rejects unverifiable/stale intent only with a verified primary and promotes a verified nonolder intent, preserving undecodable primary as `.rejected` and printing once without zeroing state; recovery compares stored clocks only, so wall-clock rollback cannot discard a newer verifiable intent (live validation still refuses future clocks); lower operator guards still refuse; native crash/upgrade checks pending.
@@ -86,6 +200,9 @@ not accept a feature. Capacity at 3–6 players remains provisional.
 | Change / source | Current implementation | Unverified gates / follow-up |
 | --- | --- | --- |
 | Startup catch-up and settlement decay | Shared SYSTEM-frame round-robin startup pump for routes pin/resolve, HC-42 index, Interiors packs and road graph; registry defaults 4 ms shared/frame and 30 s per-owner deadline; `startup_catchup.disable` and deadline retain tick fallback. Frame catch-up replaces tick-pool admission for all four loaders while preserving unit/line/time caps; adapters keep loader hierarchies unchanged and story loading retains its scene owner. Existing hash context isolation/read/validation bounds remain. Legacy route rows are filtered in one pass with one scheduled save; decay logs changed towns and one completed-pass summary with checkpoint counts. See [runtime contract](RUNTIME_IMPLEMENTATION_CONTRACT.md#shared-startup-catch-up-implemented-retail-verification-pending) | Implemented-unverified: lead native compile to Mission, retail vanilla +30 s readiness, no R2 >20 ms, deadline/opt-out fallback, cache upgrade and settlement rollover evidence pending. No native run or acceptance claim by worker |
+| Startup profile defaults (#361) | Deferred in the confined perf worker: live `HCXAIRespawnDefaults.HCEnsure` provisioning is invoked by `HCXAISites.Start`, which then loads policy immediately; `HCXAIDefaults` owns the remaining core Ensure wrappers. Formations/tactics currently resolve and read files, rather than invoking Ensure. | Pending: expand the brief to `HCXAISites.c`, `HCXAIDefaults.c` and zone/readiness owners before changing the synchronous contract. Source/temp/readback/create-only promotion, cached zone admission and readiness-deadline continuation remain unimplemented; no native acceptance. |
+| Respawn older-schema verdict (#361) | In-memory exact profile+shipped byte memo (eight entries) and a disposable `.hcdefault.schema` receipt for negative verdicts only. Receipt writes use `HCSaveScheduler`, one native operation per stage, with owner fallback; torn/mismatched receipts scan again. Positive migration authority and existing origin/prior/backup protocol are unchanged. One boot line `older_schema verdict=cached` or `scanned` includes scan/hit counts; zero of both means no schema lookup was required. | Implemented-unverified fallback: native 1.30.164289 exposes no file size/mtime query, so this uses exact bytes and still reads on warm boots (receipt probe <=2 MiB+65 bytes), while skipping JSON/key scans on hits. Metadata-keyed caching remains unavailable. Lead compile to Mission, negative-verdict cold/warm boots, profile/addon byte-change invalidation, torn/oversize receipt, disabled/full scheduler, untouched operator files and startup latency checks pending. |
+| Radio seed startup / perf baseline (#361) | This branch already seeds radio channels through `HCLeadStore.HCRequestBarrier` and the registered staged save; `OnStart` has no synchronous Save call. `enforce_perf --ratchet` leaves all 19 entries: stored radio witness messages share identity keys with still-live Group/Ecology startup save paths. | No radio/store code change or baseline edit needed/possible within this scope. Lead must stage the Group/Ecology startup owners before these shared keys can disappear; EventJournal entries remain untouched. Verify `seed_save state=pending` then `state=durable` on a fresh ledger, durable reload and existing Radio `report_delivered` activity. Native evidence pending. |
 | Admin M map (v1-test-11) | Default-on allowlist-only M-map stream, shown without a carried map item; 3,161 versioned repository/official-CE catalog anchors, live HCX AI/convoy, native transport/crash/gas registries, existing debug layers, ecology cohort, horde/pack and claim read seams; bounded chunked RPCs, pooled coloured pins, zoom clusters, legend, hit details, existing loot query; Expansion M bridge (#323) now reuses the admin panel/pin pool on ExpansionMapMenu without a group snapshot or clearing Expansion marks; HCX requires Navigation scripts. #325 bounds generated catalog dispatch/page bodies to eight cases, reserves static capture capacity in a separate visit and uses half-slice row admission; over-slice and snapshot timing separate visits, Emit, Put and reserve. | #325 first-open timing PENDING: require `map_snapshot static=true` with `marks=3161`, `truncated=0`, `peak_visit_ms` within shared SliceMs and no `map_refresh stage=1 over_slice=1`; reopen must report `build_visits=0`. Exact first-call/dispatch versus Put/allocation cause needs native timing; no offline timing acceptance. Native HCX + Navigation compile and admin-client check PENDING. Lead compile/boot, sender denial and zero non-admin payload, close/disconnect/timeout, static cache/reopen, pan/zoom/clusters/details, vehicle provider lifecycle coverage, loot results and target-load timing. Animal rows are the bounded ecology cohort, not a whole-world census; static pins are candidates, not live presence. Existing debug contributors retain their owner sampling/caps and require EnableDebugSnapshot. One server plus at most one client; no multiplayer claim |
 | Round r14 (`7e40fdc9`..`baae4cec`, #275 #287 #305 #306 #312) | AI site survey keeps qualifying past the 1,500 s boot window, nearest sites first; policy-only counters. Route start-up admits one bounded page per visit. Events expiry/cleanup journals, infected variety scans, heavy Interiors queries and every staged-save file call yield across ticks with named `[HC Step]` stages. Periodic status lines print on change or every 30 min; R3 counts repeats per rolling 60 min. Seasons checkpoints leave a lagging queue at half the loss cap. Lint HC-E018/E019. Friend installer: scoped process probe, `--assume-stopped`, globals drift preflight, BOM/CRLF profiles, Groups/LOD field merges | Native timing (16 ms ceiling), full survey completion, journal recovery after interruption, the real 102→current upgrade on the friend server |
 | Expansion convoy routing and recovery (Neon P2.3, review follow-ups) | HCW38SituationRuntime starts an HC-38 situation, then calls HCXConvoyRuntime.HCOffer(binding); the service admits only raid/column groups. HCXConvoyRun seeks a qualified existing car, plans, approaches, boards and drives; HCAICaravan.HCBegin is not on this path. Incremental 250 m integer-key road grid; nearest queries visit nine cells. Shared resumable A* charges `HC_WORK_CONVOY_ROUTE` for convoy and caravan planning: 128 total pops per game-time tick, 1,024 open entries, 120,000 ms plan timeout, with lower policy/deadline limits. Rung-3 origin scans reject positions beyond policy MaxApproachMeters as `STUCK_OFFROAD` before destination scanning or A*. Journey observers use a 16-point forward scan and ownership tolerance <1 m²; unavailable next-waypoint rungs already fall through to replan in the same call. Issued rungs retain their motion observation windows. Each director journey visit makes one upfront `HCTakeAISlice(HC_AI_CARAVAN, HC_WORK_ROADS, cost)`: cost 1 for observation only, 2 for observation plus HCCheck, or 65 for observation plus one native sample or FindPath and bounded validation/issue. FindPath starts at the current leader and validates 2–32 points, at most 240 m, before same-visit waypoint issue. A staged sample records its journey destination and resets to sampling if that destination changes. Each party is visited once per 8*N StepRun calls (N = all director states), nominally 16*N seconds before admission delays; no origin or completed path waits for a later issue visit. Failed legs wait at least 15 s, then 30 s on repeated failures, AND skip one, then two eligible visits. Timed refresh requires at least four HCCheck calls since issue AND 90 s; pending no-progress samples (`Checks > 0`), a replan, or an issued rung within its bounded ladder window block it below the hard cap of 24 HCCheck visits. At the cap refresh is forced even with pending samples, a replan or an issued rung; rungs cannot block it for the rest of the leg. Recovery visits that give up or refresh invalidate geometry and defer native planning to the next visit. The first recovery call anchors motion and three more no-progress calls reach rung 1; subsequent rungs need three further no-progress calls each, with rung-3 requests entering a server-wide FIFO (at most 64 entries) reporting `JOURNEY_REPLAN_QUEUED`. Only the active journey creates a planner; one core-tick HCCheck steps it, independently of party visits, with separate observation admission and unchanged `HC_WORK_CONVOY_ROUTE`/HCWorkBudget planner charges. Queue wait consumes no planner timeout. Lifecycle reset removes queued/active turns immediately when noticed; the head checks materialization, group/observer ownership, target, busy owners, leader life, combat and issued waypoints before any issue. Completion releases the turn; failure invalidates geometry. The active turn expires after 120 s as `JOURNEY_REPLAN_TIMEOUT`, including under admission refusal. At the default 1 s core cadence it gets at most 120 HCStep calls; each preceding turn consumes at most 121 nominal seconds including promotion. With all N journeys queued, terminal completion/refusal is bounded by 121*N nominal seconds (968 s at N=8; 1,936 s at N=16), excluding engine stalls; success still depends on admitted work and geometry. Queue-cap overflow explicitly gives up as `JOURNEY_REPLAN_QUEUE_CAP`. Give-up, eligible timed refresh, materialization and ownership handoff invalidate geometry. HCTakeAISlice admits the first item per consumer per tick even on an exhausted pool; when a FIFO turn is active its two-unit observation takes priority, so a subsequent director visit can be refused. Without an active turn the complete director visit can overshoot the default 32-unit budget, bounded to one journey visit per eight StepRun calls. Vehicle and non-scheduled road planners retain their existing 120 s `CONVOY_ROAD_BUDGET_TIMEOUT` behavior. Journey rung-3 off-road give-ups now report `STUCK_OFFROAD`; a rising soak count is expected with this newly reported refusal. Convoy HCDrive calls the base safety/arrival/timeout loop with a recovery-owned stall hook; the car holds during replan. `convoy_astar` increments on successful road-plan completion (also shared walking/caravan plans); `stuck_recovery` increments on completed rung actions, both under `optional-expansion-human-ai`. Legacy aborted journals remain readable; the dormant caravan HCStep abort handler was removed, and HCRequest no longer starts caravan recovery for legacy in-progress saves without a caller owning give-up/abort handling | Implemented-unverified. Caravan/trade recovery remains deferred: HCAtCamp is the only caravan HCCheck site, the active trade Walker never calls it, and no active caller starts HCAICaravan.HCBegin. A 30-minute soak without a player can check idle boot/stability and background road loading/planning when admitted; it cannot guarantee nearby materialized HC-38 parties, a qualified car, boarding, driving or a real stuck condition. Require `[HC Use] module=optional-expansion-human-ai feature=convoy_astar count=<n>` and `feature=stuck_recovery count=<n>` with positive counts plus convoy diagnostics to distinguish shared road-plan use from a driven convoy. Lead native compile to Mission, boot, controlled rung actions and off-road refusal, rung-3 success/failure/no-progress, geometry invalidation and query cadence, handoff/combat/ownership, arrival and target-load timing remain pending. Legacy abort journal validation and caravan/trade wiring remain unverified. One server and at most one client; no multiplayer claim |
@@ -125,9 +242,9 @@ not accept a feature. Capacity at 3–6 players remains provisional.
 | Infected/loot/craft counters (#298, `b7495fda`) | Bounded alert-chain (including memory cap), refresh, house-search, interiors, siphon and crafting counters; missing refresh state reports state_fault | Native action attempts/successes, counter interpretation and activity coverage |
 | World/event/radio counters (#299, `4101ca3a`) | Scene completions count observations; situation heartbeat names missing source/store; bounded radio, flip, salvage, decay and materializer counters | Native completions, source/store recovery and activity coverage |
 | Door census (#300, `1f1ab722`) | Door census and pressure skip wreck/vehicle config ancestry | Native wreck exclusion while real building doors remain usable |
-| Shelter support (#301, `c83c6dba`) | Bounded grounded retries on all four building sides (140 layouts/site), with regional placed/refused summaries and failed-site diagnostics; all 74 scenes enabled | Native terrain support, doors/access, rain cover and discovery |
+| Shelter support (#301, `c83c6dba`) | Bounded grounded retries on all four building sides (140 layouts/site), with regional placed/refused summaries and failed-site diagnostics; all 74 scenes enabled. Legacy yards with no admissible first-ring candidate get one 16-candidate screen at 18/24m and at most four full placements, retaining the 0.25m rise limit and access/collision/support checks (implemented, runtime unverified) | Native terrain support, doors/access, rain cover and discovery |
 | Weapon-pack sway (#302, `e92c0d15`) | Separate generated compatibility PBO guards empty/non-weapon hands with native 1.30 weighting | Release PBO integration remains assigned to packguard; native load/sway and no null exception |
-| Client presentation (#303, `6c0f76bb`) | Bundle 186 client VME at raw JSON string read: wire v2 sends the validated numeric config class (native Serializer deep-class contract) with checked local-int headers and writes; client recreates JSON locally and retains HCApply validation. Failed reads refuse once with a reason and retain the previous snapshot; sent/applied receipts retained. Saved client preference wins; zero server grade stops active effect | Implemented-unverified. Native delivery with no String CORRUPTED VME, matching sent/applied revisions, saved preference priority, zero-effect cleanup and reconnect pending. Script cache documents no single-string size limit; size versus static-string serialization cannot be conclusively distinguished without a native run |
+| Client presentation (#303, `6c0f76bb`) | Bundle 186 client VME at raw JSON string read: wire v2 sends the validated numeric config class (native Serializer deep-class contract) with checked local-int headers and writes; client recreates JSON locally and retains HCApply validation. Failed reads refuse once with a reason and retain the previous snapshot; sent/applied receipts retained. Saved client preference wins; zero server grade stops active effect. #361 stages the 30 s tuning poll through `HCSaveScheduler` (probe/open/read/close/apply), with a one-stage fallback when shared saves are disabled or registration is refused; unchanged source bytes skip decode, unchanged effective tuning skips broadcast | Implemented-unverified. Native delivery with no String CORRUPTED VME, matching sent/applied revisions, saved preference priority, zero-effect cleanup and reconnect pending. Script cache documents no single-string size limit; size versus static-string serialization cannot be conclusively distinguished without a native run. #361 poll checks pending: unchanged/edited/deleted/invalid/oversize source, shared saves disabled/capacity refusal, stop with an open reader and one-client changed revision delivery. Initial snapshot read remains synchronous; native metadata queries are unavailable in the inspected snapshot |
 | Construction (#304, `c8d7b7aa`) | Fence/watchtower/flag/shelter/light kits restored; claim-aware building fortification; AI anchor fortifying uses durable slot reservations and requeues after ownership returns. r11 removes four stale kit UnregisterRecipe calls | Native recipe ordering and kit craft/place, claim checks, ownership changes, AI reservations and restart |
 | Fortify (barricade and shelter-kit packs, `docs/FORTIFY.md`) | Optional-pack bridge (`HCFortifyBridge`, config-name only, enabled only when a pack is loaded): claim-member-only place/build checked in the native ActionCondition/ActionConditionContinue and the action finish, shelter-scale kit gate (script type resolved at runtime) with build-anywhere refusal, infected door pressure (nearest-door-bound, cached barricade) and raider breach steps paced from the raid window damaging the weakest barricade part through the native damage path (`FortifyBreachSeconds`; refuses when base damage is disabled), `[HC Ready]` plus `[HC Use]` `fortify_placed`, `fortify_refused`, `barricade_breached` | Implemented-unverified: lead native compile to Mission, boot with and without the packs, client placement, door-radius anchor for barricades, raider breach and infected pressure in game. Kit-pack licence terms unconfirmed. No multiplayer claim |
 | Variety packs (#232, Wave D) | Nine default-on Workshop dependencies (MoreFood V2 subset, CookZ, Uncuepas, Windstride's, AdditionalMedicSupplies subset, dzr_notes, Building Fortifications, gebsfish subset, RaG_BaseBuilding shelter kits) registered in `workshop_mods.json`. `config/variety-packs.json` rules generate one explicit disposition per class (`config/variety-dispositions.json`) and CE rows applied only for loaded packs (`optional/variety-types.json`, `variety_optional.py` through `optional_overlays`): spawn at 2x scarcity against a vanilla peer, crafted-only, or excluded with a reason; no new floor loot. Owner 2026-11-23: the modern tactical vests and leg holster (Military and Police) and the medic chests (Medic only, vanilla containers category) now spawn; a spawn rule records the decision with a `decision` key. Shipped settings: CookZ mission file written only when absent, gebsfish and RaG_BaseBuilding profile defaults via the friend bundle. See `docs/VARIETY_PACKS.md` | runtime=PENDING: no boot, spawn count or recipe observed; flooding totals are offline estimates; `friend_install` does not merge the two profile files (an existing file is kept as drift); script-side checks belong to the notes, fortification and cooking workers |
@@ -161,7 +278,7 @@ Source only, **implemented-unverified**; native compile, boot and the one-client
 | Item | State | Evidence still required |
 |---|---|---|
 | Sites guard (`HCSiteGuard`, `EnableSites` default on, `Sites.*` tunables) | The spawner holds every composed row that is not recorded admitted for the installed layer set; the guard decides after the storage load (registry evidence, hard-piece boxes, class check), spawns the admitted rows, persists decisions through the staged store (`$profile:HollowCountry/sites.json`, version 1, quarantine on a torn file), drops fresh CE loot only in boxes of refused or retired sites and settles bare items in retired boxes (never deletes a player item). Held loot leaves the queue by a decision, a 900 s timeout or the 1024 cap; the last two only settle it onto the surface (drop-only). Loot enqueued before the guard builds its box grid is corrected as ordinary loot. Admitted sites of an earlier boot are re-checked for overlap evidence (log and `standing_overlaps`, never removed) Spawn-time clearance (RC audit rows 8 and 14): an admitted site whose rows are still deferred runs the same evaluation as an undecided one, any player within `PlayerClearM` (30 m) of the site circle postpones every row (`player_near_site`), and a capped base or stash registry (`HCSiteBaseRegistry.Overflow() > 0`) parks every undecided site for the boot with `reason=base_registry_overflow` and stores no refusal. Restored items inside a composed footprint are settled only once the guard admitted the owning site (`restored_waiting` counts the others). | Lead native boot with a manifest and a test base inside one site: `decide_start` after the base `AfterStoreLoad`, `refused site=<id> reason=player_base`, `composed_sites` > 0, `site_refusals` >= 1, `orphan_sweep` > 0 on the legacy-upgrade boot, `sites_ground` and `sites_clear` pass=true, then a second boot with `decisions_loaded` |
-| GunPile (`HCGunPile`, `HCGunPileModule`, #338) | Default-on (`GunPileEnabled`, chance 0.75, per tick 4). CE/CE-debug create hook (not storage load), transient duplicate marker, weak ring queue with physical cap 2048 and `dropped`. Debug sessions are excluded from acceptance. Drain keeps minimum age 1 s and waits for the ground-correction marker and enabled site guard grid (`deferred_ground`, `deferred_guard`). Config-only resolver: inherited root arrays, bounded tokens/lists, scope-2 Ammunition_Base bullet chain, compatible Magazine_Base/count, `_test` excluded; invalid entries are individually dropped. Lowercase positive/negative caches cap 512 each; at most two cold resolutions per drain. Named ancestry refusal list excludes flare, dart, shock, Trumpet and non-firearm tools; the M79 gets smoke rounds only (40mm explosive and gas rounds are dropped entry by entry; owner, 2026-11-24); crossbow bolts follow the ordinary ammo chain. At most one loose magazine and one ammo stack; existing support rays and ground snap remain. First provisional placement checks CE profile nominal >0, deleting and caching `no_economy` otherwise. Counts come from config; no weapon compatibility natives. Refusal lines print first eight per reason; changed summaries at most every 300 s include per-reason counters. `[HC Use] module=GunPile feature=piles-placed` counts surviving piles; count=1 is first use only. | Implemented-unverified. Builds 178 :177 and 179 :189 contained the same compatibility-native statement; the muzzle-count guard did not fix the native null read, falsifying the no-muzzle explanation. Invalid resolved config entries are suspected, not proven. CE map accounting remains unverified even with positive nominal. Lead acceptance: compile to Mission, matched fresh-fill on/off census, 30-min retail soak beyond the 3.5-min crash window, later use count >1, restart without new piles, and one-client check. Keep #338 open until that evidence. |
+| GunPile (`HCGunPile`, `HCGunPileModule`, #338) | Default-on (`GunPileEnabled`, chance 0.75, per tick 4). CE/CE-debug create hook (not storage load), transient duplicate marker, weak ring queue with physical cap 8192 (soak 191: 4771 arrivals), one chance roll before admission (`chance_skip`), and `dropped`. Debug sessions are excluded from acceptance. Drain keeps minimum age 1 s and waits for the ground-correction marker and enabled site guard grid (`deferred_ground`, `deferred_guard`). Config-only resolver: inherited root arrays, bounded tokens/lists; magazine arrays use their first 32 entries in config order (`magazine_truncated_shapes`, distinct lifetime shapes capped at 512; one `truncate reason=magazines_limit` receipt). Magnum chamber muzzles (at most eight, valid tokens, empty child magazines and child ammo contained in root ammo) are accepted; separate launcher ammo is refused. Scope-2 Ammunition_Base bullet chain, compatible Magazine_Base/count, `_test` excluded; invalid entries are individually dropped. Lowercase positive/negative caches cap 512 each; at most two cold resolutions per drain. Named ancestry refusal list excludes flare, dart, shock, Trumpet and non-firearm tools; the M79 gets smoke rounds only (40mm explosive and gas rounds are dropped entry by entry; owner, 2026-11-24); crossbow bolts follow the ordinary ammo chain. At most one loose magazine and one ammo stack; existing support rays and ground snap remain. First provisional placement checks CE profile nominal >0, deleting and caching `no_economy` otherwise. Counts come from config; no weapon compatibility natives. Refusal lines print first eight per reason; changed summaries at most every 300 s include per-reason counters. `[HC Use] module=GunPile feature=piles-placed` counts surviving piles; count=1 is first use only. | Implemented-unverified. Builds 178 :177 and 179 :189 contained the same compatibility-native statement; the muzzle-count guard did not fix the native null read, falsifying the no-muzzle explanation. Invalid resolved config entries are suspected, not proven. CE map accounting remains unverified even with positive nominal. Next fresh retail fill: `cap=8192`, `dropped=0` for the observed 4771-arrival burst (larger live backlogs above 8192 selected guns can still drop), nonzero `chance_skip` at 0.75, a truncation receipt/count when MDAR shapes resolve, no `shape_muzzles` for Magnum and no `shape_magazines` for the MDAR family. Lead acceptance: compile to Mission, matched fresh-fill on/off census, 30-min retail soak beyond the 3.5-min crash window, later use count >1, restart without new piles, and one-client check. Keep #338 open until that evidence. |
 | C2 engine experiment: storage-loaded gate | **planned**, not accepted. No engine event says the storage load finished, so the pass starts after `Sites.DecideDelaySeconds` and a `Sites.QuietWindowSeconds` quiet window without a watched `AfterStoreLoad` (forced at five times the delay, `gate=forced`) | `decide_start` line: `store_loads`, `bases`, `storage` counts and `gate=quiet` against a known test base |
 | Residual waiver: rollback with the old mod | An older mod that does not read `sites.json` spawns every composed row of the installed layers including over player bases; only the new mod can refuse a site | Owner-listed waiver, not a pass |
 | Residual waiver: player logged out inside a deferred footprint | A player who logs out inside a site footprint is not seen by the box check (offline players are not objects); the site spawns around the persisted character on the next admission | Owner-listed waiver, not a pass |
@@ -183,7 +300,7 @@ Source, lint and perf only, **implemented-unverified**; native compile and a soa
 
 - Bridge admission and readiness (rows 3, 4): the adapter admits as soon as the bridge is up (no give-up timer); a missing Expansion settings, patrol settings or HC faction condition is logged once per epoch (`[HC XAI Bridge] READY condition missing=<cond>`) and retried once a second with no permanent give-up, while every provider call refuses with a counted `NOT_READY` reason. The site director and the cached adapter report `ready` (`sites_wait_provider_gated`, `cached_sites_wait_provider_gated`) once the bridge is up, so AIRoles and `optional-expansion-human-ai` no longer wait on `sites_wait` / `cached_sites_wait`.
 - R2 (row 4): `HCXAIGroupHold` caches the `eAIGroup.GetGroupByID` result for 100 ms and invalidates it on any group delete; a group found gone stays cached. The linear-scan premise is unverified (Expansion source is not in the cache): the expected cost is at most one lookup per held group per 100 ms instead of one per bridge call.
-- Chain upgrade (row 7): stale `algorithm` route rows are discarded and requalified at most `HC_UPGRADE_REQUAL_PER_BOOT` (16) per boot; the rest keep their stored row and follow on later boots (warm line `upgrade_requalified`, `upgrade_deferred`). A site with a player inside its activation radius is exempt.
+- Chain upgrade (row 7, #377; implemented-unverified): survey requalification of identity-matching stale chain-v6 rows is capped at 16 per boot. Over-cap qualified rows are **served after validation, else deferred** (failed validation within activation requalifies immediately and counts against the cap): bounds, leg/loop limits and ≤0.5 m primary samples, plus ≤0.5 m outdoor samples within 2 m of SurfaceY for non-holdouts; at most four cache samples per tick. The R2 outdoor rule is stricter than v7 qualification, so expect a high deferred share; watch warm-line `upgrade_deferred`, `upgrade_served_stale`, `upgrade_queue` and `upgrade_requalified`. The original brief failure-table row 2 contradicts binding R4: failed stale validation requalification counts against the cap. Build/world/policy/key differences are never served stale and requalify uncapped. Accepted risk: manifest/prop changes blocking a leg between valid waypoints can go undetected for one boot. Served rows keep their v6 key without a save; stale refusals keep their stored reason. All deferred rows enter a volatile FIFO (invalid geometry and `navmesh sample failed` refusals first; player-near priority rechecked over at most 64 entries per pick). After survey completion, only in `run` with routes warm, one isolated non-Transient shadow uses the survey's alternate slot and work budget, at most one FindPath per tick and one start per 20 s, never alongside ring-spawn FindPath. Completed rows use SaveRoutes/HCSaveScheduler; points/refusals apply only with no patrol and no bound encounter, otherwise on retirement or next boot. AIWorld-null retries save nothing; shutdown/locality faults drop the shadow and queue. Restart rebuilds from stale keys; site-id replacement is idempotent. The global five-minute route-cache save floor also delays normal qualification saves. Routine route image commits coalesce at ≥5 minutes (at most 12/hour after an initial image, plus shutdown flush); newer in-flight revisions remain dirty until the next checkpoint. Normal catalog-cap eviction still removes the oldest row; the live validated geometry and queued shadow inputs survive, and a missing row requalifies on restart. Warm counters are boot receipts (`upgrade_deferred` includes `upgrade_served_stale`, `upgrade_queue` is the initial backlog); background done/refused/remaining receipts appear at most every five minutes and on drain. Live survey/site counts and refusal buckets update only when a result applies, including refusal-to-refusal reason changes. Native compile/boot/upgrade evidence remains pending (lead).
 - Route restore outside READY (row 23): restores use never-gated `*Cleanup` writers (clear, add, set behaviour) so a hold is never retired without its restore; no deferral queue exists to loop at shutdown.
 - `eAI_CanFire` outside READY keeps the warning-shot hold (row 24); the corridor read reads the whole file up to its cap in 4096-byte chunks with `ROUTE_GRAPH_CONFIG_TRUNCATED` for a short or oversize read (row 25); BaseRaid `HCSense` re-reads the actor after the hold reassignment (row 2).
 
@@ -343,25 +460,36 @@ installed mission overlays.
 
 | Module | Flag | State |
 | --- | --- | --- |
-| Grade, Lighting, WeatherDays | `EnableGrade` (weather also respects `EnableAtmosphere`) | being built / runtime acceptance pending |
+| Grade, Lighting, WeatherDays | `EnableGrade` (weather also respects `EnableAtmosphere`) | implemented / runtime acceptance pending |
 | OptionalPacks (AmbientAnimals), Polish (Hints, EnvSound) | `EnableAmbientLife` | being built / runtime acceptance pending |
 | SignsOfLife | `EnableSignsOfLife` | being built / runtime acceptance pending |
-| Shelters, WreckSalvage | `EnableTravel` | being built / runtime acceptance pending |
+| Shelters, WreckSalvage | `EnableTravel`, `ShelterVariety=true`, `ShelterSeedSalt=0` | Implemented-unverified: six legacy barns and 70 AdditionalScenes use generated disjoint stock pools (cap 6, at most 3 buildings attempted per start). Five base Scenes remain fixed (deferred). `OnAllModulesStarted` runs after every module OnStart and before readiness capture; it reads HCWorldModule.Epoch() once and caches it for the startup pump. A fresh HC world (deleting world.json) reshuffles; a DayZ storage wipe alone does not. An old profile retains its epoch (one placement change on upgrade, then stable). A refused/quarantined/not-running world gives `seed=unavailable` and authored candidate zero. `ShelterVariety=false` gives `seed=disabled`; salt changes reshuffle without a wipe and existing found pins/leads follow live entry.Position. No previous pick, remnant or new persisted field; in-world move explanations deferred to #381. Bor woodland remains a fixed woodland waypoint. Native compile to Mission, full boot placement without regional refusals, same-profile restart picks, salt=1 differences, variety_pick activity and one-client discovery remain PENDING; no multiplayer claim. |
 | MapPins | `EnableTravel` or `EnableLeads`, with each pin kind filtered | being built / runtime acceptance pending |
 | World, Escalation | `EnableWorld` | being built / runtime acceptance pending |
 | SettlementDecay, InfectedMemory, HordeMigration, LootRefresh | `EnableWorld` | being built / runtime acceptance pending |
 | Leads, Radio, Morse, Notes, BodyStories | `EnableLeads` | being built / runtime acceptance pending |
 | Camps (tiers, visitors, mailbox, theft eligibility, probes) | `EnableCamps` | being built / runtime acceptance pending |
-| Materializer, FactionConflict | `EnableEncounters` | being built / runtime acceptance pending |
+| Materializer, FactionConflict | `EnableEncounters` | Abstract strength recovery and one-cell territory reclaim/shift implemented; conflict off/refused retains strength-only recovery while World runs. Fresh bulk bootstrap retained: inactive zero-stamp factions keep created strength until Seed runs. Reclaim/add exclude cooling cells for configured CooldownSeconds (faction_clash, camp_infected_pressure, *_pushed_*); only landless factions may reclaim a cooling home if no eligible non-cooling home exists, with normal protection. Cooling homes do not block other shifts/releases. Anchors cached once; geometry-qualified protection only. OnStart/OnStop reset volatile release/wait/strength timestamps. Strength-only mode emits neither territory_regrow nor HCUse: activity checks exclude off/refused module counters. Replay/alias/lease/fixture protection and bounded continuations. Native compile, recovery/restart, v1-test-15 upgrade and natural activity evidence pending; implemented-unverified |
 | Holdouts, Pickers, DeadDrops | `EnableEncounters` | being built / runtime acceptance pending |
 | Scenes and scene chains | `EnableEncounters` | being built / runtime acceptance pending |
-| Optional Expansion living-world addon (Factions, Stance, AskForNews, Checkpoints) | `EnableEncounters`, plus optional provider dependencies | being built / runtime acceptance pending |
+| Optional Expansion living-world addon (Factions, Stance, AskForNews, Checkpoints) | Adapter always enabled when loaded; `EnableEncounters` filters encounter adjuncts; optional provider dependencies | implemented / runtime acceptance pending |
 | Client grade, lighting, signs of life, hints, environmental sound, map pins and Morse presentation | Client-local defaults; server flags apply to corresponding server modules only | being built / runtime acceptance pending |
 | Travel CE content and optional animal mission overlays | Installed content; flags alone do not roll it back | being built / runtime acceptance pending |
 
 The [V2 acceptance checklist](LOCAL_ACCEPTANCE_V1.md#v2-living-country-scaffolding)
 retains feature steps, missing observations and single-client checks. Operator
 settings, profile files and dependency loading are in the [handbook](README.md#living-country--v2-operations).
+
+Source-list corrections (v16 P3 follow-up, 2026-11-26): Grade, Lighting and
+WeatherDays have registered implementations (`HCGradeModule`, `HCLightingModule`,
+`HCWeatherDaysModule`), and the optional Expansion addon has the registered
+`HCXAIAdapter` implementation; their “being built” states above were stale. The adapter's `IsEnabled` is
+always true; the row now distinguishes that from its encounter preference.
+No runtime acceptance was inferred. Site patrol death-hold armed/released receipts
+use the existing `SitePatrols` owner and registry. Deferred/forced exits are
+reason-coded Print lines only, with no constructor-time counter registration.
+The legacy `death-hold-deferred` registry/smoke-plan entries remain outside this
+worker's scope; native exit/use evidence remains pending.
 
 ## Earlier native diagnostics
 
@@ -693,12 +821,12 @@ to the offline installer receipt. Nothing here enables production gameplay.
 | Ecology | `animal_observed` |
 | Escalation | `state_advanced` |
 | Events | `police_supply_bound`, `cache_filled` (scene cache fill; registered at 0 in RegisterUses) |
-| FactionConflict | `outcome_recorded` |
+| FactionConflict | `outcome_recorded`, `journal_committed`, `territory_regrowth` |
 | Forage | `item_picked`, `item_spawned` |
 | FoodCompat | `food_compat_guard` (enabled only with the food pack; `food_compat_refused` is a fault counter registered on first refusal, no activity row) |
 | Grade | `grade_applied` |
 | Groups | `group_mutated`, `menu_open` |
-| Holdouts | `camp_committed` |
+| Holdouts | `camp_committed`, `holdout_reconcile` (#374: once per start after the authoritative catalog is durable/quiescent, including stale=0; cap reuse prefers the same house and preserves world row indices; leftover stale occupants become DORMANT/STALE without refund. `HCFactionConflict.HCConflictPressure` still selects the first row at a place, so a retired zero-occupant row can yield `empty_camp_claim_falls`. World saves remain scheduler-owned; RAIDED load validation accepts the ledger's 60s minimum without changing raid policy. Implemented-unverified: lead native boot/restart, cap/refusal, conflict and failed-save checks pending) |
 | HordeMigration | `route_advanced` |
 | Infected | `actor_bound` |
 | InfectedDoors | `door_action` |
@@ -725,7 +853,7 @@ to the offline installer receipt. Nothing here enables production gameplay.
 | Scenes | `scene_placed`; `retire_retry_cap` is a fault-path counter, lazily registered on first hit |
 | SearchBinding | `house_bound` |
 | SettlementDecay | `prop_placed` |
-| Shelters | `shelter_placed`, `pathgraph_refresh` (native routing verification pending) |
+| Shelters | `variety_pick`, `shelter_placed`, `pathgraph_refresh` (native routing verification pending) |
 | SignsOfLife | `flies_created`, `light_observed`, `smoke_observed` |
 | SurvivalAlignment | `stamina_applied`, `stamina_hud_shown` |
 | TapedHelmetMounts | `light_mounted` |
@@ -779,3 +907,77 @@ Crash points (replace; every row ends with no duplicated loot and no permanent s
 | refill `gen-N` (explicit id) .. `ok-N` | gen-N (+ ok-N) | same barrel | resumed or completed; an unrecorded id is adopted, never deletable |
 
 Open: an empty barrel can still be picked up (`Barrel_ColorBase.c` CanPutIntoHands with zero items); the cooldown bounds that farming but a non-pickup HC subclass was not verified. The orphan repair (`.txt` without `.pos`) is unchanged. Other HC-owned stocked containers outside this scope are listed in the worker report, not changed.
+
+### HC-37 journal smoke fixture (owner 2026-11-26)
+
+`fx_conflict_journal` is implemented with native verification pending. It forces
+one synthetic death and BOTH_REMAIN per boot, labelled `fixture=1`, through staged
+FactionConflictOutcomes saves, promotion, finish, world barrier and the durable
+TerritoryApplied receipt. Persistence Version, names and row format are unchanged;
+fixture identity is volatile and restart recovery stays UNKNOWN_RESTART. No
+territory, strength, quota or fact mutation is attributed to this fixture.
+
+Required evidence is `[HC Use] module=FactionConflict feature=journal_committed
+count=1 fixture=1` and `[HC Plan] HC-37 fixture_journal_applied
+encounter=conflict:<n> requested=<r> durable=<d> fixture=1`, following the ordered
+[R3 script](R3_SMOKE_SCRIPT.md#hc-37-forced-journal-fixture). Evidence: **pending**;
+no native runtime was started in this worker. Opus diff review remains required
+before merge. HCOffer, HCSurveyed, HCOwns, HCDisengaged and real body death writes
+remain **implemented-unverified**; fixture evidence verifies journal persistence
+only. Registering the counter means soaks skipping this fixture can report INERT.
+The `<96` headroom guard eventually requires a disposable testbed wipe; receipts
+are never pruned. Run before `fx_conflict`, which may leave quota pending.
+
+
+Round 2b selection correction (implemented-unverified): soak 202 loaded a day-8
+world (30 places, 186 facts), rather than reseeding. Its remaining Bor and Polana
+overlaps were consumed by two normal outcomes; the daily cap also blocked
+fx_conflict. Fresh authored catalog arithmetic gives 10 raider/other cell pairs
+across 30 places; all 10 lie beyond 1500 m from 6500,2500. This is offline catalog
+evidence, not engine behavior.
+
+The journal keeps its nearest opposed preference, then falls back to the farthest
+pending/far/leased-qualified place from pos, retaining catalog order on ties.
+The partner must be present in world data, differ from raiders, and have
+Relation(raiders, partner) == -1; no strength, territory or world-age condition.
+HCBindFixture prospective validation, HCPromoteBind, HCResolve, HCConflictObserved,
+TerritoryApplied saves and load-time HCValid stay unchanged. They require no
+opposed holdings; HCValid requires hostility and consistent death/survivor slots.
+The forced BOTH_REMAIN path publishes no territory and changes no strength,
+quota or facts. This fallback exists only in HCFixtureJournalPlace.
+
+Selection refusals keep their matching prefix and use these fixed formats:
+
+```text
+[HC Admin] cmd=fx_conflict_journal result=refused reason=no-eligible-distant-opposed-cell places=N pending=a near=b leased=c not_opposed=d fixture=1
+[HC Admin] cmd=fx_conflict result=refused reason=no-eligible-distant-opposed-cell places=N pending=a near=b leased=c active=d budget=e held=f not_opposed=g daily_cap=0|1 fixture=1
+[HC Admin] cmd=fx_conflict_journal result=ok reason=fixture-journal-queued forced=1 places=N pending=a near=b leased=c not_opposed=d fixture=1
+[HC Plan] HC-37 fixture_journal_bound encounter=conflict:<n> place=<id> left=raiders right=<f> fixture=1 forced=1
+```
+
+`daily_cap` is computed once before the fx_conflict place loop. Its `budget`
+count combines place cooldown and global daily-cap exclusions: with
+`daily_cap=0` it is exactly the number of places on cooldown; with `daily_cap=1`
+it counts every place that reached that filter. Each place increments only its first failing filter, in
+pending / near / leased order, followed by active / budget / held / not_opposed
+for fx_conflict. On a journal selection refusal,
+`pending + near + leased + not_opposed == places`. `not_opposed` counts places,
+not faction pairs. Forced success includes the same journal selection counts;
+normal success remains `fixture-journal-queued` with no forced suffix. The bound
+line adds ` forced=1` only for fallback; completion formats stay unchanged.
+Kit fallback remains `fixture-journal-available`, with no state change or callback
+capacity spent. Other refusal tokens and their guards are unchanged.
+
+The old no-opposed-cell failure row moves to the fallback success row below;
+only exhaustion of qualified places (or no valid hostile faction) retains the
+selection refusal. Engine experiments in every row remain pending.
+
+| Case | Expected |
+| --- | --- |
+| No opposed cell anywhere; a pending/far/leased-qualified place exists | fixture-journal-queued forced=1 with counts; raiders/hostile row, BOTH_REMAIN; territory/strength/quota/facts unchanged |
+| Every place pending/near/leased | no-eligible-distant-opposed-cell places=N pending=a near=b leased=c not_opposed=0; no row |
+| Forced row, crash after bind durable | UNKNOWN_RESTART; never promoted/pending/applied; next boot selection unaffected |
+| Forced row finished durable, not applied, then stop | Next boot applies via HCConflictObserved; no publish, fixture line or counter |
+| Forced place goes near before apply | TERRITORY_PUBLICATION_PENDING until FAR |
+| fx_conflict after forced journal | HCFixtureJournalHolds excludes journal place; selection refusal includes counts and daily_cap |
+| Kit apply=false with fallback | Available; no state change or callback capacity spent |

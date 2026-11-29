@@ -362,6 +362,8 @@ modded class HCStagedSaveImage
         m_CheckPrior = false;
         m_Backup = false;
         m_Phase = 0;
+        m_TmpClosed = false;
+        m_SettleDefers = 0;
         return true;
     }
 }
@@ -808,8 +810,19 @@ class HCEventJournal : HCEventPersistence
     // steps. Failed comparisons close on the next step before reporting failure.
     protected int HCCheckPrior(string name, string expected)
     {
+        // Consumed on entry, as in HCStagedSaveImage.HCStepImage: a native open of a
+        // just-committed file runs only as the first stage of a scheduler dispatch.
+        int dispatchStage = HCSaveJob.HCDispatchStage;
+        HCSaveJob.HCDispatchStage = 0;
         if (!m_CheckOpen)
         {
+            if (dispatchStage > 1)
+            {
+                m_NativeOperation = "open_read_deferred";
+                HCSaveJob.HCYieldDispatch = true;
+                HCSaveJob.HCOpenDeferred = HCSaveJob.HCOpenDeferred + 1;
+                return HCSaveJob.STEP_MORE;
+            }
             m_NativeOperation = "open_read";
             m_CheckHandle = OpenFile(m_IO.HCPath(name), FileMode.READ);
             if (!m_CheckHandle) { return HCSaveJob.STEP_FAILED; }

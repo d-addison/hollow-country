@@ -12,6 +12,8 @@ only the directories and files named in their brief. No purchased assets are inc
 Dependency calls go only through the HC bridge classes; no direct eAI*/COT calls
 elsewhere.
 
+Use the [DayZ update workflow](tools/DAYZ_UPDATE.md) to check installed builds and
+prepare the next offline snapshot; `config/dayz-build.json` owns tool defaults.
 Installed source snapshot (local, never commit): use an external directory
 containing the scripts extracted from the installed DayZ 1.30.164289 build.
 Supply its actual path to the validators (`enforce_lint`, `native_symbols`, `preland`) through
@@ -73,6 +75,90 @@ limits, not calibrated product promises. Persistence roots are under
 `$profile:HollowCountry`; create directories explicitly. Native API evidence and
 red/green regression records accompany every module. Python models/checks do
 not establish native transaction, collision, audio or replication correctness.
+
+
+Owner decision 2026-11-26: abstract faction strength and authored territory regrow
+on bounded real-time passes, including depleted saved worlds. Regrowth creates no
+entities, loot, stock, camp population, party rows or refunds. Physical population
+funding, custody and live-AI caps remain authoritative. Recovered strength brings
+existing parties back to full Size: Party Size is never reduced by deaths.
+
+Fresh worlds retain the bulk authored Seed. While FactionConflict is inactive, a
+zero-stamp faction is skipped entirely: no strength change or stamp until Seed runs.
+Thereafter LastRegrowth means last bootstrap or completed regrowth pass: one due pass per faction per interval, no
+catch-up debt. Future stamps rebase once to now. Positive factions retain strength
+1 under negative AdjustStrength; imported zero stays zero until regrowth gives 1.
+Strength recovers even with FactionConflict off/refused (world must be running),
+using the independently loaded global settings. Protected territory never delays
+strength recovery. A volatile strength timestamp prevents minute-by-minute grants
+during protected retries; it is not a persisted replay obligation.
+
+A continuation builds cell/alias, held, home, protected and cooldown maps once,
+scans Facts and proposal leases once, then computes and commits one faction with
+at most P squared catalog comparisons and P squared (4096) distance checks,
+using at most 64 flattened anchor positions cached once per faction. No candidate
+calls pending/lease/budget helpers, no decision cursors cross yields, and membership changes at most once.
+The shared home classifier preserves Seed's index rules. Deterministic catalog
+rotation uses reduced day + floor(now/interval) + faction index. Priority is one
+stale release, eligible missing-home reclaim (hostile holder preferred), nearest
+authored add below target, or farthest non-home release at/above target. Geometry uses every alias; home anchors are never released.
+Target is min(64, distinct catalog cells, homes + TerritoryExtraCells). A shift
+uses two passes. The volatile last released cell is excluded from the next add
+selection (a genuine no-candidate attempt consumes that exclusion);
+places remain append-only. Reclaim, add and release all exclude cooling cells for the configured
+HCConflictConfig.CooldownSeconds. One Facts scan matches faction_clash,
+camp_infected_pressure and any *_pushed_* kind at each catalog place's Id/Name,
+then maps aliases to cells. HCConflictPublish writes <winner>_pushed_<loser> at
+place.Id for observed fights; distant clashes also write faction_clash there.
+empty_camp_claim_falls writes camp_infected_pressure and holdout_alert at place.Id;
+the former establishes cooling (the outcome string is not a fact). Cooling missing
+homes do not block shifts/releases. Only a faction holding zero cells may reclaim
+one cooling home when no eligible non-cooling home is available and no non-cooling
+home is merely protected this minute; it prefers a cooling home no hostile holds, with
+every normal protection still enforced. No radius, extra emergency pass or population refund.
+
+Membership freezes while outcome revisions are not durable. Cell protection uses
+only the EXACT journal predicate TerritoryEpoch > 0 && !TerritoryApplied &&
+LeftSurvivors >= 0, plus current/bind/quota cells, queued fx_conflict and every
+leased place alias. Legacy epoch-zero and unknown-survivor rows never lock cells.
+Place references use the catalog's first Id-or-Name match; an unresolved reference
+skips the faction with journal_place_missing. Freeze/protected/missing-place waits
+do not stamp LastRegrowth or keep Tick open: the next 60-second world step retries.
+Genuine no-ops stamp without forcing dirty; normal saves include that stamp.
+Changed active-territory passes emit one territory_regrow line then one
+territory_regrowth HCUse; strength-only mode emits neither, because activity checks
+exclude counters for off/refused modules. Waits log only on per-faction reason transitions, rebases never count activity.
+Defaults: TerritoryRegrowthSeconds=1200 (600-1200), FactionRegrowthStrength=1
+(1-4), TerritoryExtraCells=4 (1-8). Invalid tuning falls back per key without
+refusing unrelated settings. An aged world is due at its first world step and changes
+within about one minute of it; a fresh world changes about 20 minutes after Seed
+(default cadence). Native evidence is pending; protected worlds cannot promise unconditional membership motion.
+
+Territory regrowth failure contract (implementation, runtime unverified):
+
+| Trigger | Required result / evidence |
+| --- | --- |
+| World save fails | Existing recovery gate suspends writes; files preserved; earlier regrowth line proves mutation only. |
+| Crash before world checkpoint | Unsaved strength, claim and stamp disappear together; one due pass after restart, no physical grant. |
+| Journal replay before checkpoint | Only journal rows replay through HCConflictObserved; pending cell and global revision freeze prevent new ownership generations. |
+| Journal replay after checkpoint, before durable applied receipt | Absolute transfer is idempotent while cell remains protected through durable receipt. |
+| Camp claim removal or distant data clash crashes after quota durability, before application | At-most-once quota path, not journal replay: the crash spends the quota with no effect. |
+| Pending outcome / alias / lease | No membership edit in protected cells; cell_protected; no stamp, retry next world step. |
+| Tick wait would stall LastTick / Escalation.Day | Only bounded continuation work yields false; faction waits finish normally, so the world step completes. |
+| FactionConflict off or refused | Seeded factions recover strength only at the same cadence from global settings; no territory edit, territory_regrow line or HCUse. Fresh LastRegrowth=0 factions stay at created strength and unstamped until Seed runs. |
+| Queued fx_conflict selection | Its cell is protected; regrowth cannot cause fixture-selection-invalidated. |
+| Reclaim immediately undoes a clash / shift ping-pong | Cooling cells are ineligible for reclaim/add for CooldownSeconds after faction_clash, camp_infected_pressure or *_pushed_* facts; only a zero-cell faction may reclaim one protected-rule-compliant cooling home when no eligible non-cooling home is available. Cooling missing homes do not block other shifts/releases; last released cell excluded from next add. |
+| Unresolvable journal place | journal_place_missing; skip membership and stamp, strength can recover. |
+| Imported strength zero / protected homes | Regrow to 1 immediately on due pass; one eligible home in same pass or later; existing claims never cleared. |
+| Fold-back at strength floor | Returns true unchanged at 1; no false materializer failure. Zero remains zero on negative delta. |
+| Full territory / target reached | Release at most one non-home; later add/reclaim; never cell 65, never release a home anchor. |
+| Stale claim | Release one unprotected cell absent from loaded catalog, no catalog pruning or special extra pass. |
+| Future LastRegrowth | Rebase once to now; territory_regrow_clock action=rebase, no HCUse, wait one interval. |
+| Settings bounds / absent ints | Legacy defaults restored; invalid per-key fallback logged; strength capped, target <=64/catalog. |
+| Downtime / no players | No player prerequisite or debt loop; at most one due pass per faction. |
+| v1-test-15 upgrade | Schema/keys unchanged, bulk zero-stamp bootstrap preserved; native upgrade/restart evidence remains pending. |
+| All eligible cells protected | cell_protected, no stamp or invented activity; strength progresses at interval cadence. |
+| Empty catalog / no eligible geometry or anchors | no_candidate, genuine no-op stamp without forcing dirty; only geometry-qualified protected candidates set Blocked; no emergency claim. |
 
 Atmosphere uses the admitted Chernarus world-data owner and HCServer.Start hook
 instead of a module slot. Its exact local build gate accepts `1.30.164289` and
@@ -266,3 +352,53 @@ migrate or duplicate. Rollback removes partial candidates before another variant
 Native compile-to-Mission, retail placement receipts (especially Bor, Nagornoye,
 Orlovets and Tisy military), one-client access/rain checks and restart verification
 remain pending with the lead. Offline validation does not establish placement.
+
+## Teardown
+
+`HCServer.HCMissionFinishing()` is latched only by `MissionServer.OnMissionFinish`,
+before `Stop`, and never reset. Clock-jump stops, Start retries and live module
+stops retain their existing behavior. One intended exception: GunPile disables
+admission, removes Drain/Summary and clears its queue on **every** OnStop;
+OnStart re-enables it through Configure(true, settings...). This prevents a queued
+ECE_PLACE_ON_SURFACE creation from persisting loot or rebuilding the pathgraph
+after stop (native 3_Game/CE/CentralEconomy.c:38).
+After a live (non-finish) stop, guns that were already queued keep their queued
+mark and never get a pile, guns spawned before the next OnStart are refused at
+Enqueue, and no final GunPile Summary line prints. All three are accepted.
+
+At mission finish, GroundCELoot removes Drain, DrainHeld and Summary; entry
+points refuse further work. Restored items re-enter through EnqueueRestored for
+position correction. Scenes removes any stopped owner's queued cleanup before
+releasing that owner and schedules no new cleanup. Scene props are created with
+ECE_NOPERSISTENCY_WORLD (HCSceneKits.c:427; native CentralEconomy.c:31), so leaving
+them for world destruction cannot add stored props. Shelter deletes and all
+interior, forage and probe deletes remain intact. Shelter stop clears pending
+pathgraph regions without applying them (native Global/Game.c:1206). Forage and
+probe retain ECE_DYNAMIC_PERSISTENCY cleanup before native storage writes.
+Infected release drops script references without SetWaypoints or group moves;
+Holdouts skips its final light RPC. Existing save/flush calls retain their order:
+ReleasePacks still clears routed horde records (HasRoute=false, dirty), so the
+shutdown adoption save runs. The finish pass also retains any hold whose group
+still lists a member, whether tracked or not.
+
+The bridge keeps retirement active throughout module OnStop persistence. Only
+after super.Stop does it release existing retired holds with no live slot/member,
+2 seconds settled and at least three observed frames, using the PruneStep rule.
+It explicitly clears the held group before removing the handle, so all later
+handle resolutions refuse without provider access. All other holds remain
+retained; live owners are never scanned. After this pass Retire refuses without
+allocating, including during static cleanup while the game pointer still exists.
+
+Finish prints once, after `Server modules stopped`:
+`[HC XAI Bridge] teardown retired_released=<n> retained=<n>` (bridge installed),
+and `[HC Teardown] shelters_skipped=<n> pathgraph_skipped=<n> callbacks_removed=<n> packs_released=<n> rpc_skipped=<n>`.
+Shelter deletes remain enabled, so shelters_skipped is zero; pathgraph_skipped
+counts discarded regions: shelter pending rebuilds plus any region of any domain
+(camps, interiors, XAI checkpoint props) whose Update runs after the finish latch,
+because HCPathgraphRefresh.Update itself refuses then. callbacks_removed counts scheduled callback kinds
+cancelled, including a repeating kind once. packs_released counts owned native
+packs whose script handles were dropped. These are teardown diagnostics, not new
+feature-use counters; existing [HC Ready] and [HC Use] receipts stay unchanged.
+Clock-jump stops print neither teardown line. Native acceptance requires the
+lead's #375 five client-join/stop repetitions with AI integration on and off;
+static checks do not establish the cause of either heap corruption.

@@ -120,6 +120,22 @@
     "owner": "HCSettings"
   },
   {
+    "key": "ShelterVariety",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSettings"
+  },
+  {
+    "key": "ShelterSeedSalt",
+    "type": "int",
+    "default": 0,
+    "min": 0,
+    "max": 1000003,
+    "owner": "HCSettings"
+  },
+  {
     "key": "EnableWorld",
     "type": "bool",
     "default": true,
@@ -666,6 +682,30 @@
     "default": 0,
     "min": 0.5,
     "max": 2,
+    "owner": "HCSettings"
+  },
+  {
+    "key": "TerritoryRegrowthSeconds",
+    "type": "int",
+    "default": 1200,
+    "min": 600,
+    "max": 1200,
+    "owner": "HCSettings"
+  },
+  {
+    "key": "FactionRegrowthStrength",
+    "type": "int",
+    "default": 1,
+    "min": 1,
+    "max": 4,
+    "owner": "HCSettings"
+  },
+  {
+    "key": "TerritoryExtraCells",
+    "type": "int",
+    "default": 4,
+    "min": 1,
+    "max": 8,
     "owner": "HCSettings"
   },
   {
@@ -1282,6 +1322,14 @@
     "default": 10,
     "min": 1,
     "max": 10,
+    "owner": "HCPerfConfig"
+  },
+  {
+    "key": "Performance.SaveReadSettleMs",
+    "type": "int",
+    "default": 1000,
+    "min": 0,
+    "max": 2000,
     "owner": "HCPerfConfig"
   },
   {

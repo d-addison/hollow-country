@@ -22,6 +22,7 @@ COMPILE_MARKER = re.compile(r"Can't compile|Cannot compile", re.I)
 CORRUPTED = re.compile(r'Scripted variables corrupted upon\s+"([^"\r\n]+)"', re.I)
 CASCADE = re.compile(r"Bad type|Can.t find (?:class|variable)|Unknown type|Wrong number of template|Error in parameters|Failed to load .*script", re.I)
 CRASH = re.compile(r'NULL pointer|Unhandled exception|Access[_ ]violation|Exception code:|\bcrash(?:ed)?\b|\.mdmp\b|\.dmp\b|minidump|stack overflow', re.I)
+CRASH_HARD = re.compile(r'NULL pointer|Unhandled exception|Access[_ ]violation|Exception code:|\.mdmp\b|\.dmp\b|minidump|stack overflow', re.I)
 HC = re.compile(r'\[HC(?:\s+([^\]]+))?\]')
 READINESS = re.compile(r'ready|readiness|refus|unavailable|bind failed|degrad|missing|invalid|disabled|blocked|not available', re.I)
 NOT_READY = re.compile(r'\bready\s*=\s*false\b', re.I)
@@ -51,7 +52,7 @@ class ReadinessTiming:
         if stamp:
             h, m, sec = map(int, stamp.group(1, 2, 3))
             if h < 24 and m < 60 and sec < 60:
-                clock = h * 3600 + m * 60 + sec + float('0.' + (stamp[4] or '0'))
+                clock = h * 3600 + m * 60 + sec + int(stamp[4] or 0) / 1000
                 if self.previous is None:
                     self.clock = clock
                     self.previous = clock
@@ -98,6 +99,38 @@ class ReadinessTiming:
         return dict(status=status, max_after_hive_seconds=max(elapsed, default=None),
                     limit_seconds=limit, pending=pending, late=late, ready_before_hive=before_hive)
 
+
+def soak_span(path):
+    """Elapsed Hive-to-stop time, including midnight rollover; missing markers fail closed."""
+    timing = ReadinessTiming()
+    stopped = None
+    for raw in lines(path):
+        timing.observe(raw)
+        if 'Server modules stopped' in raw:
+            stamp = RPT_CLOCK.match(raw)
+            if not stamp or stopped is not None:
+                return None
+            h, m, sec = map(int, stamp.group(1, 2, 3))
+            clock = h * 3600 + m * 60 + sec + int(stamp[4] or 0) / 1000
+            if h >= 24 or m >= 60 or sec >= 60 or timing.previous != clock:
+                return None
+            stopped = timing.clock
+    if timing.invalid or timing.hive_at is None or stopped is None or stopped < timing.hive_at:
+        return None
+    return stopped - timing.hive_at
+
+
+def r2b_warnings(path, limit):
+    """Combined work is measured directly, never a sum of unrelated owner maxima (#361)."""
+    peak = None
+    for raw in lines(path):
+        if '[HC Perf]' not in raw:
+            continue
+        match = re.search(r'\bwork_max=([0-9]+(?:\.[0-9]+)?)(?=\s|$)', raw)
+        if match:
+            peak = max(peak or 0, float(match[1]))
+    return ([f'WARN perf_rule=R2b combined_work_max_ms={peak:g} limit_ms={limit:g}']
+            if peak is not None and peak > limit else [])
 
 def filtered(line):
     """Strict audit drop policy, then existing report redaction and home masking.
@@ -148,7 +181,10 @@ def failure(line, mission_loaded=False):
     if any(token in lowered for token in ('null pointer', 'unhandled exception', 'access violation',
                                           'access_violation', 'exception code:', 'crash', '.mdmp',
                                           '.dmp', 'minidump', 'stack overflow')) and CRASH.search(line):
-        return 'crashed'
+        # The bare word in our own tagged lines is content ("Incident crash", heli crash sites), not an engine
+        # crash; every other crash pattern still counts on any line.
+        if not ('[HC ' in line and not CRASH_HARD.search(line)):
+            return 'crashed'
     # Only the per-module [HC Ready] line decides; internal phase lines such as
     # "[HC Expansion AI] readiness (server start) ... Ready=false" are progress.
     if '[HC Ready]' in line and NOT_READY.search(line) and not re.search(r'\benabled\s*=\s*false\b', line, re.I):
@@ -307,7 +343,8 @@ class Summary:
                     worst_ticks=self.worst, save_peaks=self.saves,
                     tick_cost={k: {a: sorted(b) if isinstance(b, set) else b for a, b in v.items()}
                                for k, v in self.tick_rows.items()},
-                    tick_cost_rejected=self.tick_rejected)
+                    tick_cost_rejected=self.tick_rejected,
+                    warnings=r2b_warnings(self.path, targets['perf_r2_max_ms']))
 
     def print(self, as_json=False):
         if as_json:
@@ -321,6 +358,8 @@ class Summary:
             print(']}')
             return
         print('outcome=' + self.outcome)
+        for warning in self.header()['warnings']:
+            print(warning)
         print('R4 ' + json.dumps(self.header()['readiness_timing'], sort_keys=True))
         for entity_type, count in self.db.execute('SELECT type,n FROM corruptions ORDER BY type'):
             print(f'persistence_corrupted type={entity_type} count={count}')

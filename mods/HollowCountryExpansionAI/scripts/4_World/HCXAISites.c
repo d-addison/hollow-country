@@ -26,6 +26,8 @@ class HCXAISiteState : Managed
     bool HCRouteCacheChecked;
     ref HCXAIRouteRow HCCachedRoute;
     int HCCacheCursor;
+    bool HCServingStale;
+    bool HCCacheOutdoorSample;
     string Reason;
     int Leg;
     int ChainSteps;
@@ -81,11 +83,12 @@ class HCXAISiteBase : Managed
     static const string DIAGNOSTIC = "$profile:HollowCountry/acceptance/xai_diagnostic_spawn.enable";
     static const string OBSERVER = "native-eai";
     static const int WORK_PER_TICK = 1;
-    // Chain-version upgrade (stale "algorithm" rows, e.g. chain-v6 to chain-v7): at most this many rows are
-    // discarded and requalified per boot. The rest keep their stored row and are replaced on later boots, so the
-    // upgrade boot neither spikes the AI_SITES tick cost nor holds the route owner late. Sites with a player
-    // inside their activation radius are exempt, so nobody meets an empty route they are standing next to.
+    // Survey-time chain upgrades are capped. Remaining qualified v6 rows are
+    // served after validation, else deferred; refused rows keep their reason.
+    // A volatile queue upgrades them on the survey's alternate tick slot, using
+    // one isolated shadow and never replacing geometry under a live owner.
     static const int HC_UPGRADE_REQUAL_PER_BOOT = 16;
+    static const int HC_UPGRADE_BACKGROUND_INTERVAL_MS = 20000;
     protected static HCXAISiteDirector s_Active;
     protected ref HCXAISitePolicy m_Policy;
     protected ref HCXAIRouteCache m_Routes;
@@ -108,6 +111,21 @@ class HCXAISiteBase : Managed
     protected int m_Requalified;
     protected int m_UpgradeRequal;
     protected ref map<string, bool> m_UpgradeDeferred = new map<string, bool>();
+    protected int m_UpgradeServedStale;
+    protected bool m_UpgradeQueuedLogged;
+    protected ref array<string> m_UpgradeQueue = new array<string>();
+    protected ref map<string, bool> m_UpgradeQueued = new map<string, bool>();
+    protected ref HCXAISiteState m_UpgradeShadow;
+    protected ref map<string, ref HCXAIRouteRow> m_UpgradePending = new map<string, ref HCXAIRouteRow>();
+    protected ref array<string> m_UpgradePendingIds = new array<string>();
+    protected int m_UpgradePendingCursor;
+    protected int m_UpgradePickCursor;
+    protected int m_UpgradeNextMs;
+    protected int m_UpgradeLogMs;
+    protected int m_UpgradeDone;
+    protected int m_UpgradeRefused;
+    protected int m_RingPathTick = -1;
+    protected int m_UpgradePathTick = -1;
     protected int m_CacheDiscarded;
     protected int m_CacheRetained;
     protected bool m_CacheReviewTurn;
@@ -125,6 +143,10 @@ class HCXAISiteBase : Managed
     protected float m_RingDegrees;
     protected int m_Ticks;
     protected int m_RunStage;
+    protected string m_HCTickHeavy;
+    protected int m_HCTickHeavyTicks;
+    protected int m_WaitStage;
+    protected ref HCXAISiteAdmission m_WaitAdmission;
     protected int m_TransientCursor;
     protected bool m_LocalityAdmissionTurn = true;
     protected int m_RingNextProbeMs;
@@ -144,10 +166,24 @@ class HCXAISiteBase : Managed
     protected void HCSiteStageCost(string stage, int began)
     {
         int elapsed = TickCount(began);
+        // The heaviest label is tracked for every stage (the int compare runs first, so the prefix
+        // string is built only when a stage beats the current heaviest): a >= 4 ms tick made of
+        // smaller stages still names its slowest stage. Peaks and prints stay above the threshold.
+        if (elapsed > m_HCTickHeavyTicks && m_HCTickHeavy.IndexOf(stage + "_") != 0)
+        {
+            m_HCTickHeavyTicks = elapsed;
+            m_HCTickHeavy = stage;
+        }
+        if (elapsed < 40000) { return; }
         int peak;
         if (m_SiteStagePeaks.Find(stage, peak) && elapsed <= peak) { return; }
         m_SiteStagePeaks.Set(stage, elapsed);
         if (elapsed >= 40000) { Print("[HC Expansion AI] site_stage=" + stage + " ticks_max=" + elapsed.ToString() + " runtime=PENDING"); }
+    }
+    string HCTickHeavy()
+    {
+        if (m_HCTickHeavy == "") { return "other"; }
+        return m_HCTickHeavy;
     }
     protected bool m_Diagnostic;
     protected bool m_RespawnOff; // ai-respawn.disable, probed once at Start (the marker contract is probe-once)
@@ -198,6 +234,10 @@ class HCXAISiteBase : Managed
     protected int m_ScanNearSite = -1;
     protected float m_ScanNearGap = 1000000000;
     protected int m_NextSummaryMs;
+    protected ref HCWorkBudget m_SummaryWork = new HCWorkBudget;
+    protected int m_SummaryCursor;
+    protected int m_SummarySites;
+    protected int m_SummaryActors;
     protected int m_LocalityNextAttemptAt;
     protected int m_LocalityNextPendingLogAt;
     protected bool m_LocalityRefused;
@@ -268,7 +308,11 @@ class HCXAISiteBase : Managed
     protected HCXAISiteState HCSurveyState(HCXAISite site) { return null; }
     protected HCXAISiteState HCNearbySurveyState() { return null; }
     protected void HCStepSurvey() {  }
+    protected bool HCStepRouteUpgrade() { return false; }
+    protected void HCClearRouteUpgrade() {  }
+    protected void HCApplyRouteUpgrade(HCXAISiteState state) {  }
     protected void HCRecordRouteState(HCXAISiteState state) {  }
+    protected string HCRefusedBy() { return "none"; }
     protected void HCMakeNearbyRoom() {  }
     protected void HCTryLocality(int now) {  }
     protected void HCStepLocalities() {  }
@@ -493,6 +537,7 @@ class HCXAISiteBase : Managed
     }
     void Stop()
     {
+        this.HCClearRouteUpgrade();
         if (m_Debug)
         {
             HCDebugSnapshot.HCUnregister(m_Debug);
@@ -548,14 +593,18 @@ class HCXAISiteBase : Managed
     void Step()
     {
         if (!GetGame() || !GetGame().IsServer()) { return; }
+        m_HCTickHeavy = "";
+        m_HCTickHeavyTicks = 0;
         m_Ticks++;
         if (!m_OwnedSaved && m_Ticks % 60 == 0) { this.HCQueueOwned(); }
+        int saveBegan = TickCount(0);
         this.HCPumpSiteSave(m_CacheSave);
         this.HCPumpSiteSave(m_OwnedSave);
         this.HCPumpSiteSave(m_RouteSave);
         // Selection checkpoints retain their urgent, budgeted locality pump.
         // Routine observations/refusals must also progress without another selection.
         if (m_LocalitySave && !m_LocalitySave.HCUrgent) { this.HCPumpSiteSave(m_LocalitySave); }
+        this.HCSiteStageCost("save_pump", saveBegan);
         if (m_Phase == "wait") { this.StepWait(); return; }
         if (m_Phase == "bind") { this.StepBind(); return; }
         if (m_Phase == "qualify") { this.StepQualify(); return; }
@@ -574,6 +623,10 @@ class HCXAISiteBase : Managed
                 this.HCStepSurvey();
                 return;
             }
+            if (m_SurveyTurn && m_RoutesWarm && (!m_Localities || m_SurveyCursor >= m_Policy.Sites.Count()) && (m_UpgradeShadow || m_UpgradeQueue.Count() > 0 || m_UpgradePendingIds.Count() > 0))
+            {
+                if (this.HCStepRouteUpgrade()) { return; }
+            }
             int runBegan = TickCount(0);
             this.StepRun();
             if (TickCount(runBegan) < 120000) { this.HCSampleReleaseRadius(); }
@@ -587,6 +640,25 @@ class HCXAISiteBase : Managed
     protected bool HCUpgradeRequalAllowed(HCXAISite site, string field) { return true; }
     protected void StepWait()
     {
+        int began = TickCount(0);
+        if (m_WaitStage == 0)
+        {
+            this.HCWaitObserve();
+            this.HCSiteStageCost("admit_observe", began);
+        }
+        else if (m_WaitStage == 1)
+        {
+            this.HCWaitReconcile();
+            this.HCSiteStageCost("admit_reconcile", began);
+        }
+        else
+        {
+            this.HCWaitFinish();
+            this.HCSiteStageCost("admit_finish", began);
+        }
+    }
+    protected void HCWaitObserve()
+    {
         ExpansionAISettings aiSettings = HCXExpansionBridge.HCSettings();
         bool aiLoaded = aiSettings != null;
         bool patrolLoaded = false;
@@ -594,7 +666,25 @@ class HCXAISiteBase : Managed
         if (!aiLoaded || !patrolLoaded) { return; }
         HCXAIDefaults.ProvisionLoadouts(m_Policy);
         if (!HCXAIDefaults.HCLoadoutsReady()) { return; }
-        HCXAISiteAdmission admission = this.Observe();
+        m_WaitAdmission = this.Observe();
+        m_WaitStage = 1;
+    }
+    protected void HCWaitReconcile()
+    {
+        m_WaitAdmission.OwnershipReconciled = this.Reconcile();
+        m_WaitStage = 2;
+    }
+    protected void HCWaitFinish()
+    {
+        ExpansionAISettings aiSettings = HCXExpansionBridge.HCSettings();
+        if (!aiSettings)
+        {
+            m_WaitStage = 0;
+            m_WaitAdmission = null;
+            return;
+        }
+        ref HCXAISiteAdmission admission = m_WaitAdmission;
+        m_WaitAdmission = null;
         string problem = HCXAISiteRules.AdmissionProblem(m_Policy, admission);
         if (problem != "")
         {
@@ -710,7 +800,6 @@ class HCXAISiteBase : Managed
         }
         a.ObserverPolicy = HCXAISiteDirector.OBSERVER;
         a.Marker = HCXAIQualification.Admitted() || HCXAIQualification.EncountersEnabled();
-        a.OwnershipReconciled = this.Reconcile();
         return a;
     }
     protected bool Reconcile()
@@ -793,18 +882,31 @@ class HCXAISiteBase : Managed
         if (m_Diagnostic) { this.StepDiagnostic(); }
         int nowMs = GetGame().GetTime();
         if (nowMs < m_NextSummaryMs) { return; }
-        m_NextSummaryMs = nowMs + 300000;
-        int sites = 0;
-        int actors = 0;
-        foreach (HCXAISiteState counted : m_States)
+        // Anonymous roster observations resume across summary turns (one per eight
+        // run calls). At least one row advances per positive slice: worst case
+        // 8*N run calls for N stable rows (16*N ticks while survey takes alternate
+        // ticks), plus budget/save waits. Native calls remain atomic.
+        m_SummaryWork.HCReset(8, Math.Min(HCPerfConfig.HCGet().SliceMs, 2));
+        while (m_SummaryCursor < m_States.Count() && m_SummaryWork.HCContinue())
         {
+            HCXAISiteState counted = m_States[m_SummaryCursor];
+            m_SummaryCursor++;
             this.HCRecordRouteState(counted);
-            if (!counted.Patrol || counted.Patrol.HCDeathHeld() || HCXExpansionBridge.HCHoldCount(counted.Patrol.HCGroupHold()) == 0) { continue; }
-            sites++;
-            actors = actors + HCXExpansionBridge.HCHoldCount(counted.Patrol.HCGroupHold());
+            if (!counted.Patrol || counted.Patrol.HCDeathHeld()) { continue; }
+            int members = HCXExpansionBridge.HCHoldCount(counted.Patrol.HCGroupHold());
+            if (members == 0) { continue; }
+            m_SummarySites++;
+            m_SummaryActors += members;
         }
+        if (m_SummaryCursor < m_States.Count()) { return; }
+        int sites = m_SummarySites;
+        int actors = m_SummaryActors;
+        m_SummaryCursor = 0;
+        m_SummarySites = 0;
+        m_SummaryActors = 0;
+        m_NextSummaryMs = nowMs + 300000;
         int pending = m_Policy.Sites.Count() - m_QualifiedCount - m_RefusedCount;
-        string summary = "[HC Expansion AI] sites summary: qualified=" + m_QualifiedCount.ToString() + " refused=" + m_RefusedCount.ToString() + " pending=" + pending.ToString();
+        string summary = "[HC Expansion AI] sites summary: qualified=" + m_QualifiedCount.ToString() + " refused=" + m_RefusedCount.ToString() + " pending=" + pending.ToString() + " refused_by=" + this.HCRefusedBy();
         string spawnStatusLine = "[HC Expansion AI] spawn summary admitted=" + m_AdmittedTotal.ToString() + " spawned=" + m_SpawnedTotal.ToString() + " relocated=" + m_RelocatedTotal.ToString() + " runtime=PENDING";
         float spawnStatusLineNow = GetGame().GetTickTime();
         if (spawnStatusLine != m_SpawnLogLine || spawnStatusLineNow < m_SpawnLogAt || spawnStatusLineNow - m_SpawnLogAt >= 1800)

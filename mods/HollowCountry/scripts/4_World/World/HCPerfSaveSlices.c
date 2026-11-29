@@ -26,6 +26,6 @@ modded class HCSaveScheduler
         float elapsedMs = m_StageBudget.HCElapsedMs();
         if (elapsedMs <= HCPerfConfig.HCGet().SaveStageTargetMs || elapsedMs <= m_PeakStageMs) { return; }
         m_PeakStageMs = elapsedMs;
-        Print("[HC PerfControl] WorldSaves stage_over_target_ms=" + elapsedMs.ToString() + " stages=" + m_TickStages.ToString() + " scope=dispatch_stages runtime=PENDING");
+        Print("[HC PerfControl] WorldSaves stage_over_target_ms=" + elapsedMs.ToString() + " stages=" + m_TickStages.ToString() + " open_deferred_total=" + HCSaveJob.HCOpenDeferred.ToString() + " settle_deferred_total=" + HCSaveJob.HCSettleDeferred.ToString() + " settle_capped_total=" + HCSaveJob.HCSettleCapped.ToString() + " scope=dispatch_stages runtime=PENDING");
     }
 }

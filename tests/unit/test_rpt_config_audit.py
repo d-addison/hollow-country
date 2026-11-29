@@ -59,7 +59,7 @@ class ConfigAuditTests(unittest.TestCase):
                 self.assertEqual(audit.classify('Warning Message: ' + line, rules), category)
         self.assertEqual(audit.classify('ZSUSkeleton missing bone SyntheticBone', rules), 15)
         self.assertEqual(audit.classify('Unknown synthetic warning', rules), 0)
-        self.assertIsNone(audit.classify('Server ready', rules))
+        self.assertEqual(audit.classify('Server ready', rules), audit.ENGINE_NOISE)
         unknown = 'Unknown synthetic warning\n'
         self.logs('\n'.join(samples.values()) + '\n' + unknown)
         result = audit.audit(self.rpt, self.vanilla)
@@ -216,3 +216,12 @@ class ConfigAuditTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ItemsLoadedNoiseTests(unittest.TestCase):
+    def test_only_zero_failed_items_are_noise(self):
+        rules = audit.category_rules()
+        self.assertEqual(audit.classify('12:15:00.55 1234 items loaded. (0 failed)', rules), audit.ENGINE_NOISE)
+        for body in ('1234 items loaded. (3 failed)', '1234 items loaded. (10 failed)',
+                     '1234 items loaded. (0 failed) error'):
+            self.assertEqual(audit.classify('12:15:00.454 ' + body, rules), 0)

@@ -40,7 +40,9 @@ class HCSearchHouseSlot
 class HCSearchHouseSession
 {
     ref HCInteriorSite Site;
-    ActionData Owner;
+    // ref: ActionData is not Managed. If an action is dropped without OnEndServer (player deleted mid-search) a
+    // raw Owner dangled, and another player's search of the same site dereferenced it in SessionValid.
+    ref ActionData Owner;
     PlayerBase Actor;
     string ActorId;
     int Row;
@@ -73,6 +75,7 @@ class HCSearchHouses
     protected bool m_Fault;
     protected bool m_Busy;
     protected bool m_ReadinessReported;
+    protected int m_SessionSweepNext;
     protected int m_RecycleActiveNext;
     protected int m_RecycleDetachedNext;
     protected float m_WindowStart;
@@ -110,6 +113,8 @@ class HCSearchHouses
     // CE/Hive may not exist yet. Supply registry and entity discovery stay lazy.
     void ReportReadiness()
     {
+        // SearchBinding already calls this each running tick, even after readiness is published.
+        if (m_Started) { SweepSessions(); }
         if (m_ReadinessReported) return;
         int templatesLoaded;
         int serviceStarted;
@@ -271,9 +276,17 @@ class HCSearchHouses
 
     HCSearchHouseSession SessionOfSite(string siteId)
     {
-        foreach (HCSearchHouseSession session : m_Sessions)
+        // A session whose actor is gone never reaches End(); release it here as End() would, so the site does not
+        // stay reserved for the rest of the session.
+        for (int index = m_Sessions.Count() - 1; index >= 0; index--)
         {
-            if (session.Site && session.Site.Id == siteId) return session;
+            HCSearchHouseSession session = m_Sessions[index];
+            if (!session.Site || session.Site.Id != siteId) continue;
+            if (session.Actor) return session;
+            session.Site.Owner = null;
+            HCInteriorActionData action = HCInteriorActionData.Cast(session.Owner);
+            if (action) action.Site = null;
+            m_Sessions.Remove(index);
         }
         return null;
     }
@@ -501,7 +514,7 @@ class HCSearchHouses
     // later approach rebinds the same persistent ids.
     bool ReleaseAt(int index)
     {
-        HCSearchHouseSlot slot = m_Slots[index];
+        ref HCSearchHouseSlot slot = m_Slots[index];
         foreach (string supplyId : slot.Supplies)
         {
             if (m_Registry && !m_Registry.Forget(supplyId)) return false;
@@ -527,6 +540,39 @@ class HCSearchHouses
             if (vector.DistanceSq(observer.GetPosition(), slot.Structure.GetPosition()) <= 2500.0) { return false; }
         }
         return true;
+    }
+
+    // The existing service tick visits at most three reservations; never wait for an action callback.
+    protected void SweepSessions()
+    {
+        int limit = m_Sessions.Count();
+        if (limit > 3) { limit = 3; }
+        float now = GetGame().GetTickTime();
+        for (int inspected = 0; inspected < limit && m_Sessions.Count() > 0; inspected++)
+        {
+            if (m_SessionSweepNext >= m_Sessions.Count()) { m_SessionSweepNext = 0; }
+            ref HCSearchHouseSession session = m_Sessions[m_SessionSweepNext];
+            if (!session.Site || !session.Actor || now < session.Site.StartedAt || now > session.Site.Deadline)
+            {
+                // End clears both site and action ownership, without committing or refunding supplies.
+                if (session.PickerAuthority)
+                {
+                    if (!m_Busy) { m_Sessions.Remove(m_SessionSweepNext); }
+                    else { m_SessionSweepNext++; }
+                }
+                else
+                {
+                    HCInteriorActionData action = HCInteriorActionData.Cast(session.Owner);
+                    if (action && action.HCActivityStarted && !action.HCActivityCompleted)
+                    {
+                        HCActivity().Add("house_interrupted");
+                    }
+                    if (action) { action.HCActivityStarted = false; }
+                    End(session.Owner);
+                }
+            }
+            else { m_SessionSweepNext++; }
+        }
     }
 
     // Detached LRU handles retain only bounded binding metadata until range is safe.
@@ -808,7 +854,7 @@ class HCSearchHouses
 
     bool SessionValid(ActionData data, HCSearchHouseSession session)
     {
-        if (!data || !session || session.Owner != data || session.Actor != data.m_Player || !data.m_Player) return false;
+        if (!data || !session || !session.Actor || session.Owner != data || session.Actor != data.m_Player || !data.m_Player) return false;
         if (!data.m_Player.GetIdentity() || data.m_Player.GetIdentity().GetPlayer() != data.m_Player) return false;
         return session.ActorId != "" && session.ActorId == data.m_Player.GetIdentity().GetId();
     }

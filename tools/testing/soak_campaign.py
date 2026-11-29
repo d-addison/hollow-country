@@ -2,15 +2,16 @@
 
   python3 -B -m tools.testing.soak_campaign plan      # default: phases, counter map, what would be staged; writes nothing
   python3 -B -m tools.testing.soak_campaign stage     # build the test addon and stage the test profile (reversible)
-  python3 -B -m tools.testing.soak_campaign run --yes # LEAD ONLY: stage, boot, drive, idle >= 125 min, audit, stop, restore
+  python3 -B -m tools.testing.soak_campaign run --yes # LEAD ONLY: stage, boot, drive, grace/minimum, audit, stop, restore
   python3 -B -m tools.testing.soak_campaign restore   # put every staged byte back; a no-op when nothing is staged
   python3 -B -m tools.testing.soak_campaign report    # works/broken table of the last run
 
 Targeted runs (plan and run): --changed <git ref> maps the changed mods/**/*.c files to their counters through
 the reach map's code: tokens; --modules A,B and --only-phases a,b select directly. Only the phases those counters
-need (plus join, and every earlier phase that holds one of their steps or fixtures) are driven, and the idle lasts
-max(10, the longest selected timer) minutes. A targeted run is never release evidence: its report says so and
-marks the counters of phases it did not drive "not run". The full campaign stays the release-candidate run.
+need (plus join, and every earlier phase that holds one of their steps or fixtures) are driven. Without a
+final driver receipt the idle lasts max(10, the longest selected timer) minutes. A final receipt ends the
+campaign after 120 seconds, subject to --min-duration-minutes (use 30 for R3); the driver itself includes its
+planned idle. A targeted run is never release evidence: its report says so and marks the counters of phases it did not drive "not run". The full campaign stays the release-candidate run.
 
 The campaign uses the dev-only test addon (mods/HollowCountryTest, never shipped) on the local server and the
 owner's local client. Everything it adds is a COPY or a new file: the server runs from a copy of the profile
@@ -30,6 +31,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import signal
 import sys
 import time
 
@@ -41,14 +43,14 @@ PHASES_FILE = Path(__file__).with_name('soak_phases.json')
 EXPECTATIONS = ROOT / 'config/activity-expectations.json'
 STATE = Path.home() / '.cache/hollow-country/soak-campaign'
 PHASE_ORDER = ('join', 'group', 'walk_ai', 'walk_town', 'combat', 'loot', 'fixtures', 'actions', 'vehicle',
-               'walk_zone', 'scene', 'forest', 'survive', 'mission', 'idle')
+               'walk_zone', 'scene', 'forest', 'survive', 'mission', 'ai_clear', 'idle')
 # Test-profile settings the staging writes (the shipped defaults stay untouched): the smoke fixtures, and a
 # short Fortify breach window so one scripted barricade can be breached inside the run.
 SOAK_SETTINGS = {'EnableSmokeFixtures': True, 'FortifyBreachSeconds': 20}
 RESULTS = ('active', 'zero', 'owner check', 'friend playtest', 'not run')
 MANUAL_KINDS = {'owner_check': 'owner check', 'friend_playtest': 'friend playtest'}
-# Only the two-player and subjective items of the shared contract may be a manual row.
-ALLOWED_MANUAL = frozenset({'TeamPing/ping_recipients', 'TeamPing/ping_delivered', 'Cellars/visual_applied'})
+# Only subjective cellar visual counter remains manual; TeamPing is driven in the group phase.
+ALLOWED_MANUAL = frozenset()  # Cellars/visual_applied is driven by the walk_town cellar step (#368)
 ALLOWED_LOOKS = {'lighting_look': 'owner_check', 'grade_look': 'owner_check', 'audio': 'owner_check',
                  'group_sharing': 'friend_playtest', 'team_ping_delivery': 'friend_playtest'}
 # GetName() of a base class that no feature reports under.
@@ -61,7 +63,7 @@ PROCESS_IMAGES = (LAUNCHER_IMAGE, CLIENT_IMAGE, SERVER_IMAGE)
 SERVER_ROOT_DEFAULT = 'E:\\HollowCountryLocal\\friend-local-1'
 OWN_MODS = ('@HollowCountry', '@HollowCountryExpansionAI', TEST_MOD)
 INSTANCE_ID = '99'
-SOAK_TIME = '2026/07/15/08/00'  # forage season (June to November), daytime; run at 1x so it stays daytime
+SOAK_TIME = '2026/09/15/17/50'  # flora (6-11) and mushroom (9-11) season; crosses 18:00 for SignsOfLife; camp visitors 17-21 and ecology water 17-20; daylight to ~19:00 at 1x
 CFG_EDITS = (('instanceId', INSTANCE_ID), ('serverTime', '"' + SOAK_TIME + '"'),
              ('serverTimeAcceleration', '1'), ('serverTimePersistent', '0'))
 GAMEPLAY = 'cfggameplay.json'
@@ -73,6 +75,14 @@ CLIENT_PROFILE = 'soak-client-profile'
 STEP_REL = 'HollowCountry/acceptance/client_driver.json'
 SPAWN_MARKER_REL = 'HollowCountry/autoplayer-initial-spawn'
 CELLAR_MARKER_REL = 'HollowCountry/measure-cellars'
+# Complete store images only: HCEventJournal.c:6,452-464 (empty event director),
+# HCSceneChains.c:339,357-398 (fresh catalog/stories/situations), HCInfectedState.c:549,656-676
+# (empty horde slots). Never remove just the primary and leave a recovery image.
+FRESH_WORLD_STORES = ('HollowCountry/Events/state', 'HollowCountry/scene-chains.json',
+                      'HollowCountry/Infected/hordes-a.json', 'HollowCountry/Infected/hordes-b.json')
+FRESH_WORLD_SKIP = frozenset(
+    path.lower() + suffix for path in FRESH_WORLD_STORES
+    for suffix in (('', '.tmp', '.bak') if path.endswith('.json') else ('',)))
 # Receipt rows are only ever removed or restored for these names; a tampered receipt is refused.
 CREATED_ALLOWED = {('server', PROFILE_COPY), ('server', TEST_MOD), ('server', CFG_COPY), ('server', BAT_COPY),
                    ('client', CLIENT_PROFILE), ('mission', GEAR_REL), ('mission', 'storage_' + INSTANCE_ID),
@@ -83,21 +93,30 @@ STRAY_STORAGE = 'storage_0'
 # A graceful stop saves the world first: the build 178 test server needed about 80 s after CloseMainWindow.
 STOP_WAIT_SECONDS = 240
 STOP_POLL_SECONDS = 5
+STOP_ATTEMPTS = 3
+STOP_RETRY_SECONDS = 10
 LAUNCH_ATTEMPTS = 3
 LAUNCH_TIMEOUT_SECONDS = 60
 LAUNCH_SETTLE_SECONDS = 30
+LAUNCH_UNKNOWN_EXTRA_SECONDS = 180
 LAUNCH_POLL_SECONDS = 5
 # Consecutive unreadable polls of a live log (Windows may hold it briefly) before the run gives up.
 UNREADABLE_POLLS = 20
 # The BattlEye launcher starts DayZ_x64 seconds after Start-Process returns (soak 178 attempt 5).
 PROCESS_APPEAR_SECONDS = 180
 APPEAR_POLL_SECONDS = 5
-EDITED_ALLOWED = {('mission', GAMEPLAY)}
+EDITED_ALLOWED = {('server', 'start-server.bat'), ('mission', GAMEPLAY),
+                  ('server', 'profiles/HollowCountry/settings.json')}
 CONNECT_ENABLED = 'Player connect enabled'
 # A script error before connect enabled means the soak can only fail; the shipped gate never compiles the test
 # addon, so its compile errors first show here (2026-11-23 soak 178: Unknown operator '%' in the test addon,
 # then an access violation). Stop at the first one and name it.
 SCRIPT_ERROR = 'SCRIPT    (E)'
+DRIVER_GRACE_SECONDS = 120
+DRIVER_STALL_MINUTES = 15
+# HCClientDriverSteps.c:101: the final receipt, not an individual step result.
+DRIVER_DONE = re.compile(
+    r'\[HC Driver\] done run=([A-Za-z0-9_-]+) steps=\d+ ok=\d+ refused=\d+ unsupported=\d+ timeout=\d+\s*$')
 POLL_SECONDS = 30
 SERVER_READY_MINUTES = 20
 JOIN_MINUTES = 10
@@ -306,6 +325,8 @@ def reach_rows(phases, root=ROOT, context=None):
                 reason = reach_token_problem(token, phase, phases, context)
                 if reason:
                     problems.append(reason)
+            if row.get('status') == 'pending-driver':
+                problems = ['pending-driver: ' + problem for problem in problems]
             if how and not any(t.startswith('code:') for t in how):
                 problems.append('how needs a code: token naming the counter call site')
             if how and not any(t.split(':', 1)[0] in ('boot', 'timer', 'step', 'fixture', 'setting', 'marker')
@@ -535,6 +556,15 @@ def settings_with_fixtures(raw):
     return (json.dumps(data, indent=2) + '\n').encode('utf-8')
 
 
+def settings_with_smoke_fixtures(raw):
+    """R3 changes only the fixture switch in the candidate's real profile."""
+    data = json.loads(raw.decode('utf-8'))
+    if not isinstance(data, dict):
+        raise Refused('profile settings.json is not an object')
+    data['EnableSmokeFixtures'] = True
+    return (json.dumps(data, indent=2) + '\n').encode('utf-8')
+
+
 def test_cfg(raw):
     """A copy of the server config with the soak keys set; every other byte (passwords included) is untouched."""
     text = raw.decode('utf-8')
@@ -561,17 +591,18 @@ def server_mods(bat):
     return mods
 
 
-def test_bat(raw):
-    """A copy of start-server.bat that uses the test config, the profile copy and the test addon."""
+def test_bat(raw, *, addon_only=False):
+    """Append the test addon; campaigns also select the disposable config and profile."""
     text = raw.decode('utf-8')
     mods = server_mods(raw)
     if TEST_MOD in mods:
         raise Refused('start-server.bat already lists the test addon')
-    for token in ('-config=serverDZ.cfg', '-profiles=profiles '):
+    for token in (() if addon_only else ('-config=serverDZ.cfg', '-profiles=profiles ')):
         if text.count(token) != 1:
             raise Refused('start-server.bat has an unexpected launch line')
-    text = text.replace('-config=serverDZ.cfg', '-config=' + CFG_COPY)
-    text = text.replace('-profiles=profiles ', '-profiles=' + PROFILE_COPY + ' ')
+    if not addon_only:
+        text = text.replace('-config=serverDZ.cfg', '-config=' + CFG_COPY)
+        text = text.replace('-profiles=profiles ', '-profiles=' + PROFILE_COPY + ' ')
     before = '"-mod=' + ';'.join(mods) + '"'
     if text.count(before) != 1:
         raise Refused('start-server.bat -mod list is not a single quoted option')
@@ -733,9 +764,26 @@ class WindowsHost:
                   "if (-not $p[0].CloseMainWindow()) { Write-Output 'HC close refused'; exit 2 }; "
                   "if (-not $p[0].WaitForExit(%d)) { Write-Output 'HC close timeout'; exit 2 }; "
                   "Write-Output 'HC stopped'" % (name, STOP_WAIT_SECONDS * 1000))
-        result = self.winproc.run('powershell', [ps_encoded(script)], attempts=1, timeout=STOP_WAIT_SECONDS + 60)
-        if result.returncode:
-            raise Refused('graceful close request for %s failed' % image)
+        # At most 3 * 300 s close calls + 2 * (10 s delay + 94 s state query) = 1108 s per image.
+        # state() uses winproc's bounded 3 * 30 s queries and two 2 s delays; shutdown confirms exits separately.
+        for attempt in range(STOP_ATTEMPTS):
+            if attempt:
+                self.sleep(STOP_RETRY_SECONDS)
+                try:
+                    if self.state(image) == 'gone':
+                        return  # The close succeeded but its interop reply was lost.
+                except InteropError:
+                    pass  # An unreadable state is not proof of exit; the close is safe to repeat.
+            try:
+                result = self.winproc.run('powershell', [ps_encoded(script)], attempts=1,
+                                          timeout=STOP_WAIT_SECONDS + 60)
+            except InteropError:
+                if attempt == STOP_ATTEMPTS - 1:
+                    raise
+                continue
+            if result.returncode:
+                raise Refused('graceful close request for %s failed' % image)
+            return
 
     def launch_server(self, server_root_win):
         script = ("$ErrorActionPreference='Stop'; Start-Process -FilePath " + ps_quote(server_root_win + '\\' + BAT_COPY)
@@ -751,7 +799,7 @@ class WindowsHost:
 
     def launch(self, script, images, what):
         """Start once. A lost interop reply (soak 178 attempt 4: the server was up, the client launch got no answer)
-        may hide a start that happened, so a retry only follows a check that none of the images is running."""
+        may hide a start that happened, so a retry only follows confirmation that every image is gone."""
         for attempt in range(LAUNCH_ATTEMPTS):
             if attempt and self.started(images, what):
                 return
@@ -766,17 +814,34 @@ class WindowsHost:
             raise Refused('%s start failed: Windows interop gave no answer %d times' % (what, LAUNCH_ATTEMPTS))
 
     def started(self, images, what):
-        """True once any image runs; False only when every image reads gone for the whole settle window."""
+        """Check for 30 s, extending unknown-at-deadline by at most 180 s of polling time.
+
+        Any running image succeeds. All gone at the initial deadline permits a retry; in the extra
+        window, require 30 s of all-gone readings after the last unknown. State query time is additional.
+        """
         deadline = self.clock() + LAUNCH_SETTLE_SECONDS
+        extra_deadline = None
+        gone_since = None
         while True:
             states = [self.state(image) for image in images]
             if 'running' in states:
                 return True
-            if self.clock() >= deadline:
-                if all(state == 'gone' for state in states):
+            now = self.clock()
+            all_gone = all(state == 'gone' for state in states)
+            if extra_deadline is None and now >= deadline:
+                if all_gone:
                     return False
-                raise Refused('cannot tell whether the %s started (process state unknown); '
-                              'check it by hand, then run restore' % what)
+                extra_deadline = now + LAUNCH_UNKNOWN_EXTRA_SECONDS
+            if extra_deadline is not None:
+                if now >= extra_deadline:
+                    raise Refused('cannot tell whether the %s started (process state unknown); '
+                                  'check it by hand, then run restore' % what)
+                if not all_gone:
+                    gone_since = None
+                elif gone_since is None:
+                    gone_since = now
+                elif now - gone_since >= LAUNCH_SETTLE_SECONDS:
+                    return False
             self.sleep(LAUNCH_POLL_SECONDS)
 
 
@@ -881,7 +946,7 @@ class Stager:
         target.write_bytes(after)
 
     # -- stage
-    def stage(self, addon_dir, step_script):
+    def stage(self, addon_dir, step_script, *, fresh_world_state=False, log=print):
         """addon_dir: built scratch @HollowCountryTest; step_script: the driver step file (dict)."""
         if self.load() is not None:
             raise Refused('a staged test profile exists; run restore first')
@@ -901,13 +966,32 @@ class Stager:
         self.state.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(self.state / 'last-run', ignore_errors=True)
         self.receipt = {'schema': 1, 'staged_at': time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime()),
-                        'roots': {k: str(v) for k, v in self.roots().items()}, 'created': [], 'edited': []}
+                        'roots': {k: str(v) for k, v in self.roots().items()}, 'created': [], 'edited': [],
+                        'fresh_world_state': fresh_world_state, 'skipped': []}
         self.save()
         # server side
         copy = self._created('server', PROFILE_COPY, True)
         copy.mkdir()
+
+        def ignore(directory, names):
+            skipped = []
+            for name in names:
+                relative = (Path(directory) / name).relative_to(profiles).as_posix()
+                if name.lower() == 'admin-tour.json':
+                    log('staged: skipped admin-tour.json')
+                elif fresh_world_state and relative.lower() in FRESH_WORLD_SKIP:
+                    log('staged: skipped ' + relative + ' reason=fresh_world_state')
+                else:
+                    continue
+                skipped.append(name)
+                self.receipt['skipped'].append(relative)
+            return skipped
+
         for folder in sorted(p for p in profiles.iterdir() if p.is_dir()):
-            shutil.copytree(folder, copy / folder.name, symlinks=True)
+            # Materialize links into the disposable copy; subsequent settings writes must never follow
+            # a copied link back into the source profile. ignore also runs inside linked directories.
+            shutil.copytree(folder, copy / folder.name, ignore=ignore)
+        self.save()
         settings = copy / 'HollowCountry/settings.json'
         settings.write_bytes(settings_with_fixtures(settings.read_bytes()))
         (copy / CELLAR_MARKER_REL).write_bytes(b'')
@@ -927,6 +1011,29 @@ class Stager:
         step.parent.mkdir(parents=True)
         step.write_text(json.dumps(step_script, indent=1) + '\n', encoding='utf-8')
         return self.summary()
+
+    def stage_server_addon(self, addon_dir):
+        """R3: append the signed test addon and enable smoke fixtures, with byte backups."""
+        if self.load() is not None:
+            raise Refused('a staged test profile exists; run restore first')
+        self.mission = self.mission_dir()
+        # Validate every collision before recording or creating any installed file.
+        for rel in (TEST_MOD, BAT_COPY):
+            if (self.server / rel).exists() or (self.server / rel).is_symlink():
+                raise Refused(rel + ' exists and is not ours; move it away first')
+        settings_rel = 'profiles/HollowCountry/settings.json'
+        settings = self.server / settings_rel
+        if not settings.is_file():
+            raise Refused('missing input: settings.json')
+        staged_settings = settings_with_smoke_fixtures(settings.read_bytes())
+        bat = test_bat((self.server / 'start-server.bat').read_bytes(), addon_only=True)
+        self.receipt = {'schema': 1, 'roots': {k: str(v) for k, v in self.roots().items()},
+                        'created': [], 'edited': []}
+        self.save()
+        self._write_new('server', BAT_COPY, bat)
+        shutil.copytree(addon_dir, self._created('server', TEST_MOD, True))
+        self._edit('server', 'start-server.bat', lambda raw: bat)
+        self._edit('server', settings_rel, lambda raw: staged_settings)
 
     def summary(self):
         rows = [('server', 'profile folders copied to ' + PROFILE_COPY + ' (smoke fixtures, cellar marker, initial-spawn marker)'),
@@ -962,14 +1069,22 @@ class Stager:
             target.write_bytes(original)
             if sha(target.read_bytes()) != row['sha_before']:
                 raise Refused('restored bytes do not verify')
+        incomplete = []
         for row in reversed(receipt['created']):
             if (row['root'], row['rel']) not in CREATED_ALLOWED:
                 raise Refused('receipt names a path restore does not own; refused')
             target = roots[row['root']] / row['rel']
-            if target.is_dir() and not target.is_symlink():
-                shutil.rmtree(target)
-            elif target.exists() or target.is_symlink():
-                target.unlink()
+            try:
+                if target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                elif target.exists() or target.is_symlink():
+                    target.unlink()
+                if target.exists() or target.is_symlink():
+                    incomplete.append(row['rel'])
+            except OSError:
+                incomplete.append(row['rel'])
+        if incomplete:
+            raise Refused('scripted restore incomplete path=' + ','.join(incomplete))
         folder = self.mission / 'hollow-country-gameplay/gear'  # only an empty folder staging made
         with contextlib.suppress(OSError):
             if folder.is_dir() and not any(folder.iterdir()):
@@ -981,16 +1096,23 @@ class Stager:
         return True
 
     def _keep_logs(self):
-        """Copy the run's RPT/ADM files out of the folders restore removes, so report can read them later."""
+        """Copy the run's RPT/ADM/log files (and the server minidump) out of the folders restore removes, so report can read them later."""
         roots = self.roots()
         keep = self.state / 'last-run'
+        keep.mkdir(parents=True, exist_ok=True)
+        (keep / 'staging.json').write_text(json.dumps({
+            'fresh_world_state': self.receipt.get('fresh_world_state', False),
+            'skipped': self.receipt.get('skipped', [])}, indent=1) + '\n', encoding='utf-8')
         for kind, rel in (('server', PROFILE_COPY), ('client', CLIENT_PROFILE)):
             source = roots[kind] / rel
             if not source.is_dir():
                 continue
             (keep / kind).mkdir(parents=True, exist_ok=True)
+            # The staged server profile is removed on restore, so keep its crash
+            # minidump too; the client folder is the operator's own profile.
+            suffixes = ('.rpt', '.adm', '.log', '.mdmp') if kind == 'server' else ('.rpt', '.adm', '.log')
             for path in sorted(source.glob('*')):
-                if path.is_file() and path.suffix.lower() in ('.rpt', '.adm', '.log'):
+                if path.is_file() and path.suffix.lower() in suffixes:
                     shutil.copyfile(path, keep / kind / path.name)
 
 
@@ -1078,9 +1200,11 @@ class Campaign:
     """The lead's run. Every process and clock interaction goes through host/clock so tests never start DayZ."""
 
     def __init__(self, stager, host, phases, *, addon_build, step_script, sleep=time.sleep, now=time.monotonic,
-                 log=print, win=default_win, selection=None):
+                 log=print, win=default_win, selection=None, fresh_world_state=False, min_duration_minutes=0):
         self.stager, self.host, self.phases, self.selection = stager, host, phases, selection
         self.addon_build, self.step_script = addon_build, step_script
+        self.fresh_world_state = fresh_world_state
+        self.min_duration_seconds = min_duration_minutes * 60
         self.sleep, self.now, self.log, self.win = sleep, now, log, win
 
     def preflight(self):
@@ -1152,6 +1276,16 @@ class Campaign:
         return found[-1] if found else None
 
     def run(self):
+        def terminate(signum, frame):
+            raise KeyboardInterrupt
+
+        previous = signal.signal(signal.SIGTERM, terminate)
+        try:
+            return self._run()
+        finally:
+            signal.signal(signal.SIGTERM, previous)
+
+    def _run(self):
         self.preflight()
         stager = self.stager
         driven = self.selection['phases'] if self.selection else PHASE_ORDER
@@ -1165,7 +1299,7 @@ class Campaign:
             require_dependency_parity(mod_names, stager.server, mod_paths, self.log)
             addon = self.addon_build()
             self.log('run: test addon built and signed')
-            stager.stage(addon, self.step_script)
+            stager.stage(addon, self.step_script, fresh_world_state=self.fresh_world_state, log=self.log)
             self.log('run: test profile staged')
             self.record_selection()  # after staging, which clears last-run
             server_win = self.win(stager.server)
@@ -1206,7 +1340,8 @@ class Campaign:
             self.log('run: client launched through the BattlEye launcher')
             client_dir = stager.client_parent / CLIENT_PROFILE
             follow = {'path': None, 'offset': 0, 'done': False, 'inert': False, 'steps': 0,
-                      'session': False, 'last_connect': 'no connect line', 'player': False}
+                      'done_at': None, 'session': False, 'last_connect': 'no connect line', 'player': False,
+                      'last_step': 'none', 'last_step_at': self.now()}
 
             def driver_progress():
                 path = self.newest(client_dir, '*.RPT')
@@ -1215,6 +1350,17 @@ class Campaign:
                 if follow['path'] != path:
                     follow.update(path=path, offset=0)
                 lines, follow['offset'] = tail_lines(path, follow['offset'])
+                from tools.release import client_compile_check
+                # Script logs can contain the error even when the RPT only shows a modal dialog.
+                if 'compile_scanner' not in follow:
+                    follow['compile_scanner'] = client_compile_check.Scanner()
+                compile_result = follow['compile_scanner'].scan(path)
+                if compile_result['compile_errors']:
+                    self.log(client_compile_check.verdict_line(compile_result))
+                    raise Refused('client compile check failed: compile_errors')
+                if compile_result['runtime_errors'] and not follow.get('runtime_logged'):
+                    self.log(client_compile_check.verdict_line(compile_result))
+                    follow['runtime_logged'] = True  # Verification still requires zero SCRIPT (E)/VMEs.
                 for line in lines:
                     trace = CONNECT_TRACE.search(line)
                     if trace:
@@ -1225,8 +1371,15 @@ class Campaign:
                         follow['inert'] = True
                     elif '[HC Driver] step=' in line:
                         follow['steps'] += 1
-                    elif '[HC Driver] done' in line:
-                        follow['done'] = True
+                        match = re.search(r'\[HC Driver\] step=([A-Za-z0-9_-]+)\b', line)
+                        follow['last_step'] = match.group(1) if match else 'none'
+                        follow['last_step_at'] = self.now()
+                    elif DRIVER_DONE.search(line):
+                        match = DRIVER_DONE.search(line)
+                        if match.group(1) == self.step_script.get('run_id', match.group(1)):
+                            follow['done'] = True
+                            if follow['done_at'] is None:
+                                follow['done_at'] = self.now()
                 return follow['done'] or follow['inert']
 
             def joined():
@@ -1252,11 +1405,45 @@ class Campaign:
                     raise Refused('client never joined: ' + follow['last_connect']) from None
                 raise
             self.log('run: client session started and server player connect confirmed')
+            phase_start = self.now()
             budget = int(total * 1.5) + JOIN_MINUTES
+            empty = {'since': None, 'confirmed_at': None}
+
+            def driver_finished_or_stalled():
+                if driver_progress():
+                    return True  # A final receipt keeps the existing completion/grace path.
+                path = self.newest(server_profile, 'DayZServer_x64_*.RPT')
+                if path is None:
+                    empty.update(since=None, confirmed_at=None)
+                    return False
+                if server_follow['path'] != path:
+                    server_follow.update(path=path, offset=0)
+                    empty.update(since=None, confirmed_at=None)
+                lines, server_follow['offset'] = tail_lines(path, server_follow['offset'])
+                for line in lines:
+                    if '[HC Perf]' in line:
+                        players = re.search(r'\bplayers_max=(\d+)\b', line)
+                        if players and int(players.group(1)) == 0:
+                            if empty['since'] is None:
+                                empty['since'] = self.now()
+                            empty['confirmed_at'] = self.now()
+                        else:
+                            empty.update(since=None, confirmed_at=None)
+                    elif SERVER_PLAYER_CONNECTED.search(line):
+                        empty.update(since=None, confirmed_at=None)
+                # Require zero-player samples spanning the full interval, not just an old zero sample.
+                quiet = self.now() - follow['last_step_at']
+                if (empty['since'] is not None and quiet >= DRIVER_STALL_MINUTES * 60
+                        and empty['confirmed_at'] - empty['since'] >= DRIVER_STALL_MINUTES * 60):
+                    self.log('run: driver stalled minutes=%g last_step=%s; idling to the minimum duration' %
+                             (quiet / 60, follow['last_step']))
+                    return True
+                return False
+
             try:
                 # The server too: a server crash mid-drive must end the run now, not after the whole budget
                 # (2026-11-23 soak 178: the server died 3 minutes in and the run waited an hour on the client).
-                self.wait_for('the driver to finish', budget, driver_progress, (SERVER_IMAGE, CLIENT_IMAGE))
+                self.wait_for('the driver to finish', budget, driver_finished_or_stalled, (SERVER_IMAGE, CLIENT_IMAGE))
             except Refused as error:
                 if str(error).startswith('timed out'):
                     self.log('run: driver did not finish in its budget; idling anyway (the report shows how far it got)')
@@ -1265,13 +1452,23 @@ class Campaign:
             if follow['inert']:
                 raise Refused('the client driver found no step file (inert); nothing was driven')
             self.log('run: driver steps seen=%d done=%s' % (follow['steps'], follow['done']))
-            end = self.now() + idle_minutes * 60
+            fallback_end = self.now() + idle_minutes * 60
+            minimum_end = phase_start + self.min_duration_seconds
             unknown = {SERVER_IMAGE: 0, CLIENT_IMAGE: 0}
-            while self.now() < end:
+            while True:
+                driver_progress()  # Completion can arrive after the initial driver budget expired.
+                end = max(minimum_end, follow['done_at'] + DRIVER_GRACE_SECONDS
+                          if follow['done_at'] is not None else fallback_end)
+                if self.now() >= end:
+                    break
                 for image in (SERVER_IMAGE, CLIENT_IMAGE):
                     unknown[image] = self.still_running(image, unknown[image], 'stopped during the idle phase')
-                self.sleep(min(POLL_SECONDS * 4, max(1, end - self.now())))
-            self.log('run: idle window of %d minutes complete' % idle_minutes)
+                self.sleep(min(POLL_SECONDS, end - self.now()))
+            if follow['done']:
+                self.log('run: driver complete reason=done_receipt grace=120 minimum_duration_s=%g' %
+                         self.min_duration_seconds)
+            else:
+                self.log('run: idle window of %d minutes complete' % idle_minutes)
         except BaseException as error:  # restore must always run; the error is re-raised below
             failure = error
         finally:
@@ -1391,6 +1588,8 @@ def report_rows(phases, legacy, release, errors=(), selection=None):
                 key = row['module'] + '/' + norm(row['feature'])
                 if row['status'] == 'ACTIVE':
                     result = 'active'
+                elif phases.get('reach', {}).get(key, {}).get('class') == 'diagnostic':
+                    result, seen = 'not run', 'diagnostic (zero allowed): ' + seen
                 elif row['status'] == 'NOT_APPLICABLE':
                     # Upgrade-only feature without a persisted candidate. Keep
                     # this visibly unexercised, never active or waived.
@@ -1409,7 +1608,7 @@ def report_rows(phases, legacy, release, errors=(), selection=None):
     return rows
 
 
-def render_report(rows, drivers, release_summary, selection=None):
+def render_report(rows, drivers, release_summary, selection=None, warnings=None):
     totals = {r: sum(1 for row in rows if row[3] == r) for r in RESULTS}
     lines = ['# Soak campaign report', '']
     if selection:
@@ -1424,6 +1623,8 @@ def render_report(rows, drivers, release_summary, selection=None):
                  totals['not run']), '']
     if release_summary:
         lines += ['activity_check --release: `%s`' % release_summary, '']
+    for warning in warnings or ():
+        lines += ['%s (warning only; never gates R3)' % warning, '']
     lines += ['| source | counter | phase | result | evidence |', '| --- | --- | --- | --- | --- |']
     order = {'zero': 0, 'active': 1, 'owner check': 2, 'friend playtest': 3, 'not run': 4}
     for kind, counter, phase, result, evidence in sorted(rows, key=lambda r: (order[r[3]], r[1], r[0])):
@@ -1433,14 +1634,126 @@ def render_report(rows, drivers, release_summary, selection=None):
     return '\n'.join(lines) + '\n', totals
 
 
+def ai_clear_evidence(server_rpt):
+    """Only known evidence grammars; retain duplicate despawns and associate by fixture site."""
+    from tools.release import rpt_summary
+    site = r"[a-zA-Z0-9_-]{1,96}"
+    patterns = [
+        r"\[HC Test\] fx_site_clear site=(?P<site>" + site + r") (?:kind=(?:zone|site) )?mode=(?:attributed|health) (?:start=1 reason=live-patrol-selected|kill=\d+ members_left=\d+ held_ms=\d+|result=(?:terminal|timeout|refused:[a-z-]+) kills=\d+ elapsed_s=\d+ last=[a-z-]+)",
+        r"\[HCX SitePatrol\] death_hold armed site=(?P<site>" + site + r") kills=\d+",
+        r"\[HCX SitePatrol\] death_hold_deferred reason=DEATH_HOLD_STALE site=(?P<site>" + site + r")",
+        r"\[HC Expansion AI\] site (?P<site>" + site + r") cleared-at=\d+ saved=(?:true|false|0|1)",
+        r"\[HC Expansion AI\] site (?P<site>" + site + r") despawned \(intact=(?:false|0)\)",
+        r"\[HC ZoneGuards\] zone=(?P<site>" + site + r") from=held to=abandoned",
+    ]
+    found, selected, counts = [], set(), {}
+    raw_lines = list(rpt_summary.lines(server_rpt))
+    begin = next((i for i, line in enumerate(raw_lines)
+                  if "[HC Test] fx_site_clear " in line and " start=1 " in line), 0)
+    for raw in raw_lines[begin:]:
+        if "[HC Fixture] cmd=fx_die " in raw and selected:
+            break
+        for index, pattern in enumerate(patterns):
+            match = re.search(pattern, raw)
+            if not match:
+                continue
+            ident = match['site']
+            if index == 0 and ident != 'none':
+                selected.add(ident)
+            if index == 5:
+                ident = 'zg-' + ident
+            found.append((ident, index, match[0]))
+            break
+    lines = [line for ident, _, line in found if ident in selected or ident == 'none']
+    for ident in sorted(selected):
+        counts[ident] = sum(1 for key, kind, _ in found if key == ident and kind == 4)
+    return lines, counts
+
+
+def ai_clear_mode_counters(server_rpt, *, excluded=False):
+    """Observed receipts by mode window, not per-mode deltas: HC Use totals are cumulative."""
+    from tools.release import rpt_summary
+    mode = None
+    observed = []
+    for raw in rpt_summary.lines(server_rpt):
+        if mode and "[HC Fixture] cmd=fx_die " in raw:
+            break
+        start = re.search(r"\[HC Test\] fx_site_clear site=[a-zA-Z0-9_-]{1,96} mode=(attributed|health) start=1 reason=live-patrol-selected", raw)
+        if start:
+            mode = start[1]
+        pattern = (r"\[HC Use\] module=(Infected[a-zA-Z]*|Hordes|HordeReinforce|NavInf) feature=([a-zA-Z0-9_-]{1,96}) count=(\d+)(?: fixture=\d+)?"
+                   if excluded else r"\[HC Use\] module=(SitePatrols|AISelfDefence) feature=(death-hold-armed|death-hold-released|death-hold-deferred|hit_reaction) count=(\d+)(?: fixture=\d+)?")
+        receipt = re.search(pattern, raw)
+        if mode and receipt:
+            observed.append((mode, receipt[1] + '/' + receipt[2], int(receipt[3]), receipt[0]))
+    return observed
+
+
+def ai_clear_report_lines(server_rpt):
+    evidence, counts = ai_clear_evidence(server_rpt)
+    if not evidence:
+        return []
+    lines = ['', '## ai_clear', '',
+             'Infected counters excluded: abandoned-zone StepOverrun spawns confound this phase.',
+             'BodyStories/body_observed excluded for police and zone sites.', '']
+    lines += ['    ' + line for line in evidence]
+    lines += ['', '| site | despawned lines | exactly one |', '| --- | --- | --- |']
+    lines += ['| %s | %d | %s |' % (site, count, 'PASS' if count == 1 else 'FAIL')
+              for site, count in counts.items()]
+    lines += ['', 'Counter receipts observed during each mode (cumulative, not attributable deltas):', '',
+              '| mode | counter | observed totals |', '| --- | --- | --- |']
+    receipts = ai_clear_mode_counters(server_rpt)
+    for mode in ('attributed', 'health'):
+        keys = sorted({key for observed_mode, key, _, _ in receipts if observed_mode == mode})
+        if not keys:
+            lines.append('| %s | no receipt observed | unproven |' % mode)
+        for key in keys:
+            values = [str(value) for observed_mode, counter, value, _ in receipts
+                      if observed_mode == mode and counter == key]
+            lines.append('| %s | %s | %s |' % (mode, key, ', '.join(values)))
+    lines += ['', 'Sparse HC Use receipts cannot establish absence; inspect native per-mode deltas.', '']
+    lines += ['    ' + receipt for _, _, _, receipt in receipts]
+    excluded = sorted({key for _, key, _, _ in ai_clear_mode_counters(server_rpt, excluded=True)})
+    lines += ['', 'Excluded observed infected counters: ' + (', '.join(excluded) or 'none observed') + '.']
+    return lines
+
+
+def admin_tour_failure(server_rpt):
+    """Return a fixed reason, never echo arbitrary server log contents."""
+    from tools.release import rpt_summary
+    for line in rpt_summary.lines(server_rpt):
+        if '[HC Tour] state=armed' in line or '[HC Tour] stop=' in line:
+            return 'admin_tour_detected: server armed or ran the admin teleport tour; no-teleport rule violated'
+    return None
+
+
 def build_report(phases, server_rpt, client_rpt, selection=None):
     legacy, release, errors = activity_results(server_rpt, client_rpt)
     rows = report_rows(phases, legacy, release, errors, selection)
+    from tools.release import client_compile_check
+    compile_result = client_compile_check.scan(client_rpt)
+    rows.append(('audit', 'client_compile', 'join',
+                 'active' if compile_result['passed'] else 'zero',
+                 client_compile_check.verdict_line(compile_result)))
+    # Runtime SCRIPT (E) no longer fails the compile row; keep the zero bar visible.
+    rows.append(('audit', 'client_script_errors', 'join',
+                 'zero' if compile_result.get('runtime_errors', 0) else 'active',
+                 'runtime_errors=%d' % compile_result.get('runtime_errors', 0)))
+    tour = admin_tour_failure(server_rpt)
+    rows.append(('audit', 'admin_tour', 'join', 'zero' if tour else 'active',
+                 tour or 'admin_tour_absent'))
     drivers = driver_lines(client_rpt) if client_rpt else []
     summary = None
     if release:
         summary = 'activity=%s count=%d' % (release['activity'], release['count'])
-    return render_report(rows, drivers, summary, selection)
+    from tools.release.rpt_summary import r2b_warnings
+    from tools.release.acceptance_targets import load_targets
+    warnings = r2b_warnings(server_rpt, load_targets()['perf_r2_max_ms'])
+    text, totals = render_report(rows, drivers, summary, selection, warnings)
+    evidence = ai_clear_report_lines(server_rpt)
+    if evidence:
+        text += "\n".join(evidence) + "\n"
+    return text, totals
 
 
 def last_run_logs(state=STATE):
@@ -1457,6 +1770,17 @@ def command_report(phases, state, out):
     marker = Path(state) / 'last-run' / SELECTION_FILE
     selection = json.loads(marker.read_text(encoding='utf-8')) if marker.is_file() else None
     text, totals = build_report(phases, server, client, selection)
+    staging = Path(state) / 'last-run' / 'staging.json'
+    if staging.is_file():
+        staged = json.loads(staging.read_text(encoding='utf-8'))
+        # Emit only the fixed owned paths, never arbitrary receipt strings.
+        skipped = [path for path in staged.get('skipped', [])
+                   if path.lower() in FRESH_WORLD_SKIP or path == 'HollowCountry/admin-tour.json']
+        text += '\nProfile: fresh-world-state=%s; skipped: %s.\n' % (
+            bool(staged.get('fresh_world_state')), ', '.join(skipped) or 'none present')
+        text += ('Retained world.json, custody, groups, recovery receipts and all other stores. '
+                 'The fresh option resets only director/situations, scene/story history and horde slots; '
+                 'each has an explicit fresh-start path.\n')
     (Path(state) / 'last-run' / 'report.md').write_text(text, encoding='utf-8')
     out.write(text)
     return 8 if totals['zero'] else 0
@@ -1480,9 +1804,12 @@ def _campaign_driver_plan(route):
         tokens = index.setdefault(phase, {})
         for step in phase_steps:
             token = driver_script.step_token(step, notes)
+            choice = notes.get(step['id'], '') if phase == 'ai_clear' else ''
             step['id'] = 's%02d' % (len(steps) + 1)
             steps.append(step)
             tokens.setdefault(token, []).append(step['id'])
+            if choice:
+                tokens.setdefault('choice:' + choice, []).append(step['id'])
             if step['kind'] == 'admin' and step['cmd'].startswith('fx_'):
                 tokens.setdefault('fixture:' + step['cmd'], []).append(step['id'])
     digest = hashlib.sha256(json.dumps(steps, sort_keys=True).encode('utf-8')).hexdigest()
@@ -1545,6 +1872,8 @@ def plan_text(phases, root=ROOT):
     problems += ['unreached counters: %d' % unreached] if unreached else []
     out += ['', 'would stage (copies and new files; the real profile folders are never edited):']
     out += ['  [%s] %s' % row for row in Stager('x', None).summary()]
+    out.append('  always omit admin-tour.json; --fresh-world-state also omits: ' + ', '.join(FRESH_WORLD_STORES))
+    out.append('  fresh stores include .tmp/.bak; retain world.json, custody, groups and recovery receipts')
     out.append('  receipt with byte backups; restore puts every byte back and is a no-op when nothing is staged')
     return out, problems
 
@@ -1584,12 +1913,18 @@ def main(argv=None, *, host=None, out=None):
     parser.add_argument('--client-root', default=None, help='WSL path of the DayZ client install (default: discover)')
     parser.add_argument('--state-dir', type=Path, default=STATE)
     parser.add_argument('--phases', type=Path, default=PHASES_FILE)
+    parser.add_argument('--fresh-world-state', action='store_true',
+                        help='omit director/situation, scene/story and horde stores from the copy only')
+    parser.add_argument('--min-duration-minutes', type=float, default=0,
+                        help='minimum campaign duration after join, including driver time (R3: 30)')
     parser.add_argument('--yes', action='store_true', help='run only: the lead confirms the owner is not playing')
     parser.add_argument('--changed', metavar='REF', help='targeted: counters of the mods/**/*.c files changed since REF')
     parser.add_argument('--modules', default='', help='targeted: comma-separated modules to drive')
     parser.add_argument('--only-phases', default='', help='targeted: comma-separated phases to drive')
     args = parser.parse_args(argv)
     try:
+        if not 0 <= args.min_duration_minutes < float('inf'):
+            raise Refused('--min-duration-minutes must be finite and nonnegative')
         phases = load_phases(args.phases)
         listed = lambda text: [x.strip() for x in text.split(',') if x.strip()]
         selection = select_targets(phases, changed=changed_files(args.changed) if args.changed else None,
@@ -1625,14 +1960,16 @@ def main(argv=None, *, host=None, out=None):
             with host_lock('soak_campaign'):
                 require_processes_stopped(host, 'stage')
                 addon = Path(test_addon.build()['path'])
-                for line in stager.stage(addon, script):
+                for line in stager.stage(addon, script, fresh_world_state=args.fresh_world_state,
+                                         log=lambda text: print(text, file=out)):
                     print('staged [%s] %s' % line, file=out)
             return 0
         if not args.yes:
-            raise Refused('run is lead-only and idles at least %d minutes; pass --yes' % (
-                selection['idle_minutes'] if selection else phases['min_idle_minutes']))
+            raise Refused('run is lead-only; pass --yes')
         with host_lock('soak_campaign'):
             campaign = Campaign(stager, host, phases, step_script=script, selection=selection,
+                                fresh_world_state=args.fresh_world_state,
+                                min_duration_minutes=args.min_duration_minutes,
                                 addon_build=lambda: Path(test_addon.build()['path']),
                                 log=lambda text: print(text, file=out, flush=True))
             campaign.run()

@@ -6,7 +6,7 @@
 //            (radians per tick per :30); :1458 Human.GetInputController; Object.c:305
 //            GetOrientation (yaw degrees). The local player's own controller is the only one used;
 //            collisions stay engine-owned. HCDriverMovement applies the calibrated variant at CommandHandler;
-//            navigation uses the measured camera frame and angle sign, with no aim feedback.
+//            navigation uses the measured frame and angle scale, with no aim feedback.
 //  actions   4_World/Classes/UserActionsComponent/ActionManagerClient.c:804 PerformActionStart
 //            (public), :1335 SetIgnoreAutomaticInputEnd, :286 EndActionInput;
 //            ActionManagerBase.c:91 GetRunningAction, :214 static GetAction(typename);
@@ -33,12 +33,21 @@ class HCDriverWalker
     protected int m_Sidesteps;
     protected float m_SideLeft;
     protected float m_SideSign = 1.0;
+    protected float m_RecoveryAt;
     protected string m_Detail;
     // Route mode: after HANDOVER_SECONDS without progress the walker flags m_Stuck and keeps going;
     // the route's stuck ladder (HCDriverRoute) decides what to do. Begin turns it off.
     static const float HANDOVER_SECONDS = 8.0;
     protected bool m_Handover;
     protected bool m_Stuck;
+    protected bool m_LongLeg;
+    protected bool m_LegMeasured;
+    protected bool m_FrameSampling;
+    protected int m_FrameSince;
+    protected vector m_FrameStart;
+    protected float m_FrameWant;
+    protected float m_FrameError;
+    protected int m_FrameBad;
 
     bool IsActive()
     {
@@ -63,11 +72,23 @@ class HCDriverWalker
         m_Best = 1000000;
         m_NoProgress = 0;
         m_Sidesteps = 0;
+        m_RecoveryAt = 1000000;
         m_SideLeft = 0;
         m_SideSign = 1.0;
         m_Detail = "";
         m_Handover = false;
         m_Stuck = false;
+        m_LongLeg = false;
+        m_LegMeasured = false;
+        Pause();
+    }
+
+    // Hold preserves navigation and progress timers but discards interrupted motion samples.
+    void Pause()
+    {
+        HCDriverMovement.Stop();
+        m_FrameSampling = false;
+        m_FrameBad = 0;
     }
 
     void HandOverStuck()
@@ -104,10 +125,33 @@ class HCDriverWalker
         input.OverrideAimChangeX(HumanInputControllerOverrideType.DISABLED, 0);
     }
 
+    // Native 3_Game/Entities/Object.c:314 GetDirection is the model's world direction.
+    static float BodyYaw(PlayerBase player)
+    {
+        vector body = player.GetDirection();
+        return Math.Atan2(body[0], body[2]) * Math.RAD2DEG;
+    }
+
     static float CameraYaw()
     {
         vector facing = GetGame().GetCurrentCameraDirection();
         return Math.Atan2(facing[0], facing[2]) * Math.RAD2DEG;
+    }
+
+    // Calibration selects body yaw plus its measured travel offset. The legacy heading
+    // option reads human.c:28 radians; vanilla negates it (CrossHairSelector.c:247).
+    // Body direction is Object.c:314; render-camera yaw is diagnostic only.
+    static float MovementFrame(PlayerBase player)
+    {
+#ifndef SERVER
+        if (HCDriverMovement.HeadingFrame && player.GetInputController())
+        {
+            return player.GetInputController().GetHeadingAngle() * -Math.RAD2DEG;
+        }
+        return BodyYaw(player);
+#else
+        return 0;
+#endif
     }
 
     static string XZ(vector pos)
@@ -131,10 +175,10 @@ class HCDriverWalker
     int Update(PlayerBase player, float dt)
     {
         if (!m_Active) { return HCDriverResult.OK; }
-        if (!player || !player.IsAlive() || player.IsUnconscious())
+        if (!player || !player.IsAlive())
         {
             Release(player);
-            m_Detail = "player-unavailable";
+            m_Detail = "player-dead";
             return HCDriverResult.REFUSED;
         }
         HumanInputController input = player.GetInputController();
@@ -161,7 +205,8 @@ class HCDriverWalker
             m_Detail = "route-timeout remaining_m=" + Math.Round(dist).ToString();
             return HCDriverResult.TIMEOUT;
         }
-        // Stuck handling: 20 s without 1 m of progress = a sidestep, twice, then timeout.
+        // Walk recovery: 8 s without 1 m progress; right, left, back, then timeout.
+        // Ten metres of fresh progress resets the ladder, as in route mode.
         if (dist < m_Best - 1.0)
         {
             m_Best = dist;
@@ -177,17 +222,25 @@ class HCDriverWalker
             m_NoProgress = 0;
             m_Best = dist;
         }
-        if (m_NoProgress >= 20.0)
+        if (!m_Handover && m_NoProgress >= HCDriverWalker.HANDOVER_SECONDS)
         {
-            if (m_Sidesteps >= 2)
+            if (dist < m_RecoveryAt - 10.0) { m_Sidesteps = 0; }
+            m_RecoveryAt = dist;
+            if (m_Sidesteps >= 3)
             {
                 Release(player);
-                m_Detail = "stuck sidesteps=2 remaining_m=" + Math.Round(dist).ToString();
+                m_Detail = "stuck-exhausted rungs=3 remaining_m=" + Math.Round(dist).ToString();
                 return HCDriverResult.TIMEOUT;
             }
             m_Sidesteps = m_Sidesteps + 1;
             m_SideLeft = 2.0;
-            m_SideSign = -m_SideSign;
+            m_SideSign = 0.5;
+            if (m_Sidesteps == 2) { m_SideSign = -0.5; }
+            if (m_Sidesteps == 3) { m_SideSign = 2.0; }
+            string maneuver = "side-right";
+            if (m_Sidesteps == 2) { maneuver = "side-left"; }
+            if (m_Sidesteps == 3) { maneuver = "back-up"; }
+            Print("[HC Driver] step=" + HCDriverMovement.StepLabel + " stuck rung=" + m_Sidesteps.ToString() + " maneuver=" + maneuver);
             m_NoProgress = 0;
             m_Best = dist;
         }
@@ -203,18 +256,76 @@ class HCDriverWalker
             m_Detail = "not-command-move id=" + HCDriverMovement.CommandId.ToString();
             return HCDriverResult.REFUSED;
         }
-        // Use the camera/input frame measured at calibration, never body-yaw aim feedback.
+        // Use the same heading/camera frame selected by calibration.
         float want = Math.Atan2(dx, dz) * Math.RAD2DEG;
-        float frame = HCDriverWalker.CameraYaw() + HCDriverMovement.HeadingOffset;
+        float frame = HCDriverWalker.MovementFrame(player) + HCDriverMovement.HeadingOffset;
         float diff = HCDriverWalker.Wrap180(want - frame);
         if (m_SideLeft > 0)
         {
             m_SideLeft = m_SideLeft - dt;
             diff = HCDriverWalker.Wrap180(diff + 90.0 * m_SideSign);
         }
-        HCDriverMovement.Request(m_Speed, diff * HCDriverMovement.AngleSign);
+        float angle = Math.Clamp(diff / HCDriverMovement.AngleScale, -180.0, 180.0);
+        if (!m_LegMeasured) { m_LongLeg = dist > 15.0; m_LegMeasured = true; }
+        if (m_LongLeg && m_SideLeft <= 0)
+        {
+            float oldOffset = HCDriverMovement.HeadingOffset;
+            ObserveFrame(pos, HCDriverWalker.Wrap180(frame + angle * HCDriverMovement.AngleScale));
+            // Apply a corrected offset to this frame's command as well.
+            diff = HCDriverWalker.Wrap180(diff - HCDriverWalker.Wrap180(HCDriverMovement.HeadingOffset - oldOffset));
+            angle = Math.Clamp(diff / HCDriverMovement.AngleScale, -180.0, 180.0);
+        }
+        else { m_FrameSampling = false; m_FrameBad = 0; }
+        float recoverySpeed = m_Speed;
+        if (m_SideLeft > 0)
+        {
+            recoverySpeed = 2.0;
+            if (m_Sidesteps == 3) { recoverySpeed = 1.0; }
+        }
+        HCDriverMovement.Request(recoverySpeed, angle);
         return HCDriverResult.RUNNING;
     }
+    // Position-only feedback: a 3.5-second window of steady commands. Turns, holds,
+    // obstacles (<3 m displacement) and recovery maneuvers invalidate the window.
+    // Native 3_Game/Entities/Object.c:287 GetPosition; 1_Core/proto/EnMath.c:540 Clamp;
+    // 3_Game/Global/Game.c:1535 GetTime. No body/heading readout estimates actual travel.
+    protected void ObserveFrame(vector pos, float commanded)
+    {
+        int now = GetGame().GetTime();
+        if (!m_FrameSampling)
+        {
+            m_FrameStart = pos;
+            m_FrameWant = commanded;
+            m_FrameSince = now;
+            m_FrameSampling = true;
+            return;
+        }
+        // A long hitch cannot turn an old position into a valid 3-5 s observation.
+        if (now - m_FrameSince > 5000 || Math.AbsFloat(Wrap180(commanded - m_FrameWant)) > 10.0)
+        {
+            m_FrameSampling = false;
+            m_FrameBad = 0;
+            return;
+        }
+        if (now - m_FrameSince < 3500) { return; }
+        vector travelled = pos - m_FrameStart;
+        m_FrameSampling = false;
+        if (FlatLength(travelled) < 3.0) { m_FrameBad = 0; return; }
+        float actual = Math.Atan2(travelled[0], travelled[2]) * Math.RAD2DEG;
+        float error = Wrap180(actual - m_FrameWant);
+        if (Math.AbsFloat(error) <= 20.0) { m_FrameBad = 0; return; }
+        if (m_FrameBad > 0 && error * m_FrameError < 0) { m_FrameBad = 0; }
+        m_FrameBad++;
+        m_FrameError = error;
+        if (m_FrameBad < 2) { return; }
+        if (now - HCDriverMovement.LastFrameCorrection < 5000) { return; }
+        float correction = Math.Clamp(error, -30.0, 30.0);
+        HCDriverMovement.HeadingOffset = Wrap180(HCDriverMovement.HeadingOffset + correction);
+        HCDriverMovement.LastFrameCorrection = now;
+        m_FrameBad = 0;
+        Print("[HC Driver] frame_correct step=" + HCDriverMovement.StepLabel + " delta=" + correction.ToString() + " offset=" + HCDriverMovement.HeadingOffset.ToString());
+    }
+
 }
 
 class HCDriverActions
@@ -295,6 +406,16 @@ class HCDriverActions
     protected ActionManagerClient Manager(PlayerBase player)
     {
         return ActionManagerClient.Cast(player.GetActionManager());
+    }
+
+    // Release action input during a temporary hold without changing the step's phase.
+    void SuspendInput(PlayerBase player)
+    {
+        if (!player) { return; }
+        ActionManagerClient manager = Manager(player);
+        if (!manager) { return; }
+        manager.SetIgnoreAutomaticInputEnd(false);
+        if (manager.GetRunningAction()) { manager.EndActionInput(); }
     }
 
     // Ends whatever this step started; safe to call at any time.
@@ -474,7 +595,7 @@ class HCDriverActions
     // One call per frame; returns RUNNING until the step has a final result.
     int Tick(PlayerBase player, float dt, HCDriverWalker walker)
     {
-        if (!player || !player.IsAlive() || player.IsUnconscious()) { return Finish(HCDriverResult.REFUSED, "player-unavailable"); }
+        if (!player || !player.IsAlive()) { return Finish(HCDriverResult.REFUSED, "player-dead"); }
         ActionManagerClient manager = Manager(player);
         if (!manager) { return Finish(HCDriverResult.UNSUPPORTED, "no-client-action-manager"); }
         m_Dt = dt;
@@ -516,7 +637,10 @@ class HCDriverActions
         ItemBase held = player.GetItemInHands();
         if (held)
         {
-            if (!player.PredictiveSwapEntities(held, item) && ScriptInputUserData.CanStoreInputUserData())
+            // Man.c:452 SwapEntitiesImpl raises Error() when the swap is not allowed; check first
+            // (Inventory.c:630) so a blocked swap stows the held item instead (soak 202: 12 VMEs).
+            if (GameInventory.CanSwapEntitiesEx(held, item) && player.PredictiveSwapEntities(held, item)) { return; }
+            if (ScriptInputUserData.CanStoreInputUserData())
             {
                 player.PredictiveTakeEntityToInventory(FindInventoryLocationType.ANY, held);
             }

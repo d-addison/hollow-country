@@ -95,7 +95,8 @@ class ReleaseGateTests(unittest.TestCase):
         for output, accepted in [('compile_gate: PASS status=timeout', False),
                                   ('compile_gate: FAIL status=mission-loaded-runtime-json', False),
                                   ('compile_gate: PASS status=mission-loaded-runtime-json', True)]:
-            with patch.object(gate, 'command', return_value=output):
+            with patch.object(gate, 'command', return_value=output), patch(
+                    'tools.release.dayz_update.build_check', return_value=('pass', 'synthetic manifests')):
                 if accepted:
                     steps.compile()
                 else:
@@ -121,10 +122,10 @@ class ReleaseGateTests(unittest.TestCase):
         args = self.args()
         steps = gate.NativeSteps(args, self.targets, self.entries)
         steps.rpt, steps.client_rpt = Path('server.RPT'), Path('client.RPT')
-        with patch.object(gate, 'capture') as call:
+        with patch.object(gate.activity_check, 'scan_release', return_value={'features': [], 'count': 0}) as scan, patch.object(gate.activity_check, 'print_result'):
             steps.activity()
-        self.assertIn('--release', call.call_args.args[1])
-        self.assertEqual(call.call_args.kwargs, dict(targets=self.targets, entries=self.entries))
+        scan.assert_called_once_with(steps.rpt, client_rpt=steps.client_rpt,
+                                     targets=self.targets, entries=self.entries, evidence=None)
 
     def test_release_activity_requires_candidate_client_signal(self):
         entries = [dict(module='Core', feature='candidate_signal', release_smoke=True)]
@@ -135,7 +136,7 @@ class ReleaseGateTests(unittest.TestCase):
             signal = '[HC Use] module=Core feature=candidate_signal count=1\n'
             steps.rpt.write_text('[HC Ready] module=Core enabled=true ready=true\n' + signal)
             steps.client_rpt.write_text('')
-            with self.assertRaisesRegex(gate.Refused, 'tool failed'):
+            with self.assertRaisesRegex(gate.Refused, 'activity=inert'):
                 steps.activity()
             steps.client_rpt.write_text(signal)
             steps.activity()
@@ -148,7 +149,7 @@ class ReleaseGateTests(unittest.TestCase):
                 with self.assertRaisesRegex(gate.Refused, 'R2'):
                     gate.audit(rpt)
             for line in ('SCRIPT    (E): error', 'VME', '[HC SelfTest] name=x pass=false',
-                         'store quarantined', "Can't load texture"):
+                         '[HC Ecology] migration quarantine in place', "Cannot load texture 'HollowCountry\\missing.paa'"):
                 rpt.write_text(line + '\n')
                 with self.assertRaises(gate.Refused):
                     gate.audit(rpt, client=True)
@@ -201,15 +202,16 @@ class ReleaseGateTests(unittest.TestCase):
             rpt = Path(temp) / 'upgrade.RPT'
             rpt.write_text(header)
             gate.audit(rpt, startup_only=True, targets=TARGETS)
+            unmeasured = dict(TARGETS, rpt_category_ceilings={**TARGETS['rpt_category_ceilings'], '15': None})
             with self.assertRaisesRegex(gate.Refused, 'ceiling unavailable'):
-                gate.audit(rpt, targets=TARGETS)
+                gate.audit(rpt, targets=unmeasured)
 
             rpt.write_text(header + 'Unknown synthetic diagnostic\n')
             gate.audit(rpt, startup_only=True, targets=TARGETS)
             with self.assertRaisesRegex(gate.Refused, 'R3 incomplete RPT census'):
                 gate.audit(rpt, targets=TARGETS)
 
-            for line in ('SCRIPT (E): synthetic', 'VME', 'store quarantined',
+            for line in ('SCRIPT (E): synthetic', 'VME', '[HC Ecology] migration quarantine in place',
                          '[HC SelfTest] name=x pass=false',
                          '[HC Ready] module=Core enabled=true ready=false'):
                 with self.subTest(line=line):
@@ -242,16 +244,22 @@ class ReleaseGateTests(unittest.TestCase):
                     gate.audit(rpt)
 
     def test_soak_duration_comes_from_targets(self):
-        steps = gate.NativeSteps(self.args(client_profiles=Path('client'), bundle=Path('bundle')))
-        with patch.object(steps, 'install'), patch.object(steps, 'boot') as boot, patch.object(gate, 'emit'):
-            steps.soak()
-        boot.assert_called_once_with(Path('bundle'), TARGETS['soak_minutes'])
+        for mode in ({}, dict(client_mode='human')):
+            with self.subTest(mode=mode):
+                steps = gate.NativeSteps(self.args(client_profiles=Path('client'), bundle=Path('bundle'), **mode))
+                with patch.object(steps, 'install'), patch.object(steps, 'boot') as boot, \
+                        patch.object(steps, 'prepare_scripted') as prepare, patch.object(gate, 'emit'):
+                    steps.soak()
+                boot.assert_called_once_with(Path('bundle'), TARGETS['soak_minutes'])
+                prepare.assert_not_called()
+                self.assertIsNone(steps.scripted)
+                self.assertNotIn('staged_settings', steps.evidence)
 
     def test_error_limits_come_from_targets(self):
         cases = [('SCRIPT (E): synthetic', 'max_script_errors', False),
                  ('VME', 'max_vme_server', False),
                  ('VME', 'client_max_vme', True),
-                 ('missing texture', 'client_max_missing_textures', True)]
+                 ("Cannot load texture 'HollowCountry\\missing.paa'", 'client_max_missing_textures', True)]
         with tempfile.TemporaryDirectory() as temp:
             rpt = Path(temp) / 'test.RPT'
             header = '12:00:00 Player connect enabled\n12:00:00 [CE][Hive] :: Init sequence finished\n12:00:01 [HC Ready] module=Core enabled=true ready=true\n'
@@ -303,12 +311,17 @@ class ReleaseGateTests(unittest.TestCase):
         args = self.args(previous_bundle=Path('old'), bundle=Path('new'))
         steps = gate.NativeSteps(args)
         calls = Mock()
-        steps.install, steps.boot, steps.stop = calls.install, calls.boot, calls.stop
-        steps.upgrade()
+        steps.install, steps.boot, steps.stop_server = calls.install, calls.boot, calls.stop
+        steps.baseline_world = calls.baseline_world
+        calls.baseline_world.return_value = SimpleNamespace(is_dir=lambda: True,
+            rglob=lambda pattern: [SimpleNamespace(is_file=lambda: True)])
+        steps.boot_rpt = Path("fake.RPT")
+        with patch.object(gate, "post_stop_check"):
+            steps.upgrade()
         upgrade_minutes = calls.boot.call_args_list[0].args[1]
         self.assertGreater(upgrade_minutes, 0)
         self.assertEqual(calls.mock_calls, [
-            unittest.mock.call.install(Path('old')),
+            unittest.mock.call.install(Path('old')), unittest.mock.call.baseline_world(),
             unittest.mock.call.boot(Path('old'), upgrade_minutes, startup_only=True),
             unittest.mock.call.stop(), unittest.mock.call.install(Path('new')),
             unittest.mock.call.boot(Path('new'), upgrade_minutes, startup_only=True), unittest.mock.call.stop()])
@@ -326,7 +339,9 @@ class ReleaseGateTests(unittest.TestCase):
                     steps.upgrade()
                 steps.boot.assert_not_called()
 
-    def test_client_smoke_waits_for_all_mapped_positive_features(self):
+    @patch.object(gate.client_compile_check, 'scan', return_value=dict(
+        passed=True, reason='clean', logs=1, errors=0, complete=True))
+    def test_client_smoke_waits_for_all_mapped_positive_features(self, compile_scan):
         mappings = [f'{category}=Core/{category}' for category in gate.CATEGORIES]
         args = self.args(smoke_use=mappings, client_timeout=10)
         steps = gate.NativeSteps(args, self.targets, self.entries)
@@ -336,6 +351,7 @@ class ReleaseGateTests(unittest.TestCase):
         with patch.object(gate, 'audit'), patch.object(gate, 'emit'), \
                 patch.object(gate.activity_check, 'scan', return_value={'features': rows}) as scan:
             steps.client()
+        self.assertEqual(compile_scan.call_count, 2)
         scan.assert_called_once_with(steps.rpt, client_rpt=steps.client_rpt, entries=self.entries)
         rows[0]['value'] = 0
         with patch.object(gate, 'audit'), patch.object(gate, 'emit'), \
@@ -389,9 +405,10 @@ class ReleaseGateTests(unittest.TestCase):
             profiles.mkdir()
             staged.mkdir()
             steps = gate.NativeSteps(self.args(client_mode='scripted', bundle=Path('bundle'), profiles=profiles))
-            client = Mock(profile=staged)
+            client = Mock(profile=staged, build_hash="b" * 64)
             order = []
             client.stage.side_effect = lambda: order.append('stage')
+            client.stage_server.side_effect = lambda: order.append('server-stage')
             client.start.side_effect = lambda *a: order.append('start')
             client.require_launched.side_effect = lambda: order.append('launched')
 
@@ -403,7 +420,9 @@ class ReleaseGateTests(unittest.TestCase):
                     patch.object(steps, 'install', side_effect=lambda b: order.append('install')), \
                     patch.object(steps, 'boot', side_effect=boot), patch.object(gate, 'emit') as emit:
                 steps.soak()
-            self.assertEqual(order, ['stage', 'install', 'start', 'boot', 'launched'])
+            self.assertEqual(order, ['stage', 'install', 'server-stage', 'start', 'boot', 'launched'])
+            self.assertEqual(steps.evidence, dict(server='candidate+test_addon', staged_settings='EnableSmokeFixtures',
+                                                 test_addon_sha256='b' * 64))
             self.assertEqual(steps.client_rpt, staged / 'DayZ_x64_fresh.RPT')
             emit.assert_called_once_with(gate.SCRIPTED_CHECKLIST)
             self.assertNotIn('tester', gate.SCRIPTED_CHECKLIST.lower())
@@ -412,7 +431,7 @@ class ReleaseGateTests(unittest.TestCase):
         steps = gate.NativeSteps(self.args())
         order = []
         steps.scripted = Mock()
-        steps.scripted.stop.side_effect = lambda: order.append('client')
+        steps.scripted.stop.side_effect = lambda **kw: order.append('client')
         with patch.object(steps, 'stop_server', side_effect=lambda: order.append('server')):
             steps.stop()
         self.assertEqual(order, ['client', 'server'])
@@ -432,6 +451,14 @@ class ReleaseGateTests(unittest.TestCase):
         self.assertEqual((scripted['client_mode'], scripted['client']), ('scripted', 'scripted client'))
         self.assertNotIn('tester', json.dumps(scripted))
         self.assertEqual((human['client_mode'], human['client']), ('human', 'one tester'))
+
+    def test_verdict_serializes_staged_settings_evidence(self):
+        steps = Mock(evidence=dict(server='candidate+test_addon',
+                                   staged_settings='EnableSmokeFixtures'))
+        with patch.object(gate, 'host_lock', return_value=contextlib.nullcontext()):
+            result = gate.run_gate(self.args(client_mode='scripted'), steps)
+        verdict = json.loads(json.dumps(result))
+        self.assertEqual(verdict['staged_settings'], 'EnableSmokeFixtures')
 
     def test_client_mode_defaults_to_scripted(self):
         seen = {}
@@ -619,6 +646,7 @@ class ScriptedClientTests(unittest.TestCase):
         self.host = Mock()
         self.host.state.return_value = 'gone'
         self.campaign = SimpleNamespace(
+            Stager=__import__('tools.testing.soak_campaign', fromlist=['Stager']).Stager,
             TEST_MOD='@HollowCountryTest', STEP_REL='HollowCountry/acceptance/client_driver.json',
             CONNECT_ENABLED='Player connect enabled', LAUNCHER_IMAGE='DayZ_BE.exe', CLIENT_IMAGE='DayZ_x64.exe',
             Refused=type('SoakRefused', (ValueError,), {}),
@@ -627,7 +655,7 @@ class ScriptedClientTests(unittest.TestCase):
             require_dependency_parity=Mock(),
             client_arguments=lambda mods, profile: ['-mod=' + ';'.join(mods), '-profiles=' + profile],
             tail_lines=lambda path, offset: (Path(path).read_text().splitlines(), 1))
-        addon = SimpleNamespace(build=Mock(return_value=dict(path=str(self.built))))
+        addon = SimpleNamespace(build=Mock(return_value=dict(path=str(self.built), sha256='a' * 64)))
         self.client = gate.ScriptedClient(self.server, base / 'DayZ', host=self.host, campaign=self.campaign,
                                           addon=addon, win=str, poll=0)
 
@@ -636,17 +664,39 @@ class ScriptedClientTests(unittest.TestCase):
             self.client.stage()
         folder = self.server.parent / gate.SCRIPTED_FOLDER
         script = json.loads((folder / 'profile' / self.campaign.STEP_REL).read_text())
-        kinds = [step['kind'] for step in script['steps']]
         self.assertEqual([step.get('zone') for step in script['steps'] if step['kind'] == 'enter'],
                          ['site', 'mission'])
         self.assertEqual([step['name'] for step in script['steps'] if step['kind'] == 'menu'],
                          ['map', 'inventory', 'admin'])
-        self.assertNotIn('admin', kinds)  # no server command; the R3 route is player input only
+        self.assertEqual([step['cmd'] for step in script['steps'] if step['kind'] == 'admin'],
+                         ['fx_food', 'fx_ce_gun'])
         self.assertTrue((folder / '@HollowCountryTest/addons/test.pbo').is_file())
-        self.assertTrue(self.client.arguments[0].endswith(str(folder / '@HollowCountryTest')))
-        self.campaign.require_dependency_parity.assert_called_once()
+        self.assertIsNone(self.client.arguments)  # resolve candidate dependencies only after install
         self.client.restore()
         self.assertFalse(folder.exists())
+
+    def test_server_staging_recovers_marked_leftovers_and_restores_candidate(self):
+        mission = self.server / 'mpmissions/dayzOffline.chernarusplus'
+        mission.mkdir(parents=True)
+        (mission / 'cfggameplay.json').write_text('{}')
+        (self.server / 'start-server.bat').write_bytes(b'launch "-mod=@CF;@HollowCountry"\r\n')
+        (self.server / 'serverDZ.cfg').write_bytes(b'candidate cfg')
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        settings.parent.mkdir(parents=True)
+        settings.write_bytes(b'{ \"EnableSmokeFixtures\": false, \"Keep\": 7 }\r\n')
+        before = {p.relative_to(self.server): p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
+        with patch.object(gate, 'emit'):
+            self.client.stage()
+            self.client.stage_server()
+            self.assertEqual(self.client.build_hash, 'a' * 64)
+            self.assertIn('@HollowCountryTest', self.client.arguments[0])
+            self.client.stage()  # marker + receipt: restore before staging again
+            self.assertEqual((self.server / 'start-server.bat').read_bytes(), before[Path('start-server.bat')])
+            self.client.stage_server()
+            self.client.restore()
+        after = {p.relative_to(self.server): p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
+        self.assertEqual(before, after)
+        self.assertEqual(self.campaign.require_dependency_parity.call_count, 2)
 
     def test_stage_refuses_a_folder_that_is_not_ours(self):
         (self.server.parent / gate.SCRIPTED_FOLDER).mkdir()
@@ -701,3 +751,47 @@ class ScriptedClientTests(unittest.TestCase):
         self.client.error = None
         with self.assertRaisesRegex(gate.Refused, 'never launched'):
             self.client.require_launched()
+
+
+class UpgradeWorldTests(unittest.TestCase):
+    def test_preserves_every_world_byte_in_timestamped_sibling(self):
+        from tests.unit.test_soak_campaign import make_server
+        with tempfile.TemporaryDirectory() as tmp:
+            server = make_server(Path(tmp))
+            mission = server / 'mpmissions/dayzOffline.chernarusplus'
+            world = mission / 'storage_1'
+            (world / 'nested').mkdir(parents=True)
+            (world / 'nested/data.bin').write_bytes(b'world bytes')
+            steps = gate.NativeSteps(SimpleNamespace(server_root=str(server)))
+            with patch('tools.testing.soak_campaign.default_linux', side_effect=Path), \
+                    patch.object(gate.winproc, 'process_state', return_value='gone'), patch.object(gate, 'emit') as emit:
+                steps.baseline_world()
+            moved, = mission.glob('storage_1.pre-r3-*')
+            self.assertRegex(moved.name, r'pre-r3-\d{8}T\d{12}Z$')
+            self.assertEqual((moved / 'nested/data.bin').read_bytes(), b'world bytes')
+            self.assertFalse(world.exists())
+            self.assertIn('origin=previous_bundle', emit.call_args.args[0])
+
+    def test_move_failure_refuses_before_any_boot(self):
+        steps = gate.NativeSteps(SimpleNamespace(previous_bundle=Path('old'), bundle=Path('new')))
+        steps.install = Mock()
+        steps.baseline_world = Mock(side_effect=gate.Refused('upgrade world baseline move refused'))
+        steps.boot = Mock()
+        with self.assertRaisesRegex(gate.Refused, 'upgrade world baseline move refused'):
+            steps.upgrade()
+        steps.boot.assert_not_called()
+
+    def test_rename_failure_leaves_world_in_place(self):
+        from tests.unit.test_soak_campaign import make_server
+        with tempfile.TemporaryDirectory() as tmp:
+            server = make_server(Path(tmp))
+            world = server / 'mpmissions/dayzOffline.chernarusplus/storage_1'
+            world.mkdir()
+            (world / 'data').write_bytes(b'keep')
+            steps = gate.NativeSteps(SimpleNamespace(server_root=str(server)))
+            with patch('tools.testing.soak_campaign.default_linux', side_effect=Path), \
+                    patch.object(gate.winproc, 'process_state', return_value='gone'), \
+                    patch.object(Path, 'rename', side_effect=PermissionError), \
+                    self.assertRaisesRegex(gate.Refused, 'upgrade world baseline move refused'):
+                steps.baseline_world()
+            self.assertEqual((world / 'data').read_bytes(), b'keep')

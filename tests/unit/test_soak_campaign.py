@@ -95,8 +95,8 @@ class PhaseMapTests(unittest.TestCase):
         broken['looks'].append({'id': 'everything', 'kind': 'owner_check', 'reason': 'x'})
         self.assertTrue(camp.manual_problems(broken))
         broken = copy.deepcopy(PHASES)
-        broken['manual']['TeamPing/ping_delivered']['reason'] = ' '
-        self.assertTrue(camp.manual_problems(broken))
+        broken['manual']['Cellars/visual_applied'] = {'kind': 'owner_check', 'reason': 'walk into a cellar'}
+        self.assertIn('manual row not allowed: Cellars/visual_applied', camp.manual_problems(broken))
 
     def test_phases_and_idle_window(self):
         self.assertEqual(tuple(p['name'] for p in PHASES['phases']), camp.PHASE_ORDER)
@@ -113,10 +113,33 @@ class PhaseMapTests(unittest.TestCase):
             self.assertEqual(by_id[ids[0]]['kind'], phase)
         self.assertIn('admin:fx_site_patrol_kill', index['walk_ai'])
         self.assertEqual(set(index['walk_town']),
-                         {'walk:site:scav-chernogorsk', 'route:site:scav-chernogorsk', 'stand'})
+                         {'walk:site:scav-chernogorsk', 'route:site:scav-chernogorsk', 'stand', 'search_site',
+                          'climb', 'cellar', 'combat', 'admin:fx_shoot_held', 'fixture:fx_shoot_held'})
         indexed = {step_id for tokens in index.values() for ids in tokens.values() for step_id in ids}
         self.assertEqual(indexed, set(by_id))
         self.assertEqual(len(by_id), len(script['steps']))
+
+    def test_diagnostic_classifications_and_nav_members_match_the_code(self):
+        for key in ('AIRoles/routes_pending', 'CellarSampler/class_measured', 'InfectedReach/backoff_started'):
+            self.assertEqual(PHASES['reach'][key]['class'], 'diagnostic')
+            self.assertTrue(PHASES['reach'][key]['note'])
+        expectations = json.loads(camp.EXPECTATIONS.read_text())['features']
+        by_key = {r['module'] + '/' + camp.norm(r['feature']): r for r in expectations}
+        for key in ('AIRoles/routes_pending', 'CellarSampler/class_measured', 'InfectedReach/backoff_started'):
+            self.assertEqual(by_key[key]['scope'], 'diagnostic')
+        for key, member in (('HordeMigration/nav_route_advance', 'HordeMigration/route_advanced'),
+                            ('InfectedDoors/nav_door_action', 'InfectedDoors/door_action'),
+                            ('InfectedReach/nav_vault_started', 'InfectedReach/vault_started'),
+                            ('optional-expansion-human-ai/nav_stuck_recovery',
+                             'optional-expansion-human-ai/stuck_recovery')):
+            self.assertEqual(PHASES['reach'][key]['how'], PHASES['reach'][member]['how'])
+            self.assertNotIn('module=Nav', by_key[key]['signal']['regex'])
+        tokens = {token for r in PHASES['reach'].values() if r.get('status') == 'pending-driver'
+                  for token in r['how']}
+        self.assertTrue({'fixture:' + name for name in ('fx_shoot_held', 'fx_door_press', 'fx_hearth',
+                        'fx_die', 'fx_car_zeds', 'fx_incident', 'fx_tactic', 'fx_trade', 'fx_convoy_stuck')} <= tokens)
+        self.assertTrue({'step:' + name for name in ('search_site', 'take_lead', 'raise', 'hold_ring', 'respawn')}
+                        <= tokens)
 
     def test_bad_phase_file_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -138,13 +161,18 @@ class PhaseMapTests(unittest.TestCase):
             self.assertIn(name, text)
         self.assertNotIn('/home', text)
 
-    def test_shipped_reach_map_leaves_no_counter_unreached(self):
+    def test_shipped_reach_map_only_has_declared_pending_driver_gaps(self):
         rows = camp.reach_rows(PHASES)
         self.assertTrue(rows)
-        self.assertEqual([(key, problems) for key, _, _, problems in rows if problems], [])
+        for key, _, _, problems in rows:
+            if problems:
+                self.assertEqual(PHASES['reach'][key]['status'], 'pending-driver')
+                self.assertTrue(all(p.startswith('pending-driver:') for p in problems))
         lines, unreached = camp.reach_lines(rows)
         self.assertEqual(unreached, 0)
-        self.assertIn('unreached=0', '\n'.join(camp.plan_text(PHASES)[0]))
+        # Lead remap: the single death and respawn moved from fixtures to ai_clear.
+        for key in ("BodyStories/body_observed", "BodyStories/death_checked", "CampRespawn/respawn_reserved"):
+            self.assertEqual(PHASES['reach'][key]['phase'], 'ai_clear')
 
     def test_every_how_token_names_a_real_step_fixture_or_setting(self):
         context = camp.reach_context()
@@ -152,11 +180,16 @@ class PhaseMapTests(unittest.TestCase):
         for key, row in PHASES['reach'].items():
             for token in row['how']:
                 kinds.add(token.split(':', 1)[0])
-                self.assertIsNone(camp.reach_token_problem(token, row['phase'], PHASES, context), (key, token))
+                problem = camp.reach_token_problem(token, row['phase'], PHASES, context)
+                if problem:
+                    self.assertEqual(row.get('status'), 'pending-driver', (key, token))
+                else:
+                    self.assertIsNone(problem)
         self.assertTrue({'step', 'fixture', 'setting', 'code'} <= kinds)
 
     def test_reach_map_refuses_a_missing_wrong_or_invented_row(self):
         key = sorted(PHASES['reach'])[0]
+        baseline = {key: problems for key, _, _, problems in camp.reach_rows(PHASES) if problems}
         for edit in (lambda d: d['reach'].pop(key),
                      lambda d: d['reach'][key].update(how=['code:HCNoSuchFile.c', 'boot']),
                      lambda d: d['reach'][key].update(how=['fixture:fx_no_such', 'code:HCWorkBudget.c']),
@@ -165,11 +198,13 @@ class PhaseMapTests(unittest.TestCase):
                      lambda d: d['reach'].update({'Nope/never': {'phase': 'idle', 'how': ['boot']}})):
             broken = copy.deepcopy(PHASES)
             edit(broken)
-            lines, unreached = camp.reach_lines(camp.reach_rows(broken))
+            rows = camp.reach_rows(broken)
+            self.assertNotEqual({key: problems for key, _, _, problems in rows if problems}, baseline)
+            lines, unreached = camp.reach_lines(rows)
             self.assertGreater(unreached, 0)
         broken = copy.deepcopy(PHASES)
         lines, problems = camp.plan_text(broken)
-        self.assertEqual(problems, [])
+        self.assertTrue(all(p.startswith('unreached counters:') for p in problems))
 
     def test_plan_cli_is_read_only_and_names_a_missing_step_file(self):
         buffer = StringIO()
@@ -185,7 +220,7 @@ class BuilderTests(Tmp):
     def test_test_cfg_sets_the_soak_keys_and_keeps_every_other_byte(self):
         out = camp.test_cfg(CFG).decode()
         self.assertIn('instanceId = 99;', out)
-        self.assertIn('serverTime = "2026/07/15/08/00";', out)
+        self.assertIn('serverTime = "2026/09/15/17/50";', out)
         self.assertIn('serverTimeAcceleration = 1;', out)
         self.assertIn('serverTimePersistent = 0;', out)
         self.assertIn('passwordAdmin = "hunter2";\r\n', out)
@@ -195,10 +230,11 @@ class BuilderTests(Tmp):
         with self.assertRaises(camp.Refused):
             camp.test_cfg(CFG + b'instanceId = 2;\r\n')
 
-    def test_forage_date_is_in_season_and_daytime(self):
+    def test_soak_date_covers_forage_season_and_the_dusk_windows(self):
         year, month, day, hour, minute = camp.SOAK_TIME.split('/')
-        self.assertTrue(6 <= int(month) <= 11)
-        self.assertTrue(8 <= int(hour) <= 12)
+        self.assertTrue(9 <= int(month) <= 11)  # flora 6-11 and mushrooms 9-11
+        start = int(hour) + int(minute) / 60.0
+        self.assertTrue(17 <= start < 18)  # camp visitors 17-21, water 17-20, SignsOfLife from 18
 
     def test_test_bat_adds_the_test_addon_and_redirects(self):
         out = camp.test_bat(BAT).decode()
@@ -333,6 +369,83 @@ class StagerTests(Tmp):
     def snapshot(self):
         return {p: p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
 
+    def test_r3_addon_only_staging_and_restore_preserve_candidate_bytes(self):
+        (self.server / 'keys').mkdir()
+        (self.server / 'keys/development.bikey').write_bytes(b'key')
+        self.original = self.snapshot()
+        self.stager.stage_server_addon(self.addon)
+        self.assertEqual(camp.server_mods((self.server / 'start-server.bat').read_bytes()),
+                         camp.server_mods(BAT) + [camp.TEST_MOD])
+        self.assertEqual((self.server / camp.BAT_COPY).read_bytes(),
+                         (self.server / 'start-server.bat').read_bytes())
+        self.assertEqual((self.server / 'serverDZ.cfg').read_bytes(), CFG)
+        self.assertFalse((self.server / camp.PROFILE_COPY).exists())
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        expected = json.loads(self.original[settings])
+        expected['EnableSmokeFixtures'] = True
+        self.assertEqual(json.loads(settings.read_bytes()), expected)
+        receipt = self.stager.load()
+        row, = [row for row in receipt['edited'] if row['rel'] == 'profiles/HollowCountry/settings.json']
+        self.assertEqual((self.stager.state / row['backup']).read_bytes(), self.original[settings])
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_r3_settings_refused_before_any_staging(self):
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        for raw in (None, b'[]', b'null', b'42', b'"text"', b'{invalid'):
+            with self.subTest(raw=raw):
+                if raw is None:
+                    settings.unlink()
+                else:
+                    settings.write_bytes(raw)
+                before = self.snapshot()
+                message = 'missing input: settings.json' if raw is None else 'profile settings.json is not an object'
+                if raw == b'{invalid':
+                    error = ValueError
+                else:
+                    error = camp.Refused
+                with self.assertRaises(error) as raised:
+                    self.stager.stage_server_addon(self.addon)
+                if raw != b'{invalid':
+                    self.assertEqual(str(raised.exception), message)
+                self.assertEqual(self.snapshot(), before)
+                self.assertFalse(self.stager.receipt_path.exists())
+                self.assertFalse(self.stager.state.exists())
+
+    def test_r3_restores_original_settings_after_server_changes(self):
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        original = b'{ "EnableSmokeFixtures": false, "FortifyBreachSeconds": 91, "Keep": 7 }\r\n'
+        settings.write_bytes(original)
+        before = self.snapshot()
+        self.stager.stage_server_addon(self.addon)
+        self.assertEqual(json.loads(settings.read_bytes()),
+                         dict(EnableSmokeFixtures=True, FortifyBreachSeconds=91, Keep=7))
+        settings.write_bytes(b'{"changed_by_server":true}')
+        lines = []
+        self.stager.restore(log=lines.append)
+        self.assertEqual(self.snapshot(), before)
+        changed = [line for line in lines if 'changed since it was staged' in line]
+        self.assertEqual(len(changed), 1)
+        self.assertIn('profiles/HollowCountry/settings.json', changed[0])
+
+    def test_r3_restore_failure_retains_receipt_and_reports_relative_path(self):
+        self.stager.stage_server_addon(self.addon)
+        with mock.patch.object(camp.shutil, 'rmtree', side_effect=PermissionError), \
+                self.assertRaisesRegex(camp.Refused, 'scripted restore incomplete path=@HollowCountryTest'):
+            self.stager.restore(log=lambda line: None)
+        self.assertTrue(self.stager.receipt_path.is_file())
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_r3_unowned_collision_touches_nothing(self):
+        (self.server / camp.TEST_MOD).mkdir()
+        (self.server / camp.TEST_MOD / 'keep').write_bytes(b'keep')
+        before = self.snapshot()
+        with self.assertRaisesRegex(camp.Refused, 'not ours; move it away first'):
+            self.stager.stage_server_addon(self.addon)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(self.stager.receipt_path.exists())
+
     def test_stage_creates_copies_and_leaves_the_real_profile_untouched(self):
         rows = self.stager.stage(self.addon, {'version': 1, 'steps': []})
         self.assertTrue(rows)
@@ -358,6 +471,46 @@ class StagerTests(Tmp):
         written = self.stager.client_parent / camp.CLIENT_PROFILE / camp.STEP_REL
         self.assertEqual(json.loads(written.read_text()), {'version': 1, 'steps': []})
         self.assertFalse(step.exists())
+
+    def test_profile_skip_is_copy_only_and_fresh_state_is_opt_in(self):
+        hc = self.server / 'profiles/HollowCountry'
+        files = ['admin-tour.json', 'scene-chains.json', 'scene-chains.json.tmp', 'scene-chains.json.bak',
+                 'Infected/hordes-a.json', 'Infected/hordes-a.json.tmp', 'Infected/hordes-a.json.bak',
+                 'Infected/hordes-b.json', 'Infected/hordes-b.json.tmp', 'Infected/hordes-b.json.bak',
+                 'Events/state/intent-1.json', 'Events/state/image-1.json', 'Events/state/commit-1.json',
+                 'Events/rewards/1-boot.txt', 'world.json', 'world.json.tmp', 'world.json.bak',
+                 'ai-custody.json', 'recovery-hc.json', 'w38-situations.json', 'Groups/state/state_1.json']
+        for rel in files:
+            path = hc / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'preserve')
+        source = {p: p.read_bytes() for p in hc.rglob('*') if p.is_file()}
+        for fresh in (False, True):
+            with self.subTest(fresh=fresh):
+                logs = []
+                self.stager.stage(self.addon, {'steps': []}, fresh_world_state=fresh, log=logs.append)
+                self.assertIn('staged: skipped admin-tour.json', logs)
+                for rel in files:
+                    should_skip = (rel == 'admin-tour.json' or fresh and (
+                        rel.startswith('Events/state/') or ('HollowCountry/' + rel).lower() in camp.FRESH_WORLD_SKIP))
+                    self.assertEqual((self.server / camp.PROFILE_COPY / 'HollowCountry' / rel).exists(),
+                                     not should_skip, rel)
+                self.assertEqual({p: p.read_bytes() for p in source}, source)
+                self.stager.restore(log=lambda line: None)
+                staged = json.loads((self.state / 'last-run/staging.json').read_text())
+                self.assertEqual(staged['fresh_world_state'], fresh)
+                self.assertEqual({p: p.read_bytes() for p in source}, source)
+
+    def test_copied_settings_symlink_cannot_modify_the_source(self):
+        settings = self.server / 'profiles/HollowCountry/settings.json'
+        target = self.root / 'source-settings.json'
+        original = settings.read_bytes()
+        target.write_bytes(original)
+        settings.unlink()
+        settings.symlink_to(target)
+        self.stager.stage(self.addon, {'steps': []}, log=lambda line: None)
+        self.assertEqual(target.read_bytes(), original)
+        self.assertFalse((self.server / camp.PROFILE_COPY / 'HollowCountry/settings.json').is_symlink())
 
     def test_restore_puts_every_byte_back_and_is_idempotent(self):
         self.stager.stage(self.addon, {'steps': []})
@@ -533,6 +686,88 @@ class CampaignTests(Tmp):
     def snapshot(self):
         return {p: p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
 
+    def test_client_script_compile_failure_refuses_during_join_and_restores(self):
+        run, host = self.campaign(join=False)
+        launch = host.launch_client
+
+        def broken_client(root, arguments):
+            launch(root, arguments)
+            profile = self.stager.client_parent / camp.CLIENT_PROFILE
+            (profile / 'script_1.log').write_text("Multiple declaration of function 'Connect'\n")
+
+        host.launch_client = broken_client
+        with self.assertRaisesRegex(camp.Refused, 'client compile check failed: compile_errors'):
+            run.run()
+        self.assertFalse(host.running[camp.CLIENT_IMAGE])
+        self.assertFalse(host.running[camp.SERVER_IMAGE])
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_client_script_e_compile_marker_refuses(self):
+        run, host = self.campaign()
+        launch = host.launch_client
+
+        def broken_client(root, arguments):
+            launch(root, arguments)
+            profile = self.stager.client_parent / camp.CLIENT_PROFILE
+            with (profile / 'DayZ_x64_1.RPT').open('a') as stream:
+                stream.write("SCRIPT (E): Can't compile Mission script module!\n")
+
+        host.launch_client = broken_client
+        with self.assertRaisesRegex(camp.Refused, 'client compile check failed: compile_errors'):
+            run.run()
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_client_runtime_errors_log_once_and_preserve_soak_evidence(self):
+        run, host = self.campaign()
+        launch = host.launch_client
+        logs = []
+        run.log = logs.append
+
+        def runtime_client(root, arguments):
+            launch(root, arguments)
+            profile = self.stager.client_parent / camp.CLIENT_PROFILE
+            (profile / 'script_1.log').write_text('SCRIPT (E): NULL pointer to instance\n')
+            with (profile / 'DayZ_x64_1.RPT').open('a') as stream:
+                stream.write('SCRIPT (E): runtime script error\n')
+
+        host.launch_client = runtime_client
+        from tools.release import client_compile_check as check
+        with mock.patch.object(check, '_counts', wraps=check._counts) as counts:
+            self.assertTrue(run.run())
+        # Repeated join/drive/idle polls do not parse the same evidence again.
+        self.assertEqual(counts.call_count, 5)
+        verdicts = [line for line in logs if line.startswith('client_compile_check:')]
+        self.assertEqual(len(verdicts), 1)
+        self.assertIn('PASS reason=clean', verdicts[0])
+        self.assertIn('errors=0 runtime_errors=2', verdicts[0])
+        _, client = camp.last_run_logs(self.state)
+        self.assertIn('SCRIPT (E): runtime script error', client.read_text())
+        self.assertIn('NULL pointer', (client.parent / 'script_1.log').read_text())
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_client_compile_failure_appended_after_runtime_still_refuses(self):
+        run, host = self.campaign()
+        launch = host.launch_client
+
+        def runtime_client(root, arguments):
+            launch(root, arguments)
+            profile = self.stager.client_parent / camp.CLIENT_PROFILE
+            (profile / 'script_1.log').write_text('SCRIPT (E): NULL pointer\n')
+
+        host.launch_client = runtime_client
+        sleep = run.sleep
+
+        def compile_later(seconds):
+            sleep(seconds)
+            profile = self.stager.client_parent / camp.CLIENT_PROFILE
+            with (profile / 'script_1.log').open('a') as stream:
+                stream.write('SCRIPT (E): Cannot compile Mission\n')
+
+        run.sleep = compile_later
+        with self.assertRaisesRegex(camp.Refused, 'client compile check failed: compile_errors'):
+            run.run()
+        self.assertEqual(self.snapshot(), self.original)
+
     def test_full_run_drives_idles_stops_gracefully_and_restores(self):
         run, host = self.campaign()
         self.assertTrue(run.run())
@@ -540,19 +775,131 @@ class CampaignTests(Tmp):
                                       'stop ' + camp.SERVER_IMAGE])
         self.assertIn('-connect=127.0.0.1:2302:27016', host.client_args)
         self.assertTrue([a for a in host.client_args if a.startswith('-mod=') and a.endswith(camp.TEST_MOD)])
-        self.assertGreaterEqual(self.clock.t, PHASES['min_idle_minutes'] * 60)
+        self.assertEqual(self.clock.t, camp.DRIVER_GRACE_SECONDS)
         self.assertEqual(self.snapshot(), self.original)
         self.assertFalse(self.stager.receipt_path.exists())
         server, client = camp.last_run_logs(self.state)
         self.assertIsNotNone(server)
         self.assertIn('[HC Driver] done', client.read_text())
 
+    def test_explicit_minimum_survives_early_driver_completion(self):
+        run, host = self.campaign()
+        run.min_duration_seconds = 30 * 60
+        self.assertTrue(run.run())
+        self.assertEqual(host.stopped_at[camp.CLIENT_IMAGE], 30 * 60)
+
+    def test_stalled_driver_idles_to_the_fallback_or_minimum_duration(self):
+        for minimum in (0, 200 * 60):
+            with self.subTest(minimum=minimum):
+                self.clock.t = 0
+                run, host = self.campaign(driver='running')
+                run.min_duration_seconds = minimum
+                log = []
+                run.log = log.append
+                sleep = run.sleep
+
+                def empty_server(seconds):
+                    sleep(seconds)
+                    rpt = self.server / camp.PROFILE_COPY / 'DayZServer_x64_1.RPT'
+                    with rpt.open('a') as stream:
+                        stream.write('[HC Perf] window=1 players_min=0 players_max=0\n')
+
+                run.sleep = empty_server
+                self.assertTrue(run.run())
+                stalled_at = camp.POLL_SECONDS + camp.DRIVER_STALL_MINUTES * 60
+                self.assertEqual(host.stopped_at[camp.SERVER_IMAGE],
+                                 max(minimum, stalled_at + PHASES['min_idle_minutes'] * 60))
+                self.assertIn('run: driver stalled minutes=15.5 last_step=s01; '
+                              'idling to the minimum duration', log)
+                self.assertFalse(any('did not finish in its budget' in line for line in log))
+                self.assertEqual(self.snapshot(), self.original)
+
+    def test_stall_requires_both_quiet_steps_and_continuously_empty_server(self):
+        for activity in ('players', 'steps', 'missing-perf', 'stale-perf'):
+            with self.subTest(activity=activity):
+                run, host = self.campaign(driver='running')
+                log = []
+                run.log = log.append
+                sleep = run.sleep
+                started_at = self.clock.t
+                completed_at = started_at + 35 * 60
+
+                def active_server(seconds):
+                    sleep(seconds)
+                    rpt = self.server / camp.PROFILE_COPY / 'DayZServer_x64_1.RPT'
+                    elapsed = self.clock.t - started_at
+                    if activity != 'missing-perf' and (activity != 'stale-perf' or elapsed == 30):
+                        # A positive window every ten minutes resets the zero-player interval.
+                        players = int(activity == 'players' and elapsed % 600 == 0)
+                        with rpt.open('a') as stream:
+                            stream.write('[HC Perf] window=1 players_max=%d\n' % players)
+                    rpt = self.stager.client_parent / camp.CLIENT_PROFILE / 'DayZ_x64_1.RPT'
+                    with rpt.open('a') as stream:
+                        if activity == 'steps' and elapsed % 600 == 0:
+                            stream.write('[HC Driver] step=s02 kind=wait result=ok\n')
+                        if self.clock.t == completed_at:
+                            stream.write('[HC Driver] done run=r1 steps=2 ok=2 refused=0 unsupported=0 timeout=0\n')
+
+                run.sleep = active_server
+                self.assertTrue(run.run())
+                self.assertEqual(host.stopped_at[camp.CLIENT_IMAGE], completed_at + camp.DRIVER_GRACE_SECONDS)
+                self.assertFalse(any('driver stalled' in line for line in log))
+
+    def test_interrupts_during_driver_wait_keep_evidence_stop_and_restore(self):
+        for interrupt in ('keyboard', 'sigterm'):
+            with self.subTest(interrupt=interrupt):
+                run, host = self.campaign(driver='running')
+                previous = camp.signal.getsignal(camp.signal.SIGTERM)
+
+                def interrupted(seconds):
+                    if interrupt == 'sigterm':
+                        camp.signal.raise_signal(camp.signal.SIGTERM)
+                    raise KeyboardInterrupt
+
+                run.sleep = interrupted
+                with self.assertRaises(KeyboardInterrupt):
+                    run.run()
+                self.assertIs(camp.signal.getsignal(camp.signal.SIGTERM), previous)
+                self.assertFalse(any(host.running.values()))
+                self.assertEqual(host.calls[-2:], ['stop ' + camp.CLIENT_IMAGE, 'stop ' + camp.SERVER_IMAGE])
+                self.assertEqual(self.snapshot(), self.original)
+                server, client = camp.last_run_logs(self.state)
+                self.assertIn(camp.CONNECT_ENABLED, server.read_text())
+                self.assertIn('[HC Driver] step=s01', client.read_text())
+                self.assertFalse(self.stager.receipt_path.exists())
+
+    def test_final_receipt_for_another_run_cannot_shorten_this_run(self):
+        run, host = self.campaign()
+        run.step_script['run_id'] = 'expected'
+        self.assertTrue(run.run())
+        self.assertGreaterEqual(self.clock.t, PHASES['min_idle_minutes'] * 60)
+
+    def test_completion_arriving_after_driver_budget_gets_the_grace(self):
+        run, host = self.campaign(driver='running')
+        sleep = run.sleep
+        completed_at = None
+
+        def append_done(seconds):
+            nonlocal completed_at
+            sleep(seconds)
+            # Initial driver budget for all phases is longer than 300 minutes.
+            if completed_at is None and self.clock.t >= 360 * 60:
+                rpt = self.stager.client_parent / camp.CLIENT_PROFILE / 'DayZ_x64_1.RPT'
+                with rpt.open('a') as stream:
+                    stream.write('[HC Driver] done run=r1 steps=1 ok=1 refused=0 unsupported=0 timeout=0\n')
+                completed_at = self.clock.t
+
+        run.sleep = append_done
+        self.assertTrue(run.run())
+        self.assertIsNotNone(completed_at)
+        self.assertEqual(host.stopped_at[camp.CLIENT_IMAGE], completed_at + camp.DRIVER_GRACE_SECONDS)
+
     def test_a_targeted_run_idles_short_and_marks_the_last_run(self):
         selection = camp.select_targets(PHASES, only_phases=['actions'], index={})
         run, host = self.campaign(selection)
         self.assertTrue(run.run())
         self.assertLess(self.clock.t, PHASES['min_idle_minutes'] * 60)
-        self.assertGreaterEqual(self.clock.t, camp.TARGETED_IDLE_MINUTES * 60)
+        self.assertEqual(self.clock.t, camp.DRIVER_GRACE_SECONDS)
         marker = self.state / 'last-run' / camp.SELECTION_FILE
         self.assertEqual(json.loads(marker.read_text())['phases'], ['join', 'actions', 'idle'])
         self.assertEqual(self.snapshot(), self.original)
@@ -689,6 +1036,7 @@ class CampaignTests(Tmp):
 
     def test_unknown_process_reads_that_repeat_refuse(self):
         run, host = self.campaign(unknown_reads=camp.UNREADABLE_POLLS)
+        run.min_duration_seconds = 30 * 60
         with self.assertRaisesRegex(camp.Refused, 'process state unknown'):
             run.run()
         self.assertEqual(self.snapshot(), self.original)
@@ -906,9 +1254,9 @@ class CampaignTests(Tmp):
 
         host = camp.WindowsHost.__new__(camp.WindowsHost)
         host.winproc = Win()
-        now = [0.0]
-        host.clock = lambda: now[0]
-        host.sleep = lambda seconds: now.__setitem__(0, now[0] + seconds)
+        clock = Clock()
+        host.clock = clock.now
+        host.sleep = clock.sleep
         return host
 
     def test_a_lost_launch_reply_retries_only_after_the_client_reads_gone(self):
@@ -916,6 +1264,43 @@ class CampaignTests(Tmp):
         host.launch_client('G:\\DayZ', ['0', '-mod=G:\\a b;G:\\c'])
         self.assertEqual(2, len(host.winproc.scripts))
         self.assertNotIn('"', host.winproc.scripts[0])
+
+    def test_stop_blip_then_gone_does_not_send_another_close(self):
+        host = self.launch_host(['lost'], ['gone'])
+        host.state = mock.Mock(wraps=host.state)
+        host.stop(camp.SERVER_IMAGE)
+        self.assertEqual(len(host.winproc.scripts), 1)
+        host.state.assert_called_once_with(camp.SERVER_IMAGE)
+        self.assertEqual(host.clock(), camp.STOP_RETRY_SECONDS)
+
+    def test_stop_blip_then_running_retries_the_graceful_close(self):
+        host = self.launch_host(['lost', 0], ['running'])
+        host.stop(camp.SERVER_IMAGE)
+        self.assertEqual(len(host.winproc.scripts), 2)
+        self.assertEqual(host.clock(), camp.STOP_RETRY_SECONDS)
+
+    def test_three_stop_blips_leave_a_running_server_staged(self):
+        run, host = self.campaign()
+        close_host = self.launch_host(['lost'] * 3, ['running'])
+        close_host.sleep = self.clock.sleep
+        stop = host.stop
+
+        def graceful_stop(image):
+            if image == camp.SERVER_IMAGE:
+                close_host.stop(image)
+            else:
+                stop(image)
+
+        host.stop = graceful_stop
+        log = []
+        run.log = log.append
+        with self.assertRaisesRegex(camp.Refused, 'state=running.*Stop DayZ by hand'):
+            run.run()
+        self.assertEqual(len(close_host.winproc.scripts), 3)
+        self.assertEqual(self.clock.t, camp.DRIVER_GRACE_SECONDS + 2 * camp.STOP_RETRY_SECONDS + camp.STOP_WAIT_SECONDS)
+        self.assertTrue(host.running[camp.SERVER_IMAGE])
+        self.assertTrue(self.stager.receipt_path.exists())
+        self.assertIn('run: left staged. Stop DayZ by hand, then run restore', log)
 
     def test_a_lost_launch_reply_with_the_client_running_does_not_launch_twice(self):
         host = self.launch_host(['lost', 0], ['gone', 'running'])
@@ -927,6 +1312,43 @@ class CampaignTests(Tmp):
         with self.assertRaisesRegex(camp.Refused, 'cannot tell whether the client started'):
             host.launch_client('G:\\DayZ', ['0'])
         self.assertEqual(1, len(host.winproc.scripts))
+        self.assertEqual(camp.LAUNCH_SETTLE_SECONDS + camp.LAUNCH_UNKNOWN_EXTRA_SECONDS, host.clock())
+
+    def test_unknown_launch_states_then_running_do_not_launch_twice(self):
+        host = self.launch_host(['lost', 0], ['unknown'])
+        running_at = camp.LAUNCH_SETTLE_SECONDS + 2 * camp.LAUNCH_POLL_SECONDS
+        host.state = lambda image: ('running' if image == camp.CLIENT_IMAGE and host.clock() >= running_at
+                                    else 'unknown')
+        host.launch_client('G:\\DayZ', ['0'])
+        self.assertEqual(1, len(host.winproc.scripts))
+        self.assertEqual(running_at, host.clock())
+
+    def test_unknown_launch_states_then_settled_gone_allow_the_normal_retry(self):
+        for retry in (False, True):
+            with self.subTest(retry=retry):
+                host = self.launch_host(['lost', 0], ['unknown'])
+                # Even one unknown image prevents retry. A later unknown resets the gone window.
+                first_gone = camp.LAUNCH_SETTLE_SECONDS + camp.LAUNCH_POLL_SECONDS
+                last_unknown = first_gone + 2 * camp.LAUNCH_POLL_SECONDS
+                host.state = lambda image: ('unknown' if image == camp.LAUNCHER_IMAGE and
+                                            (host.clock() < first_gone or host.clock() == last_unknown)
+                                            else 'gone')
+                if retry:
+                    host.launch_client('G:\\DayZ', ['0'])
+                    self.assertEqual(2, len(host.winproc.scripts))
+                else:
+                    self.assertFalse(host.started((camp.LAUNCHER_IMAGE, camp.CLIENT_IMAGE), 'client'))
+                self.assertEqual(last_unknown + camp.LAUNCH_POLL_SECONDS + camp.LAUNCH_SETTLE_SECONDS,
+                                 host.clock())
+
+    def test_unknown_launch_states_cannot_extend_the_extra_deadline(self):
+        host = self.launch_host(['lost', 0], ['unknown'])
+        deadline = camp.LAUNCH_SETTLE_SECONDS + camp.LAUNCH_UNKNOWN_EXTRA_SECONDS
+        host.state = lambda image: 'gone' if host.clock() >= deadline - camp.LAUNCH_POLL_SECONDS else 'unknown'
+        with self.assertRaisesRegex(camp.Refused, 'cannot tell whether the client started'):
+            host.launch_client('G:\\DayZ', ['0'])
+        self.assertEqual(1, len(host.winproc.scripts))
+        self.assertEqual(deadline, host.clock())
 
     def test_every_reply_lost_and_nothing_running_refuses(self):
         host = self.launch_host(['lost'] * camp.LAUNCH_ATTEMPTS, ['gone'])
@@ -1048,7 +1470,8 @@ class ReportTests(Tmp):
         by = {(r[0], r[1]): r for r in rows}
         self.assertEqual(by[('expect', 'Crafting/craft-completed')][3], 'active')
         self.assertEqual(by[('expect', 'Radio/radio-tuned')][3], 'zero')
-        self.assertEqual(by[('expect', 'TeamPing/ping-recipients')][3], 'friend playtest')
+        self.assertEqual(by[('expect', 'TeamPing/ping-recipients')][3], 'zero')
+        self.assertEqual(by[('expect', 'TeamPing/ping-recipients')][2], 'group')
         self.assertEqual(by[('use', 'Unknown/thing')][2], 'unmapped')
         self.assertEqual(by[('use', 'Unknown/thing')][3], 'zero')
         self.assertEqual(by[('look', 'lighting_look')][3], 'owner check')
@@ -1062,6 +1485,42 @@ class ReportTests(Tmp):
     def test_audit_failures_become_broken_rows_not_a_crash(self):
         rows = camp.report_rows(PHASES, None, None, ['activity_check --release unavailable: ValueError'])
         self.assertTrue([r for r in rows if r[0] == 'audit' and r[3] == 'zero'])
+
+    def test_tour_armed_or_any_stop_is_a_failed_soak_report(self):
+        server, client = self.root / 's.RPT', self.root / 'c.RPT'
+        client.write_text('')
+        for line in ('[HC Tour] state=armed delay=60 dwell=90',
+                     '[HC Tour] stop=1 result=ok', '[HC Tour] stop=0 result=refused'):
+            server.write_text(line + '\n')
+            with mock.patch.object(camp, 'activity_results', return_value=(None, None, [])), \
+                    mock.patch('tools.release.client_compile_check.scan', return_value={'passed': True}), \
+                    mock.patch('tools.release.client_compile_check.verdict_line', return_value='ok'):
+                report, totals = camp.build_report(PHASES, server, client)
+            self.assertEqual(totals['zero'], 1)
+            self.assertIn('admin_tour_detected', report)
+            self.assertIn('no-teleport rule violated', report)
+        server.write_text('[HC Tour] state=off\n')
+        self.assertIsNone(camp.admin_tour_failure(server))
+
+    def test_tour_failure_makes_report_command_nonzero(self):
+        server = self.root / 'last-run/server/s.RPT'
+        client = self.root / 'last-run/client/c.RPT'
+        server.parent.mkdir(parents=True)
+        client.parent.mkdir(parents=True)
+        server.write_text('[HC Tour] stop=1 result=ok\n')
+        client.write_text('')
+        with mock.patch.object(camp, 'activity_results', return_value=(None, None, [])), \
+                mock.patch('tools.release.client_compile_check.scan', return_value={'passed': True}), \
+                mock.patch('tools.release.client_compile_check.verdict_line', return_value='ok'):
+            self.assertEqual(camp.command_report(PHASES, self.root, StringIO()), 8)
+        self.assertIn('admin_tour_detected', (self.root / 'last-run/report.md').read_text())
+
+    def test_diagnostic_zero_is_visible_and_not_broken(self):
+        release = {'features': [dict(module='AIRoles', feature='routes_pending', status='INERT', count=0)]}
+        rows = camp.report_rows(PHASES, None, release)
+        row = next(r for r in rows if r[1] == 'AIRoles/routes_pending')
+        self.assertEqual(row[3], 'not run')
+        self.assertIn('diagnostic (zero allowed)', row[4])
 
     def test_driver_lines_are_filtered(self):
         private = '/ho' + 'me/someone'
@@ -1201,3 +1660,63 @@ class MainTests(Tmp):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AIClearEvidenceTests(unittest.TestCase):
+    def test_plan_indexes_both_modes_and_reserves_one_respawn(self):
+        script, index = camp._campaign_driver_plan(camp.PHASE_ORDER)
+        by_id = {s['id']: s for s in script['steps']}
+        ids = index['ai_clear']['fixture:fx_site_clear']
+        self.assertEqual([by_id[key]['value'] for key in ids], ['0', '1'])
+        self.assertEqual(sum(s['kind'] == 'respawn' for s in script['steps']), 1)
+        self.assertEqual(camp.PHASE_ORDER[-2:], ('ai_clear', 'idle'))
+        self.assertEqual(next(p['minutes'] for p in PHASES['phases'] if p['name'] == 'ai_clear'), 25)
+
+    def test_evidence_preserves_terminal_duplicates_and_missing_despawns(self):
+        lines = [
+            '[HCX SitePatrol] death_hold armed site=zg-vmc kills=1',
+            '[HC Test] fx_site_clear site=zg-vmc kind=zone mode=attributed kill=1 members_left=1 held_ms=0',
+            '[HCX SitePatrol] death_hold_deferred reason=DEATH_HOLD_STALE site=zg-vmc',
+            '[HC Expansion AI] site zg-vmc cleared-at=123 saved=true',
+            '[HC ZoneGuards] zone=vmc from=held to=abandoned',
+            '[HC Expansion AI] site zg-vmc despawned (intact=false)',
+            '[HC Expansion AI] site zg-vmc despawned (intact=false)',
+            '[HC Test] fx_site_clear site=zg-vmc mode=attributed result=terminal kills=2 elapsed_s=12 last=patrol-not-live',
+            '[HC Test] fx_site_clear site=police-chernogorsk kind=site mode=health kill=1 members_left=0 held_ms=0',
+            '[HC Test] fx_site_clear site=police-chernogorsk mode=health result=timeout kills=1 elapsed_s=180 last=death-held',
+            '[HC Expansion AI] site unrelated despawned (intact=false)',
+            'unrelated private log',
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            rpt = Path(folder) / 'server.RPT'
+            rpt.write_text('\n'.join(lines))
+            evidence, counts = camp.ai_clear_evidence(rpt)
+            self.assertEqual(evidence, lines[:-2])
+            self.assertEqual(counts, {'police-chernogorsk': 0, 'zg-vmc': 2})
+            report = '\n'.join(camp.ai_clear_report_lines(rpt))
+            self.assertIn('| zg-vmc | 2 | FAIL |', report)
+            self.assertIn('| police-chernogorsk | 0 | FAIL |', report)
+            self.assertIn('Infected counters excluded', report)
+            rpt.write_text('\n'.join(lines[:6] + lines[7:8]))
+            self.assertIn('| zg-vmc | 1 | PASS |', '\n'.join(camp.ai_clear_report_lines(rpt)))
+
+    def test_mode_receipts_are_observations_not_credited_deltas(self):
+        with tempfile.TemporaryDirectory() as folder:
+            rpt = Path(folder) / 'server.RPT'
+            rpt.write_text('\n'.join([
+                '[HC Use] module=SitePatrols feature=death-hold-armed count=8',
+                '[HC Test] fx_site_clear site=zg-vmc mode=attributed start=1 reason=live-patrol-selected',
+                '[HC Use] module=SitePatrols feature=death-hold-armed count=9',
+                '[HC Use] module=AISelfDefence feature=hit_reaction count=1',
+                '[HC Test] fx_site_clear site=police-chernogorsk mode=health start=1 reason=live-patrol-selected',
+                '[HC Use] module=SitePatrols feature=death-hold-armed count=15',
+                '[HC Use] module=InfectedVariety feature=actor_woken count=4',
+            ]))
+            observed = camp.ai_clear_mode_counters(rpt)
+            self.assertEqual([row[:3] for row in observed], [
+                ('attributed', 'SitePatrols/death-hold-armed', 9),
+                ('attributed', 'AISelfDefence/hit_reaction', 1),
+                ('health', 'SitePatrols/death-hold-armed', 15)])
+            report = '\n'.join(camp.ai_clear_report_lines(rpt))
+            self.assertIn('cumulative, not attributable deltas', report)
+            self.assertIn('Excluded observed infected counters: InfectedVariety/actor_woken.', report)

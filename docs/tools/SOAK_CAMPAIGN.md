@@ -20,6 +20,17 @@ player is connected), and stops the client and then the server only through the 
 process by hand and then run `restore`. Run it with `agent-run` only if the memory cap needs it; the campaign itself
 is a few MB of Python.
 
+During `run`, SIGTERM follows the same graceful shutdown path as Ctrl-C: stop the client and server, preserve
+evidence in `last-run/`, then restore once every process is confirmed gone. A transient Windows interop failure
+retries the `CloseMainWindow` request up to three times, ten seconds apart, checking for an already exited
+process before each retry; close calls, delays and state queries are bounded to 1108 seconds per image,
+followed by the existing bounded shutdown confirmation loop. A process still running leaves the stage in place
+with the existing hand-stop/restore message. While waiting for the driver, 15 minutes without a new
+`[HC Driver] step=` line together with zero-player `[HC Perf] players_max=0` samples spanning that whole interval
+ends the driver wait early and logs `run: driver stalled minutes=<m> last_step=<id|none>; idling to the minimum duration`.
+It then follows the budget-timeout idle path, waiting until the later of the minimum duration and the fallback
+idle deadline; a normal final driver receipt retains its existing 120-second grace and minimum duration.
+
 ## The test addon
 
 `mods/HollowCountryTest` (PBO prefix `HollowCountryTest`, file `hollowcountrytest.pbo`) holds the scripted client
@@ -45,7 +56,7 @@ Everything is a copy or a new file, except one in-place edit with a byte backup:
 | where | what |
 | --- | --- |
 | server `soak-profiles/` | copy of the profile folders (not the loose root logs). `HollowCountry/settings.json` gets `EnableSmokeFixtures=true` and `FortifyBreachSeconds=20` (so one scripted barricade is breached inside the run); the `HollowCountry/measure-cellars` marker is added |
-| server `hc-soak.cfg` | copy of `serverDZ.cfg` with a forage-season date (2026/07/15 08:00, 1x so it stays daytime), `instanceId=99` (own storage folder, the real one is untouched) and no persistent time. Contents are never printed (passwords) |
+| server `hc-soak.cfg` | copy of `serverDZ.cfg` with a forage- and mushroom-season dusk start (2026/09/15 17:50, 1x: camp visitors and ecology water windows open, SignsOfLife's 18:00 threshold crossed after 10 minutes, daylight until about 19:00), `instanceId=99` (own storage folder, the real one is untouched) and no persistent time. Contents are never printed (passwords) |
 | server `start-server-soak.bat` | copy of `start-server.bat` with `-config=hc-soak.cfg`, `-profiles=soak-profiles` and `@HollowCountryTest` appended to `-mod` |
 | server `@HollowCountryTest` | the signed test addon (the existing dev-key public key already sits in the server keys folder) |
 | mission `hollow-country-gameplay/gear/soak-test.json` | spawn gear: every item a default driver action needs (KitchenKnife, CamoNet, PersonalRadio, Mich2001Helmet, TortillaBag, UniversalLight x2, Flashlight, 9V batteries, DuctTape x2, Crowbar, Wrench, Pliers, Rag, Paper, Pen_Black) and an AKM with a full magazine and a spare |
@@ -63,6 +74,13 @@ outside the fixed allowed set is refused), and keeps the run's RPT files in `las
 BattlEye launcher path. The `-mod` list is the server's exact list: own mods from the server root (same bytes as the
 server), every other mod from the client's `!Workshop` folder matched by `meta.cpp` `publishedid`, then
 `@HollowCountryTest`. A missing Workshop copy refuses the run. BattlEye, signature checks and Steam are never bypassed.
+
+After a lost launch reply, the process check polls every five seconds for 30 seconds. Any running image
+confirms the launch; all images gone at that deadline permits the normal retry. If any image is still
+unknown, polling continues for up to 180 additional seconds without another launch. During that extra
+window, a retry requires all images to read gone for a full 30 seconds after the last unknown reading.
+If no image is running and that confirmation has not completed before the extra deadline, the run refuses
+with the hand-check/restore message. These polling windows exclude time spent querying process state.
 
 ## Phases (`soak_phases.json`)
 
@@ -98,20 +116,37 @@ Every row needs at least one `code:` token and one trigger token (`boot`, `timer
 `marker`). Classes are `required` (default-on activity expectation) and `diagnostic` (optional counters).
 
 New phases: `scene` walks to the Kamenka scene chain site, asks for its scene (`admin scene`), takes paper, reads the
-lead notes and writes one; `forest` walks to the existing Bor South Rest shelter, forces the forage tick
+lead notes and writes one; `forest` walks to the Bor South Rest barn point (a woodland waypoint from `travel/route-surveys.json`; the
+catalog shelter there refuses terrain, and the phase never uses it), forces the forage tick
 (`admin forage`), picks forage and stands under the trees for the wind loop. The `scene:<chain id>` waypoint source
 reads the first stop of `events/scene-chains.json` (the other sources are `ai/sites.json`, `ai/zones.json` and
 `travel/route-surveys.json`); the driver still walks there on foot.
 
 Setup-only fixtures added in the test addon (`mods/HollowCountryTest/scripts/4_World/HCTestReachFixtures.c`, catalog
-rows `fx_animal`, `fx_food`, `fx_cooking`, `fx_kit_place`, `fx_kit_refuse`, `fx_barricade`, `fx_melee`, `fx_shoot` in
+rows `fx_animal`, `fx_food`, `fx_ce_gun`, `fx_cooking`, `fx_kit_place`, `fx_kit_refuse`, `fx_barricade`, `fx_melee`, `fx_shoot` in
 `HCAdminCatalog.c`) log `[HC Fixture] cmd=<c> fixture=1 result=ok` and then the real code path runs: `fx_kit_place` and
 `fx_kit_refuse` finish a real deploy action (Fortify placed and refused), `fx_barricade` presses an infected
 against the barricade (breached after 20 s), `fx_food` and `fx_cooking` create a `_DON` food and a `CookZ_` pot
-(FoodCompat guard, CookingCompat dish), `fx_animal` places an animal for the pack counter, `fx_shoot` fires a
-native `Weapon.Fire` round at the nearest HC AI (InfectedMemory heat, AITactics fire events, AISelfDefence
-hit reaction), and `fx_melee` calls `ProcessMeleeHitName` on a spawned infected (Melee hit, wall veto, parity
-probe). No fixture bumps or credits a counter.
+(FoodCompat guard, CookingCompat dish), `fx_animal` places an animal for the pack counter, `fx_shoot_held` fires the
+requester's held weapon at the nearest HC AI (InfectedMemory heat, AITactics fire events, AISelfDefence hit
+reaction; `fx_shoot` is retired and refuses: a world-weapon `Weapon.Fire` crashed the server natively in soak 201), and `fx_melee` calls `ProcessMeleeHitName` on a spawned infected (Melee hit, wall veto, parity
+probe). `fx_ce_gun` creates four vanilla AKMs 9–14 m from the admin and runs their
+`EEOnCECreate` callback, the script call a retail CE spawn makes, so the real CE hooks
+exercise GunPile/piles-placed (every `CEApi` spawn native is DIAG ONLY and raised a VME in
+R3 bundle 212).
+No fixture bumps or credits a counter.
+
+Scripted R3 uses `Stager.stage_server_addon`, not the campaign profile copy: it edits
+only `EnableSmokeFixtures=true` in `profiles/HollowCountry/settings.json`, with an
+original byte backup in the receipt. `FortifyBreachSeconds` is untouched. Missing or
+non-object settings refuses before staging; restore recovers the original bytes even
+when the server rewrites the staged file and names that path once. Human and
+non-scripted runs stage nothing. After its three menus and before entering either
+radius, R3 runs `admin fx_food` (stand 5 s) for FoodCompat/food_compat_guard and
+`admin fx_ce_gun` (stand 10 s) for GunPile/piles-placed. Its verdict records
+`staged_settings=EnableSmokeFixtures` next to `server=candidate+test_addon`.
+The next native run must prove the CE enqueue line and positive use counts; a void
+CE spawn request returning is not proof that `EEOnCECreate` ran.
 
 `Cellars/visual_applied` is an owner check: the client counter needs the player more than 2 m below terrain inside
 a building, no repo file names a cellar, and a player may not be teleported, so there is no honest scripted

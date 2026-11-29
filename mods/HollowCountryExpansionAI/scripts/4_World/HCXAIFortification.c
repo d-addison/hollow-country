@@ -166,7 +166,7 @@ class HCXAIFortification
         if (m_Queue.Count() == 0) { return; }
         m_Work.HCReset(1, HCPerfConfig.HCGet().SliceMs);
         if (!m_Work.HCContinue()) { return; }
-        HCXAIFortificationSite site = m_Queue[0];
+        ref HCXAIFortificationSite site = m_Queue[0];
         m_Queue.RemoveOrdered(0);
         if (site.PartIndex >= SITE_PARTS) { return; }
         HCXZoneGuards guards = HCXZoneGuards.Active();
@@ -238,7 +238,7 @@ class HCXAIFortification
 
     protected void HCFinishPlacement()
     {
-        HCXAIFortificationSite site = m_PendingSite;
+        ref HCXAIFortificationSite site = m_PendingSite;
         m_PendingSite = null;
         // Recheck admission after the IO wait. No object exists on refusal, so
         // remove the reservation durably before retrying another alternative.

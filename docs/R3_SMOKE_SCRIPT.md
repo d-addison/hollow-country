@@ -3,11 +3,11 @@
 This is an exercise plan, not runtime evidence or a release pass. Owner decision
 2026-11-21: **no waivers**. Every registered default-on `[HC Use]` counter must
 be ACTIVE after the 30-minute soak plus one-client smoke on the exact release
-commit. Build 156's supplied list had 67 INERT counters; the companion
-[JSON plan](../tools/release/r3_smoke_plan.json) holds those 67 plus the counters
-added since (variety packs: notes, cooking, fortify), 75 entries in total. Reconcile
-against registration on the candidate commit: other counters and subsequent
-workers' changes remain part of R3. One server plus at most one client is the
+commit, except explicitly listed OWNER-CHECK counters (owner decision 2026-11-23).
+The [JSON plan](../tools/release/r3_smoke_plan.json) now enumerates all 134 source
+registrations; the earlier plan contained 76 entries, not the previously documented 75.
+Coverage is checked against the candidate source tree by `activity_check --check-plan`.
+One server plus at most one client is the
 acceptance limit. This cannot establish multiplayer behaviour.
 
 **There is no verified all-counter route under 45 minutes in current code.**
@@ -189,13 +189,13 @@ engine (`mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c#HCDeadDrops.OnSt
   instantiation, so player proximity is not required; a different animal or
   config existence is insufficient.
 
-## Stop 3 — Bor woodland and South Rest, 25–40/45 minutes
+## Stop 3 — Bor woodland and Drozhino Hay Refuge, 25–40/45 minutes
 
-Drive/walk north toward **Bor South Rest (3100.955811, 249.415558, 4238.387207)**,
-`mission/hollow-country/travel/route-surveys.json` existing shelter entry.
+Drive/walk north toward **the Bor woodland point (3100.955811, 249.415558, 4238.387207)**,
+the retained driver forest waypoint (retired shelter alias).
 This also supplies the `bor-farm` LOD seed X/Z in
 `mods/HollowCountry/scripts/4_World/Infected/LOD/HCInfectedLODStore.c#HCInfectedLODConfig.HCSeedDefaults`.
-Stop on actual woodland surface en route; the shelter itself is not guaranteed
+Stop on actual woodland surface en route; the waypoint itself is not guaranteed
 forest terrain. Keep any pitched tent/hearth away from the herd hazard area.
 
 1. [ ] On `cp_conifer_`/`cp_broadleaf_` surface leave vehicle, run Economy ->
@@ -209,10 +209,21 @@ forest terrain. Keep any pitched tent/hearth away from the herd hazard area.
    require actual leased bodies: **InfectedLOD/herd_materialized**. Keep threats
    away from camp before the respawn exercise. Use ordinary movement/combat;
    no invisible relocation or deletion to make the area safe.
-3. [ ] Walk into the completed shelter discovery radius and open M with map/solo
-   group, or use an actually received group lead: **MapPins/pins_published**.
-   User-created markers do not hit this call site; unplaced shelter cannot qualify.
-4. [ ] At safe nearby open camp ground, combine stick + rag, place `Fireplace`,
+3. [ ] Read this boot's server RPT completed line:
+   `[HollowCountry] V2 shelter placed name=Drozhino Hay Refuge alternate=... pick=... point=<x> <y> <z>`.
+   Travel normally to that `point=` and enter the completed shelter discovery
+   radius. `tools.testing.driver_script.resolve_waypoint("shelter:Drozhino Hay Refuge", server_rpt)`
+   reads the placed point; authored coordinates and offline hash predictions are
+   not evidence. Open M with map/solo group, or use an actually received group
+   lead: **MapPins/pins_published**. An unplaced shelter cannot qualify.
+   Preserve every `[HC Shelters] variety id=... pick=<k>/<n> tried=<t> seed=<epoch> salt=0`
+   line; require **Shelters/variety_pick** count>0. Compare picks after restarting
+   the same profile, then separately boot with `ShelterSeedSalt=1` and require
+   different picks across multi-site pools. Keep both RPTs. This experiment is
+   planned, unverified; never emulate `string.Hash()` offline.
+4. [ ] Return normally to the safe Bor open camp ground used by the camp/respawn
+   smoke-plan rows; these build their own tent, crate and hearth and do not need
+   the catalog shelter. There, combine stick + rag, place `Fireplace`,
    add fuel, ignite and stay nearby as a real group member until durable
    recognition: **Camps/camp_recognised**. Existing private camp history may
    prevent a second camp for the same group. Use its real hearth instead; do
@@ -391,7 +402,8 @@ logs; every checkbox below is deliberately unchecked.
 - [ ] `ClientUI/map_open` — `client_action`; `mods/HollowCountry/scripts/5_Mission/Operations/HCUseLifecycle.c#MapMenu.OnShow`.
 - [ ] `Crafting/recipe_completed` — `client_action`; `mods/HollowCountry/scripts/4_World/Crafting/HCCraftingModule.c#HCCraftingGate.RecordCraft`.
 - [ ] `DeadDrops/cache_bound` — `not_deterministic`; `mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c#HCDeadDrops.OnTick`.
-- [ ] `FactionConflict/outcome_recorded` — `admin_action`, **implemented-unverified**, `fx_conflict`; `mods/HollowCountry/scripts/4_World/World/HCFactionConflict.c#HCWorldModule.HCConflictStep`.
+- [ ] `FactionConflict/journal_committed` — `admin_action`, **implemented-unverified**, `fx_conflict_journal`; durable death/finish and TerritoryApplied journal receipts only.
+- [ ] `FactionConflict/outcome_recorded` — `admin_action`, **implemented-unverified**, `fx_conflict`; `mods/HollowCountry/scripts/4_World/World/HCFactionConflict.c#HCWorldModule.HCApplyQuotaOutcome`.
 - [ ] `Forage/item_picked` — `client_action`; `mods/HollowCountry/scripts/4_World/Forage/HCForage.c#HCForageModule.HCReleaseNode`.
 - [ ] `Forage/item_spawned` — `admin_action`; `mods/HollowCountry/scripts/4_World/Forage/HCForage.c#HCForageModule.HCResumeSpawn`.
 - [ ] `Grade/grade_applied` — `client_action`; `mods/HollowCountry/scripts/5_Mission/Atmosphere/HCGradeSettingsClient.c#HCGradeSettingsClient.Update`.
@@ -446,3 +458,202 @@ logs; every checkbox below is deliberately unchecked.
 - [ ] `v2-expansion-living-world/actor_admitted` — `server_soak`; `mods/HollowCountryExpansionAI/scripts/4_World/HCXStance.c#HCXLivingModule.OnTick`.
 - [ ] `v2-expansion-living-world/caution_warn` — `server_soak`; `mods/HollowCountryExpansionAI/scripts/4_World/HCXCautionObservation.c#HCXCautionObservation.Observe`.
   Neutral AI at about 50 m, raise a weapon: it faces you and shouts without firing; lower within 3 s (`AILimits.CautionGraceSeconds`) and no shots follow; keep it raised and it turns hostile after about 3 s. Require `count>=1` and the first-warn line with `grace_s=3 fire=none`.
+
+Coverage is checked by `python3 -B -m tools.release.activity_check --check-plan` and by
+`regenerate_all`. The plan includes registrations for disabled and upgrade-only owners.
+Registration is not activity; every newly enumerated exercise remains unverified until observed.
+TeamPing/ping_delivered is an OWNER-CHECK (owner decision 2026-11-23).
+Melee/wall_veto increments before the blocking-mode return in HCMeleeWall.c:78, and
+its campaign reach remains fixtures / fx_melee.
+
+### HC-37 forced journal fixture
+
+Owner 2026-11-26 authorizes `fx_conflict_journal`: a forced BOTH_REMAIN fixture
+labelled `fixture=1`, separate from `fx_conflict`'s no-forced-outcomes selection
+exercise above. Private lead-only profile, `EnableSmokeFixtures=true`, world
+recovered, healthy FactionConflict outcome owner and idle journal required. Run
+BEFORE `fx_conflict` (its quota slot may still be pending three seconds later).
+Kit probes never spend callback capacity or change journal/cursors/once state.
+Nearest FAR opposed unleased place without live transient is preferred in one
+bounded pass, with raiders explicitly on the left. If no opposed cell qualifies,
+the journal alone falls back to the FARTHEST pending/far/leased-qualified place
+from the command position (catalog order breaks ties), paired with the first
+world-data faction other than raiders with Relation(raiders, faction) == -1.
+Fallback requires neither strength nor territory and does not depend on world age. There is no conflict budget
+call, fact, quota, strength or territory change. One row per boot; at 96 rows
+headroom refuses and the disposable testbed eventually needs a wipe, not pruning.
+Always run this fixture in soaks: otherwise the registered journal_committed
+feature may be INERT. This exercise verifies journal persistence only, not real
+AI HCOffer, HCSurveyed, HCOwns, HCDisengaged or body death writes.
+
+Expected RPT order (unrelated shared-save/status lines may interleave):
+
+```text
+[HC Plan] HC-37 fixture_journal_bound encounter=conflict:<n> place=<id> left=raiders right=<f> fixture=1
+[HC Plan] HC-37 encounter=conflict:<n> observed=0 outcome=OBSERVING state=ready refusal=RECEIPT_PENDING runtime=PENDING
+[HC Admin] cmd=fx_conflict_journal result=ok reason=fixture-journal-queued fixture=1
+[HC Plan] HC-37 encounter=conflict:<n> observed=0 outcome=OBSERVING state=ready refusal=CARGO_TRANSFER_UNVERIFIED runtime=PENDING
+[HC Plan] HC-37 encounter=conflict:<n> observed=1 outcome=OBSERVING state=ready refusal=none runtime=PENDING
+[HC Plan] HC-37 encounter=conflict:<n> observed=3 outcome=BOTH_REMAIN state=ready refusal=OUTCOME_RECEIPT_PENDING runtime=PENDING
+[HC Plan] HC-37 encounter=conflict:<n> observed=3 outcome=BOTH_REMAIN state=ready refusal=CARGO_TRANSFER_UNVERIFIED runtime=PENDING
+[HC Use] module=FactionConflict feature=journal_committed count=1 fixture=1
+[HC Plan] HC-37 fixture_journal_applied encounter=conflict:<n> requested=<r> durable=<d> fixture=1
+```
+
+The synchronous bind logs precede the admin reply (unlike the proposed brief
+order). The use count is cumulative and may exceed 1 if real encounters completed
+first; `fixture=1` is the first fixture count. `requested` is the captured applied
+revision, `durable` the journal revision at the commit gate (`durable >= requested`).
+Only `kit` prints `fx_conflict_journal available=1 reason=fixture-journal-available
+fixture=1` in its reply (unavailable probes report their reason instead).
+Refused command reply format: `[HC Admin] cmd=fx_conflict_journal result=refused
+reason=<token> fixture=1`.
+
+Selection refusals keep their matching prefix and use these fixed formats:
+
+```text
+[HC Admin] cmd=fx_conflict_journal result=refused reason=no-eligible-distant-opposed-cell places=N pending=a near=b leased=c not_opposed=d fixture=1
+[HC Admin] cmd=fx_conflict result=refused reason=no-eligible-distant-opposed-cell places=N pending=a near=b leased=c active=d budget=e held=f not_opposed=g daily_cap=0|1 fixture=1
+[HC Admin] cmd=fx_conflict_journal result=ok reason=fixture-journal-queued forced=1 places=N pending=a near=b leased=c not_opposed=d fixture=1
+[HC Plan] HC-37 fixture_journal_bound encounter=conflict:<n> place=<id> left=raiders right=<f> fixture=1 forced=1
+```
+
+`daily_cap` is computed once before the fx_conflict place loop. Its `budget`
+count combines place cooldown and global daily-cap exclusions: with
+`daily_cap=0` it is exactly the number of places on cooldown; with `daily_cap=1`
+it counts every place that reached that filter. Each place increments only its first failing filter, in
+pending / near / leased order, followed by active / budget / held / not_opposed
+for fx_conflict. On a journal selection refusal,
+`pending + near + leased + not_opposed == places`. `not_opposed` counts places,
+not faction pairs. Forced success includes the same journal selection counts;
+normal success remains `fixture-journal-queued` with no forced suffix. The bound
+line adds ` forced=1` only for fallback; completion formats stay unchanged.
+Kit fallback remains `fixture-journal-available`, with no state change or callback
+capacity spent. Other refusal tokens and their guards are unchanged.
+
+With EnableSharedSaves on, the scheduler prints the following only at a new peak,
+after a completed image; it is not an unconditional per-image assertion:
+
+```text
+[HC Save] job=FactionConflictOutcomes stages=<s> max_stage_ticks=<m> total_ticks=<t> scheduler_ticks=<j> max_stages_per_tick=<p> stage_limit=<l> slowest_stage=<i> op=<op> runtime=PENDING
+[HC Use] module=WorldSaves feature=stage_written count=<c>
+```
+
+The WorldSaves use receipt is the fallback shared-save activity evidence (it is
+aggregate and cumulative; retain the fixture's durable applied line as the
+journal-specific proof). Benign interleavings include
+`refusal=TERRITORY_PUBLICATION_PENDING`, `awaiting_surveyed_opposed_pair` and
+`provider_absent_base_only`. Stay farther than 1500 m from the selected place;
+if a player approaches before publication the barrier waits until FAR again.
+
+Must be absent: `outcome_receipt_waiting`, `outcome_receipts_not_durable_at_stop`,
+`OUTCOME_STORE_UNCERTAIN`, `[HC Save] job=FactionConflictOutcomes state=failed`,
+`perf_rule=R2 owner=FactionConflict`; next boot no
+`RESTART_OUTCOME_STORE_UNCERTAIN`. Crash after durable bind must recover as
+UNKNOWN_RESTART without fixture promotion/completion; stop while observing must
+save UNKNOWN_STOP or name not-durable failure. Stop after durable finish before
+completion must apply normally on restart with no fixture counter/applied line.
+Native compile to Mission, soak, fault/crash/restart and one-client checks remain
+pending; source/preland evidence alone accepts none of these experiments.
+
+Failure handling below is source evidence; engine experiments remain pending.
+`HFC` means `mods/HollowCountry/scripts/4_World/World/HCFactionConflict.c`;
+`HTO` means `mods/HollowCountry/scripts/4_World/World/HCTerritoryOutcomes.c`.
+
+| Case | Expected | Handled by |
+| --- | --- | --- |
+| EnableSmokeFixtures off | EnableSmokeFixtures-off; no row | HFC:305; HCAdminFixtures.c:27 |
+| Module refused/unhealthy, config/job null | conflict-owner-unavailable; no row | HFC:308, HFC:316 |
+| Outcome job faulted before health poll | conflict-owner-unavailable; no row | HFC:316 |
+| Dirty journal/current encounter/bind/finish/quota pending | conflict-journal-busy; no row | HFC:319-320 |
+| Second run this boot | fixture-journal-once; no row | HFC:321-322 |
+| Rows >= MAX_ROWS - 32 (96) | journal-history-headroom; no row | HFC:323-324 |
+| No opposed cell anywhere; a pending/far/leased-qualified place exists | fixture-journal-queued forced=1 with counts; raiders/hostile row, BOTH_REMAIN; territory/strength/quota/facts unchanged | HFC:1235, HFC:1278, HFC:1299 |
+| Every place pending/near/leased | no-eligible-distant-opposed-cell places=N pending=a near=b leased=c not_opposed=0; no row | HFC:1265, HFC:1297 |
+| Forced row, crash after bind durable | UNKNOWN_RESTART; never promoted/pending/applied; next boot selection unaffected | HFC:152, HFC:195; HTO:99 |
+| Forced row finished durable, not applied, then stop | Next boot applies via HCConflictObserved; no publish, fixture line or counter | HFC:269, HFC:1466 |
+| Forced place goes near before apply | TERRITORY_PUBLICATION_PENDING until FAR | HFC:272, HFC:1476 |
+| fx_conflict after forced journal | HCFixtureJournalHolds excludes journal place; selection refusal includes counts and daily_cap | HFC:401, HFC:1205, HFC:1221 |
+| Kit apply=false with fallback | Available; no state change or callback capacity spent | HFC:361, HFC:1299 |
+| Invalid fixture pre-check | fixture-row-invalid; no insertion or module refusal | HFC:347-359; HTO:122 |
+| Kit apply=false | No callback capacity spent; no journal/cursor/once change | HFC:360-361; HCAdminFixtures.c:76 |
+| Callback exhausted | conflict-callback-budget; no row | HFC:362-363 |
+| HCRequestSave=0 or mid-image job fault | OUTCOME_STORE_UNCERTAIN; never promoted, no counter; WorldSaves owner not faulted | HFC:365, HFC:451, HFC:676, HFC:803 |
+| Real offer while fixture current | ENCOUNTER_OR_HISTORY_CAP; no second OBSERVING row (assuming earlier production offer guards pass) | HFC:747 |
+| Player within 1500 m before apply | TERRITORY_PUBLICATION_PENDING until FAR; territory unchanged | HFC:270, HFC:1397, HFC:1403 |
+| Stop during bind/finish | OBSERVING becomes UNKNOWN_STOP and saves (a stop between the death step and the resolve leaves one synthetic death in that UNKNOWN_STOP row; nothing consumes it); otherwise durable finish retained; failure names reason | HFC:547, HFC:562 |
+| Crash after durable bind while OBSERVING | HCRecover UNKNOWN_RESTART; volatile fixture identity lost, no fixture promotion/finish | HFC:152, HFC:195; HTO:99 |
+| Stop after durable finish before completion | Next boot applies durable BOTH_REMAIN normally, no fixture line/counter | HFC:547, HFC:588, HFC:268, HFC:949 |
+| Zero bound actors on tick | Guarded return before modulo and HCReached.Mark | HFC:825 |
+
+I1 production edits are confined to RegisterUses, OnStart, OnStop, OnTick,
+HCFinishObserved, HCCompleteObserved and HCServiceWorld's territory/commit loop.
+The extra territory-loop predicate defers only the fixture until its finish
+completion, preserving counter-before-applied receipt order. I2 BOTH_REMAIN
+reaches the existing world barrier without a publish call. I3 format and Version
+are unchanged and the boot flag permits one inserted row. I4 no fixture state is
+persisted; recovery is unchanged. I5 selection is one work-budgeted place/faction
+pass; prospective validation copies at most 95 existing row references.
+
+Review notes/deviations: selection makes no port calls. The existing claimed-lease
+exclusion also excludes every live transient: HCXFactionCombatAdapter.HCActiveAt
+requires HCLeaseAtPlace, which requires the proposal to be claimed
+(HCXFactionCombatAdapter.c:69 and :140).
+The supplied Opus design review was applied; no Opus diff review has been run in
+this worker. The confined-run instruction supersedes local commit: edits only,
+commit message supplied through `.banso-writer/commit-message`, no Git writes or
+push. Native runtime checks are reserved for the lead.
+
+Lead review fold-in (Opus code review of the fixture): fx_conflict skips the journal fixture's place until that row
+is applied (HCFactionConflict.HCFixtureJournalHolds), and the driver stands 60 s after fx_conflict_journal, so the
+two fixtures never share a place. The fixture id clears once fixture_journal_applied prints. Accepted deviation
+from I1: the territory loop's `fixtureFinishPending` predicate (HFC:267-268) touches the production path for the
+fixture id only.
+
+## Scripted R3 staging and upgrade baseline (#385)
+
+`release_gate --client-mode scripted` builds and signs the dev-only test addon before
+installing either bundle. After the candidate install, it uses `soak_campaign.Stager`
+to stage `@HollowCountryTest` and `BAT_COPY`, backing up `start-server.bat` before
+using that launch line. The server keeps the candidate config and mod order, with the test addon appended.
+R3 edits `profiles/HollowCountry/settings.json` in place to set only
+`EnableSmokeFixtures=true`; it does not stage `FortifyBreachSeconds`. The receipt holds
+an original byte backup. Restore puts those bytes back even if the server rewrites
+the staged settings, printing one line naming the changed path. Missing settings or
+a non-object JSON value refuses before staging. Human and non-scripted runs stage nothing.
+
+After the map, inventory and admin menus, before either `enter` step, the driver runs:
+
+1. `admin fx_food`, then stand 5 s: creates pack `_DON` food after startup through the
+   existing fixture, serving `FoodCompat/food_compat_guard`.
+2. `admin fx_ce_gun`, then stand 10 s: creates four vanilla AKMs near the admin
+   (9–14 m) and runs their `EEOnCECreate` callback (retail has no CE spawn API; `CEApi`
+   spawns are DIAG ONLY), serving `GunPile/piles-placed`. Only the CE creation hooks may
+   enqueue piles; the fixture never credits uses.
+
+Require `[HC Fixture] cmd=fx_ce_gun fixture=1 result=ok`, then
+`[HC Loot] gun pile enqueue_entry`, plus positive `[HC Use]` counts for
+`module=GunPile feature=piles-placed` and `module=FoodCompat feature=food_compat_guard`.
+A successful void CE request alone does not prove spawning or hook execution. If the
+hook never fires, retain the INERT failure for the lead; do not bypass it. Fixtures
+off refuses with `EnableSmokeFixtures-off`; no spot refuses with `no-spot-8-15m`;
+absent pack food retains `food-pack-absent` and the disabled FoodCompat has no row.
+No fixture moves the admin.
+
+The verdict records `server=candidate+test_addon`,
+`staged_settings=EnableSmokeFixtures`, `test_addon_sha256` and the measured
+`soak_duration_seconds` after graceful shutdown. Client dependency parity is checked
+against the installed candidate. Restore runs only after both processes are gone;
+failed cleanup retains the receipt for recovery on the next invocation.
+
+Before booting the previous bundle, the gate moves any mission `storage_1` to
+`storage_1.pre-r3-<UTC timestamp>` without deleting it. A failed move refuses before
+boot. The previous bundle creates and saves the new world, then the candidate boots
+that same world. The gate prints `upgrade world origin=previous_bundle` and the
+preserved sibling name (or `none` when there was no existing world).
+
+The lead must run the native scripted R3 gate on the next rc and retain evidence of
+`-> GAME LOADED` for a non-server identity, `[HC Driver]` step lines, measured soak
+duration and census `unclassified=0` on a clean soak. Also verify the saved-world
+upgrade and byte-identical candidate restoration. Offline fakes do not establish
+DayZ behaviour or multiplayer acceptance.

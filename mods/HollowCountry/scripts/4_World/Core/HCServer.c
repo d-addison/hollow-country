@@ -6,6 +6,25 @@
 class HCServer
 {
     protected static ref HCServer s_Instance;
+    protected static bool s_HCMissionFinishing;
+    protected static bool s_HCTeardownReported;
+    static int HCTeardownSheltersSkipped;
+    static int HCTeardownPathgraphSkipped;
+    static int HCTeardownCallbacksRemoved;
+    static int HCTeardownPacksReleased;
+    static int HCTeardownRPCSkipped;
+
+    static bool HCMissionFinishing() { return s_HCMissionFinishing; }
+    // Mission finish only: Stop also serves clock jumps, retries and live module stops.
+    static void HCBeginMissionFinish() { s_HCMissionFinishing = true; HCPathgraphRefresh.s_HCFinishing = true; }
+    static void HCReportTeardown()
+    {
+        if (!s_HCMissionFinishing || s_HCTeardownReported) { return; }
+        s_HCTeardownReported = true;
+        int pathgraphSkipped = HCTeardownPathgraphSkipped + HCPathgraphRefresh.s_HCFinishSkipped;
+        Print("[HC Teardown] shelters_skipped=" + HCTeardownSheltersSkipped.ToString() + " pathgraph_skipped=" + pathgraphSkipped.ToString() + " callbacks_removed=" + HCTeardownCallbacksRemoved.ToString() + " packs_released=" + HCTeardownPacksReleased.ToString() + " rpc_skipped=" + HCTeardownRPCSkipped.ToString());
+    }
+
     // Idle budget for callers outside a core tick; allocated once on first use, never per tick.
     protected static ref HCUnitBudget s_IdleWork;
     protected ref HCSettings m_Settings = new HCSettings();

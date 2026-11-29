@@ -160,6 +160,25 @@ class HCSaveJob
     static const int STEP_MORE = 1;
     static const int STEP_FAILED = 2;
     static string HCOperation; // operation executed by the current scheduler stage
+    // R3 bundle 212 (window 13): four cheap stages plus one 18.5 ms OpenFile on a freshly
+    // written .bak made a 20.4 ms dispatch. The scheduler publishes the 1-based stage index
+    // for the one HCStep it runs (0 everywhere else); HCStagedSaveImage.HCStepImage consumes
+    // it on entry, so a native open defers at most once per scheduled stage and synchronous
+    // drains (HCFlush, Finish, nested flushes) always see 0 and never defer. A deferral sets
+    // HCYieldDispatch and the dispatch loop ends; the open runs first in the next dispatch.
+    static int HCDispatchStage;
+    static bool HCYieldDispatch;
+    static int HCOpenDeferred;
+    // R3 bundle 213: one 25.4 ms OpenFile on a just-closed .tmp (normally 5-8 ms); R3 bundle 214: the
+    // same open on an urgent job (HC-18-localities) took 160.8 ms. HCRunStep sets HCDispatchSettle for
+    // routine and plain urgent jobs; HCStepImage consumes it on entry like HCDispatchStage, so HCPreempt
+    // jobs (the EventJournal chain) and synchronous drains never settle. Urgent gates (custody claims,
+    // search refresh, group commits, receipts) stay closed up to ~1 s longer per checkpoint.
+    // HCReadSettleMs is cached at OnStart from Performance.SaveReadSettleMs (0 = off).
+    static bool HCDispatchSettle;
+    static int HCReadSettleMs;
+    static int HCSettleDeferred;
+    static int HCSettleCapped;
     bool HCDirty;
     float HCDue;
     // Routine debounce is measured from the last clean commit.
@@ -236,7 +255,9 @@ class HCSaveScheduler : HCModule
     protected ref HCSaveStageBudget m_StageBudget = new HCSaveStageBudget;
     protected int m_TickStages;
     protected int m_StageLimit = 1; // stage cap of the dispatch that is running or ran last
-    protected HCSaveJob m_Active;
+    // ref: HCSaveJob is not Managed. An owner that quarantines unregisters and drops its job outside the
+    // dispatch (HCInfectedModule.Quarantine), which freed a raw m_Active held across ticks.
+    protected ref HCSaveJob m_Active;
     protected int m_SelectIndex;
     protected bool m_InDispatch;      // set for the whole of a dispatch; still set on entry = the last one aborted
     protected int m_TickDispatchMs = -1; // GetTime() of the last module-tick dispatch (one dispatch per frame)
@@ -296,7 +317,8 @@ class HCSaveScheduler : HCModule
             m_FrameInstalled = true;
             GetGame().GetUpdateQueue(CALL_CATEGORY_SYSTEM).Insert(HCFrame);
         }
-        Print("[HC PerfControl] WorldSaves target_ms=" + HCPerfConfig.HCGet().SaveStageTargetMs.ToString() + " scope=tick_stages stages_per_dispatch=" + HC_DISPATCH_STAGES.ToString() + " urgent_stages_per_dispatch=" + HC_URGENT_DISPATCH_STAGES.ToString() + " frame_ms=" + HC_FRAME_MS.ToString() + " frame_scope=urgent_preempt_in_flight cooperative_only=1 runtime=PENDING");
+        HCSaveJob.HCReadSettleMs = HCPerfConfig.HCGet().SaveReadSettleMs;
+        Print("[HC PerfControl] WorldSaves target_ms=" + HCPerfConfig.HCGet().SaveStageTargetMs.ToString() + " read_settle_ms=" + HCSaveJob.HCReadSettleMs.ToString() + " scope=tick_stages stages_per_dispatch=" + HC_DISPATCH_STAGES.ToString() + " urgent_stages_per_dispatch=" + HC_URGENT_DISPATCH_STAGES.ToString() + " frame_ms=" + HC_FRAME_MS.ToString() + " frame_scope=urgent_preempt_in_flight cooperative_only=1 runtime=PENDING");
     }
 
     override void OnStop()
@@ -333,6 +355,9 @@ class HCSaveScheduler : HCModule
     // that never reports completion is abandoned at the configured limit. Only custody opts into a larger default.
     static bool HCFlush(HCSaveJob job, bool custodyBarrier = false)
     {
+        // Synchronous: a flush started inside a scheduled stage must not inherit its stage or settle.
+        HCSaveJob.HCDispatchStage = 0;
+        HCSaveJob.HCDispatchSettle = false;
         if (!job || (!job.HCDirty && !job.HCInFlight)) { return true; }
         // Parameters are weak: a failing step may quarantine its owner, which unregisters and drops
         // this job (build 151: NULL 'HCInFlight' after HCInfectedSaveJob.HCStep). Hold it for the call.
@@ -420,9 +445,13 @@ class HCSaveScheduler : HCModule
         // this job (build 151: NULL 'HCInFlight' after HCInfectedSaveJob.HCStep). Hold it for the call.
         HCSaveJob hold = job;
         HCSaveJob.HCOperation = "checkpoint";
+        HCSaveJob.HCDispatchStage = m_TickStages;
+        HCSaveJob.HCDispatchSettle = HCPriority(job) < 2;
         int started = TickCount(0);
         int result = job.HCStep();
         int ticks = TickCount(started);
+        HCSaveJob.HCDispatchStage = 0;
+        HCSaveJob.HCDispatchSettle = false;
         job.HCStatStages = job.HCStatStages + 1;
         job.HCStatTotalTicks = job.HCStatTotalTicks + ticks;
         if (ticks > job.HCStatStageMax)
@@ -462,7 +491,7 @@ class HCSaveScheduler : HCModule
             // Events and the search journal own their journal admission/failure readiness (the search
             // journal reports through HCJobFailed); an unrelated store must not become unready because
             // this one candidate failed.
-            if (job.HCName() == "EventJournal" || job.HCName() == "SearchJournal") { Print("[HC Save] job=" + job.HCName() + " state=failed reason=job_local runtime=PENDING"); }
+            if (job.HCName() == "EventJournal" || job.HCName() == "SearchJournal" || job.HCName() == "FactionConflictQuota" || job.HCName() == "FactionConflictOutcomes") { Print("[HC Save] job=" + job.HCName() + " state=failed reason=job_local runtime=PENDING"); }
             else { m_Fault = "save_job_write_faulted"; }
         }
         job.HCResetStats();
@@ -480,12 +509,18 @@ class HCSaveScheduler : HCModule
         // A job not in flight starts a new checkpoint; a flush may have left old counters.
         if (!job.HCInFlight) { job.HCResetStats(); }
         job.HCStatJobTicks = job.HCStatJobTicks + 1;
+        HCSaveJob.HCYieldDispatch = false;
         while (m_StageBudget.HCContinue())
         {
             m_TickStages = m_TickStages + 1;
             if (m_TickStages > job.HCStatMaxPerTick) { job.HCStatMaxPerTick = m_TickStages; }
             HCRunStep(job, now);
             HCReached.Mark("world_saves.stage");
+            if (HCSaveJob.HCYieldDispatch)
+            {
+                HCSaveJob.HCYieldDispatch = false;
+                break;
+            }
             if (!m_Active) { break; }
         }
     }
@@ -566,7 +601,7 @@ class HCSaveScheduler : HCModule
     // that was running instead of repeating the exception every frame.
     protected void HCDispatchAborted()
     {
-        HCSaveJob bad = m_Active;
+        ref HCSaveJob bad = m_Active;
         string name = "unknown";
         m_InDispatch = false;
         m_Active = null;
@@ -576,7 +611,7 @@ class HCSaveScheduler : HCModule
             bad.HCFaulted = true;
             bad.HCInFlight = false;
             HCUnregister(bad);
-            if (name != "EventJournal" && name != "SearchJournal") { m_Fault = "save_job_write_faulted"; }
+            if (name != "EventJournal" && name != "SearchJournal" && name != "FactionConflictQuota" && name != "FactionConflictOutcomes") { m_Fault = "save_job_write_faulted"; }
         }
         Print("[HC Save] job=" + name + " state=failed reason=dispatch_aborted runtime=PENDING");
     }
@@ -585,6 +620,10 @@ class HCSaveScheduler : HCModule
     {
         m_TickStages = 0;
         m_DispatchedName = "";
+        // A stage that threw leaves these set; start every dispatch clean, the aborted one included.
+        HCSaveJob.HCDispatchStage = 0;
+        HCSaveJob.HCYieldDispatch = false;
+        HCSaveJob.HCDispatchSettle = false;
         int count = s_Jobs.Count();
         if (count == 0) { return; }
         if (m_InDispatch)
@@ -593,7 +632,7 @@ class HCSaveScheduler : HCModule
             return;
         }
         m_InDispatch = true;
-        if (m_Active && (!m_Active.HCInFlight || s_Jobs.Find(m_Active) < 0))
+        if (m_Active && (s_Jobs.Find(m_Active) < 0 || !m_Active.HCInFlight))
         {
             // Completed or abandoned outside the scheduler (barrier write, stop).
             m_Active = null;
@@ -734,6 +773,11 @@ class HCStagedSaveImage
     protected bool m_WriteOpen;
     protected int m_Offset;
     protected int m_OpenStage;
+    // GetTime() when the phase-0 .tmp write handle closed (valid while m_TmpClosed); kept across HCClose
+    // until the read_tmp open runs. m_SettleDefers counts settle deferrals of that one open.
+    protected bool m_TmpClosed;
+    protected int m_TmpClosedMs;
+    protected int m_SettleDefers;
     protected bool m_SourceAbsent;
     protected bool m_TargetExists;
     protected ref array<string> m_PriorChunks = new array<string>;
@@ -761,6 +805,8 @@ class HCStagedSaveImage
     // hash collision can never skip a write. Memory is one image per instance (<= the image cap).
     protected string m_VerifiedPath;
     protected string m_VerifiedText;
+    protected string m_PriorText;
+    protected bool m_PriorStale;
     protected int m_VerifiedEpoch;
     // Path -> invalidation epoch. Only paths a memo currently covers are tracked (the fixed set of
     // REPLACE stores, capped), so recovery, migration, disposition and REMOVE writers can retire
@@ -813,6 +859,14 @@ class HCStagedSaveImage
         return m_VerifiedText == text;
     }
 
+    protected bool HCRememberedPath(string path)
+    {
+        if (m_VerifiedPath != path || m_VerifiedText == "") { return false; }
+        int epoch;
+        if (!s_VerifiedEpoch.Find(path, epoch) || epoch != m_VerifiedEpoch) { return false; }
+        return true;
+    }
+
     void ~HCStagedSaveImage() { HCClose(); }
 
     protected void HCClose()
@@ -835,6 +889,7 @@ class HCStagedSaveImage
         // The failing stage may already have made its native call. Drain retained
         // handles on subsequent stages before exposing terminal failure.
         m_Failed = true;
+        m_PriorText = "";
         HCDropVerified();
         if (m_ReadOpen || m_WriteOpen) { return HCSaveJob.STEP_MORE; }
         return HCSaveJob.STEP_FAILED;
@@ -949,6 +1004,11 @@ class HCStagedSaveImage
         // the skip and runs the full transaction. An intent that appeared since could only come
         // from outside; the next changed image checks for it.
         bool verified = mode == HC_IMAGE_REPLACE && HCRemembered(path, text);
+        string memoPrior = "";
+        if (!verified && mode == HC_IMAGE_REPLACE && backup && HCRememberedPath(path) && (expectedPrior == "" || expectedPrior == m_VerifiedText))
+        {
+            memoPrior = m_VerifiedText;
+        }
         bool primaryPresent = false;
         if (mode != HC_IMAGE_REMOVE && (verified || mode == HC_IMAGE_CREATE)) { primaryPresent = FileExist(path); }
         if (verified && !primaryPresent) { verified = false; }
@@ -964,6 +1024,8 @@ class HCStagedSaveImage
         m_PriorChunks.Clear();
         m_PriorBytes = 0;
         m_BackupStage = 0;
+        m_PriorText = "";
+        m_PriorStale = false;
         m_BackupExists = false;
         m_Unchanged = true;
         m_PriorUnchanged = false;
@@ -983,6 +1045,8 @@ class HCStagedSaveImage
         m_Phase = 0;
         m_NoIntent = false;
         m_IntentWritten = false;
+        m_TmpClosed = false;
+        m_SettleDefers = 0;
         if (mode != HC_IMAGE_REPLACE) { m_CheckPrior = false; m_Backup = false; }
         if (mode == HC_IMAGE_REMOVE) { m_Phase = 5; }
         if (verified)
@@ -993,6 +1057,15 @@ class HCStagedSaveImage
         }
         else if (mode == HC_IMAGE_REPLACE)
         {
+            if (memoPrior != "" && m_CheckPrior && m_Backup)
+            {
+                m_PriorText = memoPrior;
+                m_CheckPrior = false;
+                m_Unchanged = false;
+                m_PriorUnchanged = false;
+                m_PrimaryKnown = false;
+                HCModuleReadiness.HCUse("WorldSaves", "prior_from_memo");
+            }
             // The primary may change from here on; it is trusted again only after verification.
             HCDropVerified();
         }
@@ -1011,12 +1084,53 @@ class HCStagedSaveImage
         return Begin(path, ".", 1, false, false, "", HC_IMAGE_REMOVE);
     }
 
+    // Scheduled routine and urgent (not preempt) stages wait up to HCReadSettleMs after the .tmp closed before reading it back
+    // (R3 213 read_tmp_open_read 25.4 ms). No file call runs and no image state changes except the
+    // defer count, so the retried call is the same open. The cap ends the wait if GetTime stalls.
+    protected bool HCSettleRead(string source, bool settle, int dispatchStage)
+    {
+        if (!settle || dispatchStage < 1 || !m_TmpClosed || m_Phase != 1 || m_CheckPrior || source != m_Temporary) { return false; }
+        if (HCSaveJob.HCReadSettleMs < 1 || !GetGame()) { return false; }
+        int waited = GetGame().GetTime() - m_TmpClosedMs;
+        if (waited < 0 || waited >= HCSaveJob.HCReadSettleMs) { return false; }
+        if (m_SettleDefers >= 256)
+        {
+            if (m_SettleDefers == 256)
+            {
+                HCSaveJob.HCSettleCapped = HCSaveJob.HCSettleCapped + 1;
+                m_SettleDefers = 257;
+            }
+            return false;
+        }
+        if (m_SettleDefers == 0) { HCModuleReadiness.HCUse("WorldSaves", "read_tmp_settled"); }
+        m_SettleDefers = m_SettleDefers + 1;
+        HCSaveJob.HCSettleDeferred = HCSaveJob.HCSettleDeferred + 1;
+        HCSaveJob.HCOperation = "read_tmp_settle";
+        HCSaveJob.HCYieldDispatch = true;
+        return true;
+    }
+
+    // A native OpenFile that is not the first stage of its scheduler dispatch waits one dispatch;
+    // no file call runs and no image state changes, so the retried call is the same open.
+    protected int HCDeferOpen(string operation)
+    {
+        HCSaveJob.HCOperation = operation + "_open_deferred";
+        HCSaveJob.HCYieldDispatch = true;
+        HCSaveJob.HCOpenDeferred = HCSaveJob.HCOpenDeferred + 1;
+        return HCSaveJob.STEP_MORE;
+    }
+
     // Optional prior verification leaves original files untouched. Every chunk
     // in phases 0..4 retains .tmp: partial temp/backup/primary is never admitted.
     // 0 write_tmp, 1 read_tmp, 2 copy_backup, 3 copy_primary, 4 read_primary,
     // 5 clear_intent. Old primary is retained until temp verification succeeds.
     int HCStepImage()
     {
+        // Consumed on entry: only the first image call of a scheduled stage may defer an open.
+        int dispatchStage = HCSaveJob.HCDispatchStage;
+        HCSaveJob.HCDispatchStage = 0;
+        bool settle = HCSaveJob.HCDispatchSettle;
+        HCSaveJob.HCDispatchSettle = false;
         if (m_Failed)
         {
             if (m_ReadOpen)
@@ -1080,6 +1194,7 @@ class HCStagedSaveImage
                 HCSaveJob.HCOperation = "copy_backup_check_source";
                 m_PrimaryExists = FileExist(m_Path);
                 m_PrimaryKnown = true;
+                if (m_PriorText != "" && !m_PrimaryExists && m_ExpectedPrior != "") { return HCFail(); }
                 return HCSaveJob.STEP_MORE;
             }
             if (m_Backup && m_PrimaryExists)
@@ -1107,6 +1222,7 @@ class HCStagedSaveImage
                             return HCSaveJob.STEP_MORE;
                         }
                     }
+                    if (dispatchStage > 1) { return HCDeferOpen("copy_backup"); }
                     HCSaveJob.HCOperation = "copy_backup";
                     if (!CopyFile(m_Path, backup)) { return HCFail(); }
                     m_BackupStage = 3;
@@ -1146,6 +1262,9 @@ class HCStagedSaveImage
                     return HCSaveJob.STEP_MORE;
                 }
             }
+            // A native copy reads a just-written file (scanner stalls), so it
+            // also runs only as the first stage of a dispatch.
+            if (dispatchStage > 1) { return HCDeferOpen("copy_primary"); }
             HCSaveJob.HCOperation = "copy_primary";
             if (!CopyFile(m_Temporary, m_Path)) { return HCFail(); }
             m_PrimaryExists = true;
@@ -1163,6 +1282,7 @@ class HCStagedSaveImage
             m_NoIntent = false;
             m_Phase = -1;
             m_Text = "";
+            m_PriorText = "";
             m_ExpectedPrior = "";
             return HCSaveJob.STEP_DONE;
         }
@@ -1186,6 +1306,7 @@ class HCStagedSaveImage
             HCClose();
             m_Phase = -1;
             m_Text = "";
+            m_PriorText = "";
             m_ExpectedPrior = "";
             return HCSaveJob.STEP_DONE;
         }
@@ -1216,7 +1337,12 @@ class HCStagedSaveImage
             if (m_OpenStage == 1) { m_OpenStage = 3; }
             if (m_OpenStage == 3)
             {
+                // Deferral returns before the state advances: the same open runs next dispatch.
+                if (source != "" && HCSettleRead(source, settle, dispatchStage)) { return HCSaveJob.STEP_MORE; }
+                if (source != "" && dispatchStage > 1) { return HCDeferOpen(operation); }
                 m_OpenStage = 4;
+                m_TmpClosed = false;
+                m_SettleDefers = 0;
                 if (source != "")
                 {
                     HCSaveJob.HCOperation = operation + "_open_read";
@@ -1228,6 +1354,7 @@ class HCStagedSaveImage
             }
             if (m_OpenStage == 4)
             {
+                if (target != "" && dispatchStage > 1) { return HCDeferOpen(operation); }
                 m_OpenStage = 5;
                 if (target != "")
                 {
@@ -1263,7 +1390,7 @@ class HCStagedSaveImage
             }
             if (compare)
             {
-                if (m_Phase == 2 && !m_CheckPrior)
+                if (m_Phase == 2 && !m_CheckPrior && m_PriorText == "")
                 {
                     int chunk = m_BackupChunk;
                     if (m_Offset + count > m_PriorBytes || (count == 0 && m_Offset != m_PriorBytes)) { return HCFail(); }
@@ -1271,6 +1398,21 @@ class HCStagedSaveImage
                     {
                         if (chunk >= m_PriorChunks.Count() || piece != m_PriorChunks[chunk]) { return HCFail(); }
                         m_BackupChunk++;
+                    }
+                }
+                else if (m_Phase == 2 && !m_CheckPrior)
+                {
+                    if (m_Offset + count > m_PriorText.Length() || (count == 0 && m_Offset != m_PriorText.Length()))
+                    {
+                        m_PriorStale = true;
+                        m_StreamDone = true;
+                        return HCSaveJob.STEP_MORE;
+                    }
+                    if (count > 0 && piece != m_PriorText.Substring(m_Offset, count))
+                    {
+                        m_PriorStale = true;
+                        m_StreamDone = true;
+                        return HCSaveJob.STEP_MORE;
                     }
                 }
                 else
@@ -1285,7 +1427,9 @@ class HCStagedSaveImage
             }
             if (count == 0)
             {
-                if (m_Offset < 1 || (compare && m_Phase != 2 && m_Offset != expected.Length())) { return HCFail(); }
+                // Phase 2 exempts only the backup readback (checked against the prior chunks or memo above); the
+                // read_prior pass must reach the expected prior's full length, so a truncated primary refuses.
+                if (m_Offset < 1 || (compare && (m_Phase != 2 || m_CheckPrior) && m_Offset != expected.Length())) { return HCFail(); }
                 m_StreamDone = true;
             }
             if (m_WriteOpen) { m_Piece = piece; }
@@ -1316,9 +1460,30 @@ class HCStagedSaveImage
             HCSaveJob.HCOperation = operation + "_close_write";
             CloseFile(m_Write);
             m_WriteOpen = false;
+            if (m_Phase == 0 && !m_CheckPrior && m_Mode == HC_IMAGE_REPLACE && GetGame())
+            {
+                m_TmpClosedMs = GetGame().GetTime();
+                m_TmpClosed = true;
+                m_SettleDefers = 0;
+            }
             return HCSaveJob.STEP_MORE;
         }
         HCSaveJob.HCOperation = operation + "_done";
+        if (m_PriorStale)
+        {
+            m_PriorStale = false;
+            m_PriorText = "";
+            HCClose();
+            m_CheckPrior = true;
+            m_PrimaryKnown = false;
+            m_Unchanged = true;
+            m_PriorUnchanged = false;
+            m_BackupStage = 0;
+            m_PriorChunks.Clear();
+            m_PriorBytes = 0;
+            Print("[HC SaveImage] state=prior_memo_stale reason=primary_changed_outside_writer runtime=PENDING");
+            return HCSaveJob.STEP_MORE;
+        }
         // Avoid rotating the backup for an identical image, but still reach
         // the normal phase-5 boundary: owners refresh newer revisions there.
         if (m_CheckPrior)
@@ -1357,9 +1522,13 @@ class HCStagedSaveImage
         // image must not suppress promotion of this newer candidate.
         m_ExpectedPrior = m_Text;
         m_Text = text;
+        m_PriorText = "";
+        m_PriorStale = false;
         m_NoIntent = false;
         HCDropVerified();
         m_Phase = 0;
+        m_TmpClosed = false;
+        m_SettleDefers = 0;
         m_Backup = true;
         m_PriorUnchanged = false;
         m_Unchanged = true;
@@ -1373,6 +1542,9 @@ class HCStagedSaveImage
     bool Finish()
     {
         // Even a faulted in-flight image must drain its handles through stages.
+        // Synchronous: never inherit a scheduled stage index or settle from an enclosing HCStep.
+        HCSaveJob.HCDispatchStage = 0;
+        HCSaveJob.HCDispatchSettle = false;
         int result = HCSaveJob.STEP_MORE;
         int stages;
         while (Active() && result == HCSaveJob.STEP_MORE && stages < HC_MAX_STAGES)

@@ -2,10 +2,13 @@
 import copy
 import io
 import json
+import math
+import re
 from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tools.testing import driver_script as ds
 
@@ -29,14 +32,98 @@ class DriverScriptTests(unittest.TestCase):
 
     def test_initial_spawn_route_uses_nearest_legs_and_measured_lengths(self):
         script, notes = ds.build_plan(list(ds.PHASES))
-        walks = [step for step in script["steps"] if step["kind"] == "walk"]
+        walks = [step for step in script["steps"] if step["kind"] == "walk"
+                 and not notes[step["id"]].startswith("ai_clear:")]
         self.assertEqual([notes[s["id"]] for s in walks],
-                         [ds.AI_SITE, ds.TOWN, ds.ZONE, ds.SCENE, ds.FOREST])
+                         [ds.AI_SITE, ds.TOWN, ds.AI_SITE, ds.ZONE, ds.SCENE, ds.FOREST])
         first = walks[0]
-        import math
-        distance = math.dist(ds.SPAWN_XZ, first["to"])
-        self.assertLess(distance, 100)
-        self.assertEqual(first["timeout_s"], ds._timeout_for(distance, first["gait"]))
+        self.assertLess(math.dist(ds.SPAWN_XZ, first["to"]), 100)
+        distance = max(math.dist(origin, first["to"])
+                       for origin in (*ds.INITIAL_SPAWN_CANDIDATES_XZ, ds.SPAWN_XZ))
+        self.assertEqual(first["timeout_s"], ds._timeout_for(distance + 150, first["gait"]))
+
+    def test_initial_spawn_candidates_match_server_source(self):
+        source = (ds.ROOT / "mods/HollowCountryTest/scripts/5_Mission/HCDriverInitialSpawn.c").read_text(
+            encoding="utf-8")
+        block = re.search(r"ref array<vector> candidates = \{(.*?)\};", source, re.S)
+        self.assertIsNotNone(block)
+        points = [tuple(map(float, point.split())) for point in re.findall(r'"([^"\n]+)"', block[1])]
+        self.assertEqual(ds.INITIAL_SPAWN_CANDIDATES_XZ, tuple((x, z) for x, _, z in points))
+        fallback = re.search(r"return Vector\((\d+), GetGame\(\).SurfaceY\(\d+, \d+\), (\d+)\);", source)
+        self.assertIsNotNone(fallback)
+        self.assertEqual(ds.SPAWN_XZ, tuple(map(float, fallback.groups())))
+
+    def test_first_walk_budgets_all_spawn_points_and_keeps_uncertainty_margin(self):
+        for phases, margin in ((["walk_ai"], 0), (["join", "walk_ai"], 150),
+                               (["walk_town"], 0), (["ai_clear"], 0)):
+            with self.subTest(phases=phases):
+                first = next(s for s in ds.build_route(phases)["steps"] if s["kind"] == "walk")
+                distance = max(math.dist(origin, first["to"])
+                               for origin in (*ds.INITIAL_SPAWN_CANDIDATES_XZ, ds.SPAWN_XZ))
+                self.assertEqual(first["timeout_s"], ds._timeout_for(distance + margin, "jog"))
+
+    def test_initial_route_budgets_approach_and_route_legs(self):
+        points = ds.resolve_route(ds.TOWN)
+        distance = max(math.dist(origin, points[0])
+                       for origin in (*ds.INITIAL_SPAWN_CANDIDATES_XZ, ds.SPAWN_XZ))
+        distance += sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+        for uncertain in (False, True):
+            b = ds._Builder()
+            if uncertain:
+                b.add("menu", name="map", seconds=4)
+            b.route(ds.TOWN)
+            self.assertEqual(b.steps[-1]["timeout_s"], min(
+                3600, ds._timeout_for(distance + (150 if uncertain else 0), "jog") + 30 * len(points)))
+            b.walk(ds.ZONE)
+            self.assertEqual(b.steps[-1]["timeout_s"], ds._timeout_for(
+                math.dist(points[-1], ds.resolve_waypoint(ds.ZONE)), "jog"))
+
+    def test_initial_budget_includes_fallback_and_retains_timeout_cap(self):
+        # The fallback is farthest for this target; the shortlist alone underbudgets it.
+        with patch.object(ds, "resolve_waypoint", return_value=(4000.0, 2500.0)):
+            b = ds._Builder()
+            b.walk(ds.AI_SITE)
+            self.assertEqual(b.steps[-1]["timeout_s"], ds._timeout_for(2500, "jog"))
+        with patch.object(ds, "resolve_waypoint", return_value=(15000.0, 15000.0)), \
+                patch.object(ds, "resolve_route", return_value=[(15000.0, 15000.0), (15010.0, 15010.0)]):
+            for kind in ("walk", "route"):
+                b = ds._Builder()
+                getattr(b, kind)(ds.AI_SITE)
+                self.assertEqual(b.steps[-1]["timeout_s"], 3600)
+
+    def test_returning_to_fallback_does_not_restart_initial_budget(self):
+        b = ds._Builder()
+        b.walk(ds.AI_SITE)
+        with patch.object(ds, "resolve_waypoint", return_value=ds.SPAWN_XZ):
+            b.walk(ds.AI_SITE)
+        b.walk(ds.TOWN)
+        self.assertEqual(b.steps[-1]["timeout_s"], ds._timeout_for(
+            math.dist(ds.SPAWN_XZ, ds.resolve_waypoint(ds.TOWN)), "jog"))
+
+    def test_ai_clear_plan_uses_existing_steps_both_modes_and_one_respawn(self):
+        script, notes = ds.build_plan(["fixtures", "ai_clear"])
+        steps = script["steps"]
+        clear = [s for s in steps if s.get("cmd") == "fx_site_clear"]
+        self.assertEqual([s["value"] for s in clear], ["0", "1"])
+        self.assertEqual(sum(s["kind"] == "respawn" for s in steps), 1)
+        self.assertEqual(sum(s.get("cmd") == "fx_die" for s in steps), 1)
+        self.assertEqual(ds.PHASES[-2:], ("ai_clear", "idle"))
+        self.assertEqual(len(ds.phase_index()["ai_clear"]["fixture:fx_site_clear"]), 2)
+        self.assertTrue(any("reach=bounded-foot" in note for note in notes.values()))
+        for clear_step in clear:
+            following = steps[steps.index(clear_step) + 1]
+            self.assertEqual((following["kind"], following["seconds"]), ("stand", 200))
+        self.assertTrue(any(s["kind"] == "stand" and s["seconds"] == 120 for s in steps))
+
+    def test_ai_clear_prefers_authored_held_guard_and_short_second_site(self):
+        targets = ds.ai_clear_targets(ds.SPAWN_XZ)
+        self.assertEqual([row[2] for row in targets], ["zone:balota", ds.AI_SITE])
+        self.assertEqual(targets[0][3], (6652.3, 2907.0))
+        self.assertEqual(ds.ai_clear_targets((15000, 1000)), [])
+        script, notes = ds.build_plan(["ai_clear"])
+        self.assertEqual([s["to"] for s in script["steps"] if s["kind"] == "walk"],
+                         [list(row[3]) for row in targets])
+        self.assertTrue(all(s["arrive_m"] <= 150 for s in script["steps"] if s["kind"] == "walk"))
 
     def test_phase_ranges_describe_combined_route_not_standalone_lengths(self):
         ranges = {}
@@ -138,7 +225,12 @@ class DriverScriptTests(unittest.TestCase):
         surveys = json.loads((ds.MISSION / "travel" / "route-surveys.json").read_text(encoding="utf-8"))
         shelter = surveys["existing_shelters"][0]
         ident = shelter.get("id") or shelter.get("name")
-        self.assertEqual(len(ds.resolve_waypoint("shelter:" + str(ident))), 2)
+        with self.assertRaises(ds.ScriptError):
+            ds.resolve_waypoint("shelter:" + str(ident))
+        with tempfile.TemporaryDirectory() as directory:
+            rpt = Path(directory) / "server.RPT"
+            rpt.write_text("[HollowCountry] V2 shelter placed name=Drozhino Hay Refuge alternate=0 pick=1 point=100 20 300\n")
+            self.assertEqual(ds.resolve_waypoint("shelter:" + str(ident), rpt), (100.0, 300.0))
 
     def test_scene_waypoint_resolves_to_scene_chain_data(self):
         x, z = ds.resolve_waypoint(ds.SCENE)
@@ -167,8 +259,9 @@ class DriverScriptTests(unittest.TestCase):
 
     def test_default_route_walks_only_to_resolved_waypoints(self):
         script, notes = ds.build_plan(list(ds.PHASES))
-        walks = [step for step in script["steps"] if step["kind"] == "walk"]
-        self.assertEqual(len(walks), 5)
+        walks = [step for step in script["steps"] if step["kind"] == "walk"
+                 and not notes[step["id"]].startswith("ai_clear:")]
+        self.assertEqual(len(walks), 6)
         self.assertTrue(any(notes[step["id"]].startswith("scene:") for step in walks))
         for step in walks:
             self.assertIn(step["id"], notes)
@@ -197,7 +290,14 @@ class DriverScriptTests(unittest.TestCase):
         zones = [step["zone"] for step in script["steps"] if step["kind"] == "enter"]
         self.assertEqual(menus, ["map", "inventory", "admin"])  # the M map also opens the group controls
         self.assertEqual(zones, ["site", "mission"])
-        self.assertFalse({"admin", "action", "walk"} & {step["kind"] for step in script["steps"]})
+        self.assertFalse({"action", "walk"} & {step["kind"] for step in script["steps"]})
+        self.assertEqual(script["steps"][5:9], [
+            dict(id="s06", kind="admin", cmd="fx_food", value=""),
+            dict(id="s07", kind="stand", seconds=5),
+            dict(id="s08", kind="admin", cmd="fx_ce_gun", value=""),
+            dict(id="s09", kind="stand", seconds=10)])
+        self.assertEqual(script["steps"][9]["kind"], "enter")
+        self.assertIn("fx_ce_gun", ds.FIXTURES)
         self.assertEqual(ds.build_r3(), ds.build_r3())
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "client_driver.json"
@@ -267,6 +367,98 @@ class DriverScriptTests(unittest.TestCase):
             with self.assertRaises(ds.ScriptError):
                 ds.validate_step(step)
 
+    def test_climb_schema_and_bounds(self):
+        good = {"id": "s01", "kind": "climb", "range_m": 100, "hold_s": 90, "timeout_s": 360}
+        ds.validate_step(good)
+        for key in ("range_m", "hold_s", "timeout_s"):
+            missing = dict(good)
+            del missing[key]
+            with self.subTest(missing=key), self.assertRaises(ds.ScriptError):
+                ds.validate_step(missing)
+            for value in (True, "90", None, float("nan"), float("inf"), 0):
+                with self.subTest(key=key, value=value), self.assertRaises(ds.ScriptError):
+                    ds.validate_step(dict(good, **{key: value}))
+        for fields in ({"range_m": 151}, {"hold_s": 601}, {"timeout_s": 1801},
+                       {"timeout_s": 90}, {"timeout_s": 89}, {"position": [1, 2]}):
+            with self.subTest(fields=fields), self.assertRaises(ds.ScriptError):
+                ds.validate_step(dict(good, **fields))
+        self.assertEqual(ds.step_token(good, {}), "climb")
+        self.assertIn("hold_s=90", ds.describe(good, {}))
+
+    def test_town_climb_follows_combat_and_noise(self):
+        for phases in (["walk_town"], list(ds.PHASES)):
+            steps = ds.build_route(phases)["steps"]
+            indices = [i for i, step in enumerate(steps) if step["kind"] == "climb"]
+            self.assertEqual(len(indices), 1)
+            i = indices[0]
+            self.assertEqual(steps[i - 2]["kind"], "combat")
+            self.assertEqual(steps[i - 1]["kind"], "admin")
+            self.assertEqual(steps[i - 1]["cmd"], "fx_shoot_held")
+            self.assertEqual(steps[i]["hold_s"], 90)
+            self.assertEqual(steps[i]["range_m"], 100)
+            ds.validate_script({"version": 1, "run_id": "t1", "steps": steps})
+        b = ds._Builder()
+        b.add("climb", range_m=100, hold_s=90, timeout_s=360)
+        self.assertTrue(b.uncertain)
+
+    def test_cellar_schema_and_bounds(self):
+        good = {"id": "s01", "kind": "cellar", "classes_from": ["Land_House_1W01"],
+                "range_m": 100, "hold_s": 20, "timeout_s": 240}
+        ds.validate_step(good)
+        for key in ("classes_from", "range_m", "hold_s", "timeout_s"):
+            missing = dict(good)
+            del missing[key]
+            with self.subTest(missing=key), self.assertRaises(ds.ScriptError):
+                ds.validate_step(missing)
+        for classes in (None, "cellars/classes.json", [], [True], ["bad class"], [""],
+                        ["A" * 65], ["House", "House"], ["House%d" % i for i in range(65)]):
+            with self.subTest(classes=classes), self.assertRaises(ds.ScriptError):
+                ds.validate_step(dict(good, classes_from=classes))
+        for key, low, high in (("range_m", 5, 150), ("hold_s", 1, 600), ("timeout_s", 10, 1800)):
+            for value in (True, None, "20", float("nan"), float("inf"), low - 1, high + 1):
+                with self.subTest(key=key, value=value), self.assertRaises(ds.ScriptError):
+                    ds.validate_step(dict(good, **{key: value}))
+        for fields in ({"timeout_s": 20}, {"timeout_s": 19}, {"position": [1, 2]}, {"classes": []}):
+            with self.subTest(fields=fields), self.assertRaises(ds.ScriptError):
+                ds.validate_step(dict(good, **fields))
+        for value in (5, 150):
+            ds.validate_step(dict(good, range_m=value))
+        ds.validate_step(dict(good, hold_s=1, timeout_s=10))
+        ds.validate_step(dict(good, hold_s=600, timeout_s=1800,
+                              classes_from=["House%d" % i for i in range(64)]))
+        self.assertEqual(ds.step_token(good, {}), "cellar")
+        self.assertIn("classes=1", ds.describe(good, {}))
+
+    def test_cellar_classes_are_embedded_from_mission_data(self):
+        from unittest.mock import patch
+        expected = [row["BuildingClass"] for row in json.loads(
+            (ds.MISSION / "cellars" / "classes.json").read_text())["Classes"]]
+        self.assertEqual(ds.cellar_classes(), expected)
+        self.assertEqual(len(expected), 28)
+        # A different source changes the step: no class names are baked into the builder.
+        with tempfile.TemporaryDirectory() as directory:
+            mission = Path(directory)
+            (mission / "cellars").mkdir()
+            source = mission / "cellars" / "classes.json"
+            source.write_text(json.dumps({"Classes": [{"BuildingClass": "Land_TestHouse"}]}))
+            with patch.object(ds, "MISSION", mission):
+                self.assertEqual(ds.cellar_classes(), ["Land_TestHouse"])
+            source.write_text(json.dumps({"Classes": [{"BuildingClass": "bad class"}]}))
+            with patch.object(ds, "MISSION", mission), self.assertRaises(ds.ScriptError):
+                ds.cellar_classes()
+        for phases in (["walk_town"], list(ds.PHASES)):
+            steps = ds.build_route(phases)["steps"]
+            indices = [i for i, step in enumerate(steps) if step["kind"] == "cellar"]
+            self.assertEqual(len(indices), 1)
+            i = indices[0]
+            self.assertEqual(steps[i - 1]["kind"], "climb")
+            self.assertTrue(any(step["kind"] == "search_site" for step in steps[:i]))
+            self.assertEqual(steps[i]["classes_from"], expected)
+            self.assertEqual((steps[i]["hold_s"], steps[i]["timeout_s"]), (20, 240))
+        builder = ds._Builder()
+        builder.add("cellar", classes_from=expected, range_m=100, hold_s=20, timeout_s=240)
+        self.assertTrue(builder.uncertain)
+
     def test_loot_steps_are_bounded(self):
         script, notes = ds.build_plan(list(ds.PHASES))
         loots = [step for step in script["steps"] if step["kind"] == "loot"]
@@ -327,6 +519,71 @@ class DriverScriptTests(unittest.TestCase):
         alone = tokens_of(["join", "vehicle", "idle"])
         self.assertLess(alone.index("admin:fx_car_side"), alone.index("action:flip"))
         self.assertLess(alone.index("action:flip"), alone.index("vehicle"))
+
+
+    def test_extra_step_schemas_and_bounds(self):
+        steps = [
+            {"kind": "search_site", "site": "police-chernogorsk", "timeout_s": 240},
+            {"kind": "take_lead", "timeout_s": 180},
+            {"kind": "raise", "range_min_m": 45, "range_max_m": 75, "seconds": 3, "timeout_s": 180},
+            {"kind": "hold_ring", "to": [5264.47, 2551.96], "hold_s": 120, "timeout_s": 900},
+            {"kind": "respawn", "timeout_s": 180},
+        ]
+        for step in steps:
+            step["id"] = "s01"
+            ds.validate_step(step)
+            for invalid in (dict(step, timeout_s=True), dict(step, timeout_s=0),
+                            dict(step, timeout_s=float("nan")), dict(step, position=[1, 2])):
+                with self.subTest(invalid=invalid), self.assertRaises(ds.ScriptError):
+                    ds.validate_step(invalid)
+            missing = dict(step)
+            del missing["timeout_s"]
+            with self.assertRaises(ds.ScriptError):
+                ds.validate_step(missing)
+        invalid_steps = [dict(steps[0], site="missing"), dict(steps[0], site=True),
+                         dict(steps[2], range_min_m=40), dict(steps[2], range_max_m=81),
+                         dict(steps[2], range_min_m=75), dict(steps[2], seconds=0),
+                         dict(steps[2], seconds=30, timeout_s=20),
+                         dict(steps[3], to=[1]), dict(steps[3], to=[True, 1]),
+                         dict(steps[3], hold_s=0), dict(steps[3], timeout_s=120)]
+        for invalid in invalid_steps:
+            with self.subTest(invalid=invalid), self.assertRaises(ds.ScriptError):
+                ds.validate_step(invalid)
+
+    def test_fixtures_group_retry_death_and_car_order(self):
+        for phases in (["fixtures"], list(ds.PHASES)):
+            steps = ds.build_route(phases)["steps"]
+            commands = [(i, step["cmd"]) for i, step in enumerate(steps) if step["kind"] == "admin"]
+            index = {cmd: i for i, cmd in commands}
+            group = next(i for i, step in enumerate(steps) if step["kind"] == "group")
+            ping = next(i for i, step in enumerate(steps) if step["kind"] == "ping")
+            self.assertLess(group, ping)
+            self.assertLess(ping, index["fx_camp_setup"])
+            self.assertLess(index["fx_car_side"], index["fx_car_zeds"])
+            self.assertEqual(steps[index["fx_die"] + 1]["kind"], "respawn")
+            attempts = [i for i, cmd in commands if cmd == "fx_site_patrol_kill"]
+            self.assertEqual(len(attempts), 2)
+            self.assertTrue(any(step["kind"] == "walk" and step["to"] == list(ds.resolve_waypoint(ds.AI_SITE))
+                                for step in steps[attempts[0] + 1:attempts[1]]))
+
+    def test_uncertain_end_timeout_uses_last_walk_target_plus_margin(self):
+        for kind, fields in (("admin", {"cmd": "fx_food", "value": ""}),
+                             ("combat", {}), ("menu", {}), ("enter", {})):
+            b = ds._Builder()
+            b.walk(ds.AI_SITE)
+            origin = b.position
+            b.route(ds.TOWN)
+            b.add(kind, **fields)
+            b.add("stand", seconds=3)  # Waiting does not restore certainty.
+            b.walk(ds.ZONE)
+            distance = __import__("math").dist(origin, ds.resolve_waypoint(ds.ZONE)) + 150
+            self.assertEqual(b.steps[-1]["timeout_s"], ds._timeout_for(distance, "jog"))
+        b = ds._Builder()
+        b.walk(ds.AI_SITE)
+        origin = b.position
+        b.walk(ds.ZONE)
+        self.assertEqual(b.steps[-1]["timeout_s"], ds._timeout_for(
+            __import__("math").dist(origin, ds.resolve_waypoint(ds.ZONE)), "jog"))
 
 
 if __name__ == "__main__":

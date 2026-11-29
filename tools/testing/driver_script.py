@@ -2,7 +2,7 @@
 
 The client driver reads `$profile:HollowCountry/acceptance/client_driver.json` and runs the steps
 strictly in order. This module is the only writer of that file: it picks waypoints from repo data
-(ai/sites.json, ai/zones.json, travel/route-surveys.json), builds the default campaign route and
+(ai/sites.json, ai/zones.json; live shelter points come from the server RPT), builds the default campaign route and
 rejects any step the driver does not implement (unknown kind, unknown field, a teleport command).
 
   python3 -B -m tools.testing.driver_script plan --route default [--phases join,group,...]
@@ -23,10 +23,16 @@ ROOT = Path(__file__).resolve().parents[2]
 MISSION = ROOT / "mission" / "hollow-country"
 VERSION = 1
 PHASES = ("join", "group", "walk_ai", "walk_town", "combat", "loot", "fixtures", "actions",
-          "vehicle", "walk_zone", "scene", "forest", "survive", "mission", "idle")
+          "vehicle", "walk_zone", "scene", "forest", "survive", "mission", "ai_clear", "idle")
 # A phase that needs a place walks there first unless the route already stands within this of it, so
 # every phase also runs alone (a targeted soak drives join, the phase and idle).
 SPAWN_XZ = (6500.0, 2500.0)
+# Source of truth: mods/HollowCountryTest/scripts/5_Mission/HCDriverInitialSpawn.c.
+INITIAL_SPAWN_CANDIDATES_XZ = (
+    (5500.0, 2800.0), (5400.0, 2800.0), (5300.0, 2800.0), (5200.0, 2800.0),
+    (5500.0, 3000.0), (5400.0, 3000.0), (5300.0, 3000.0), (5200.0, 3000.0),
+    (5500.0, 3200.0), (5400.0, 3200.0), (5300.0, 3200.0), (5200.0, 3200.0),
+)
 NEAR_M = 400.0
 DEFAULT_PHASES = list(PHASES)
 MAX_STEPS = 400
@@ -41,8 +47,8 @@ TOWN = "site:scav-chernogorsk"
 # foot like every other waypoint. This `scene:` source is the one addition to the site/zone/shelter
 # sources; it reads repo data only.
 SCENE = "scene:scene-kamenka"
-# Forest phase: an existing authored barn of travel/route-surveys.json set in woodland (forage
-# habitats and the forest wind loop need a wooded surface under the player).
+# Forest phase: retain the retired Bor barn point as a woodland waypoint.
+# Retain the phase-map compatibility alias; it denotes woodland, never a live shelter.
 FOREST = "shelter:Bor South Rest"
 # Radius entry (enter kind). The server counts an entry only after it sampled the player outside and
 # then inside the same radius (HCReleaseRadius.c); the driver walks in, out and in again until the
@@ -57,10 +63,11 @@ SITE_CELL_METERS = 2000.0
 MAX_SITE_CANDIDATES = 64
 
 # Setup fixtures in the order the fixture block calls them (fxsetup brief plus the existing ones).
-FIXTURES = ("fx_car_side", "fx_camp_setup", "fx_wreck", "fx_holdout_due", "fx_conflict",
+FIXTURES = ("fx_car_side", "fx_car_zeds", "fx_camp_setup", "fx_wreck", "fx_holdout_due", "fx_conflict_journal", "fx_conflict",
             "fx_materialize", "fx_incident", "fx_tactic", "fx_trade", "fx_convoy_stuck",
-            "fx_animal", "fx_food", "fx_cooking", "fx_kit_place", "fx_kit_refuse", "fx_barricade",
-            "fx_melee", "fx_shoot")
+            "fx_animal", "fx_food", "fx_ce_gun", "fx_cooking", "fx_kit_place", "fx_kit_refuse", "fx_barricade",
+            "fx_melee", "fx_shoot_held", "fx_door_press", "fx_hearth",
+            "fx_site_patrol_kill", "fx_die")
 # Server commands the player's own admin RPC runs on the real module path (HCAdminModule.HCExtra and
 # the command list): they ask a module to do its normal bounded work now, they never spawn a counter.
 ADMIN_STEPS = ("status", "snapshot", "scene", "radio", "deaddrop", "loot", "forage", "decay")
@@ -69,7 +76,7 @@ GAITS = ("walk", "jog", "sprint")
 MENUS = ("map", "inventory", "pause", "admin")
 GROUP_OPS = ("create_solo",)
 KINDS = ("wait", "walk", "stand", "sprint", "menu", "admin", "group", "ping", "action", "enter", "route",
-         "combat", "loot", "survive", "vehicle")
+         "combat", "loot", "survive", "vehicle", "climb", "cellar", "search_site", "take_lead", "raise", "hold_ring", "respawn")
 # route: 2..MAX_ROUTE_POINTS waypoints as a flat [x, z, ...] list (HCDriverRoute walks them with the
 # stuck ladder side-right, side-left, back-up, door, skip once, then refused stuck:<rung>).
 MAX_ROUTE_POINTS = 64
@@ -149,10 +156,17 @@ _STEP_FIELDS = {
     "action": {"name", "args", "timeout_s"},
     "enter": {"zone", "sites", "gait", "hold_s", "timeout_s"},
     "route": {"points", "gait", "arrive_m", "timeout_s"},
+    "climb": {"range_m", "hold_s", "timeout_s"},
+    "cellar": {"classes_from", "range_m", "hold_s", "timeout_s"},
     "combat": {"range_m", "timeout_s"},
     "loot": {"range_m", "max_items", "timeout_s"},
     "survive": {"mode", "timeout_s"},
     "vehicle": {"range_m", "seconds", "throttle", "timeout_s"},
+    "search_site": {"site", "timeout_s"},
+    "take_lead": {"timeout_s"},
+    "raise": {"range_min_m", "range_max_m", "seconds", "timeout_s"},
+    "hold_ring": {"to", "hold_s", "timeout_s"},
+    "respawn": {"timeout_s"},
 }
 _TOP_FIELDS = {"version", "run_id", "steps"}
 
@@ -180,9 +194,28 @@ def _xz(point, label):
     return round(x, 2), round(z, 2)
 
 
-def resolve_waypoint(source):
+def shelter_points_from_rpt(rpt):
+    """Read actual completed placements. Never predict the native string hash."""
+    points = {}
+    number = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+    point_pattern = re.compile(r"\bpoint=(" + number + r") (" + number + r") (" + number + r")(?:\s|$)")
+    with Path(rpt).open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            regional = re.search(r"\[HC Shelters\] regional_placed=(\S+)", line)
+            legacy = re.search(r"\[HollowCountry\] V2 shelter placed name=(.*?) alternate=", line)
+            match = point_pattern.search(line)
+            if match and (regional or legacy):
+                ident = (regional or legacy).group(1)
+                point = [float(v) for v in match.groups()]
+                if not all(math.isfinite(v) for v in point):
+                    raise ScriptError("nonfinite placed shelter point")
+                points[ident] = _xz(point, "placed shelter")
+    return points
+
+
+def resolve_waypoint(source, server_rpt=None):
     """`site:<id>` first waypoint of an ai/sites.json site, `zone:<id>` centre of an ai/zones.json
-    zone, `shelter:<id or name>` position of a travel/route-surveys.json shelter, `scene:<chain id>`
+    zone, `shelter:<id or name>` completed position from server_rpt, `scene:<chain id>`
     first-stage source of an events/scene-chains.json chain. Returns (x, z)."""
     if not isinstance(source, str) or ":" not in source:
         raise ScriptError("waypoint source must be kind:id, got %r" % (source,))
@@ -200,13 +233,19 @@ def resolve_waypoint(source):
             if zone.get("id") == ident:
                 return _xz(zone.get("center"), source)
         raise ScriptError("no ai zone %s" % ident)
+    # Retired alias retained by the soak phase map: fixed woodland, not discovery.
+    if kind in ("woodland", "shelter") and ident == "Bor South Rest":
+        return (3100.955811, 4238.387207)
     if kind == "shelter":
-        surveys = _load("travel/route-surveys.json")
-        rows = list(surveys.get("existing_shelters", [])) + list(surveys.get("regional_candidates", []))
-        for row in rows:
-            if ident in (row.get("id"), row.get("name")):
-                return _xz(row.get("position"), source)
-        raise ScriptError("no shelter %s" % ident)
+        if server_rpt is None:
+            raise ScriptError("shelter waypoint requires the current boot server RPT")
+        points = shelter_points_from_rpt(server_rpt)
+        if ident in points:
+            return points[ident]
+        for scene in _load("travel/auditshelter_scenes.json").get("Scenes", []) + _load("travel/auditshelter_scenes.json").get("AdditionalScenes", []):
+            if ident == scene['Name'] and scene['Id'] in points:
+                return points[scene['Id']]
+        raise ScriptError("no completed shelter placement in RPT for %s" % ident)
     if kind == "scene":
         for chain in _load("events/scene-chains.json").get("Chains", []):
             if chain.get("Id") == ident:
@@ -239,37 +278,56 @@ def _timeout_for(distance, gait):
 
 
 class _Builder:
-    def __init__(self):
+    def __init__(self, server_rpt=None):
+        self.server_rpt = server_rpt
         self.steps = []
         self.notes = {}
         self.position = SPAWN_XZ
+        self.at_initial_spawn = True
         self.done = set()
+        self.uncertain = False
+        self.last_walk_target = SPAWN_XZ
 
     def add(self, kind, note="", **fields):
         step = {"id": "s%02d" % (len(self.steps) + 1), "kind": kind}
         step.update(fields)
         self.steps.append(step)
+        if kind in ("walk", "route", "hold_ring"):
+            self.at_initial_spawn = False
+        if kind == "group":
+            self.done.add("group")
+        if kind in ("menu", "enter", "combat", "loot", "vehicle", "climb", "cellar", "respawn", "raise", "search_site", "take_lead") or (kind == "admin" and fields.get("cmd", "").startswith("fx_")):
+            self.uncertain = True
         if kind == "action":
             self.done.add("action:" + fields.get("name", ""))
         if note:
             self.notes[step["id"]] = note
         return step
 
+    def distance_to(self, point):
+        origin = self.last_walk_target if self.uncertain else self.position
+        # Keep the fallback origin for offline target selection; only the initial travel
+        # budget must cover every possible result of the server's spawn search.
+        origins = (*INITIAL_SPAWN_CANDIDATES_XZ, SPAWN_XZ) if self.at_initial_spawn else (origin,)
+        return max(math.dist(start, point) for start in origins) + (150.0 if self.uncertain else 0.0)
+
     def walk(self, source, gait="jog", arrive=5):
-        x, z = resolve_waypoint(source)
-        distance = math.hypot(x - self.position[0], z - self.position[1])
-        self.position = (x, z)
+        x, z = resolve_waypoint(source, self.server_rpt)
+        distance = self.distance_to((x, z))
+        self.position = self.last_walk_target = (x, z)
+        self.uncertain = False
         self.add("walk", note=source, to=[x, z], gait=gait, arrive_m=arrive,
                  timeout_s=_timeout_for(distance, gait))
 
     def route(self, source, gait="jog", arrive=5):
         points = resolve_route(source)
-        distance = 0.0
-        last = self.position or points[0]
+        distance = self.distance_to(points[0])
+        last = points[0]
         for point in points:
             distance += math.hypot(point[0] - last[0], point[1] - last[1])
             last = point
         self.position = points[-1]
+        self.uncertain = False
         flat = [value for point in points for value in point]
         # Each ladder climb costs up to about 14 s (8 s stuck + a 2 s move or a 6 s door scan).
         self.add("route", note=source, points=flat, gait=gait, arrive_m=arrive,
@@ -277,7 +335,7 @@ class _Builder:
 
     def near(self, source, gait="jog"):
         """Walk to source unless the route already stands within NEAR_M of it."""
-        x, z = resolve_waypoint(source)
+        x, z = resolve_waypoint(source, self.server_rpt)
         if self.position == SPAWN_XZ or math.hypot(x - self.position[0], z - self.position[1]) > NEAR_M:
             self.walk(source, gait=gait)
 
@@ -310,6 +368,7 @@ def _phase_group(b):
 def _phase_walk_ai(b):
     b.walk(AI_SITE)
     b.add("stand", seconds=30)
+    b.add("raise", range_min_m=45, range_max_m=75, seconds=3, timeout_s=180)
 
 
 def _phase_walk_zone(b):
@@ -322,6 +381,27 @@ def _phase_walk_town(b):
     # Then the scavenger site's own street line through the town, with the stuck ladder.
     b.route(TOWN)
     b.add("stand", seconds=60)
+    b.add("search_site", site=TOWN.split(":", 1)[1], timeout_s=240)
+    b.add("combat", range_m=60, timeout_s=180)
+    b.add("admin", cmd="fx_shoot_held", value="")
+    b.add("climb", range_m=100, hold_s=90, timeout_s=360)
+    b.add("cellar", classes_from=cellar_classes(), range_m=100, hold_s=20, timeout_s=240)
+
+
+def cellar_classes():
+    """Embed the survey candidates; the client cannot read the mission JSON."""
+    data = json.loads((MISSION / "cellars" / "classes.json").read_text(encoding="utf-8"))
+    classes = [row["BuildingClass"] for row in data["Classes"]]
+    _validate_cellar_classes(classes)
+    return classes
+
+
+def _validate_cellar_classes(classes):
+    if (not isinstance(classes, list) or not 1 <= len(classes) <= 64
+            or any(not isinstance(value, str) or not _TYPE.fullmatch(value) for value in classes)):
+        raise ScriptError("cellar classes_from must be a list of 1..64 class names")
+    if len(set(classes)) != len(classes):
+        raise ScriptError("cellar classes_from must be unique")
 
 
 def _phase_combat(b):
@@ -338,12 +418,34 @@ def _phase_loot(b):
 
 
 # Seconds the player keeps standing after a fixture, so the real code it starts can run.
-FIXTURE_STAND = {"fx_barricade": 60, "fx_melee": 15, "fx_cooking": 20, "fx_shoot": 8, "fx_kit_place": 8}
+FIXTURE_STAND = {"fx_conflict_journal": 60, "fx_barricade": 60, "fx_melee": 15, "fx_cooking": 20, "fx_kit_place": 8}
 
 
 def _phase_fixtures(b):
+    if "group" not in b.done:
+        _phase_group(b)
     for cmd in FIXTURES:
-        b.admin(cmd, FIXTURE_STAND.get(cmd, 3))
+        if cmd == "fx_site_patrol_kill":
+            b.admin(cmd)
+            b.walk(AI_SITE)
+            b.admin(cmd)  # One retry after approaching the authored patrol site.
+        elif cmd == "fx_die":
+            if "ai_clear" in getattr(b, "requested", set()):
+                continue  # Reserve the account's one respawn for the final driven phase.
+            b.add("admin", cmd=cmd, value="")
+            b.add("respawn", timeout_s=180)
+        else:
+            b.admin(cmd, FIXTURE_STAND.get(cmd, 3))
+        if cmd == "fx_materialize":
+            # Ledger rows move at runtime (HCWorldMaterializer.MaterializerRow). This fixed
+            # mission-derived point is 1300 m west of the police site, not live-row evidence.
+            anchor = resolve_waypoint(AI_SITE)
+            point = [round(anchor[0] - 1300, 2), anchor[1]]
+            timeout = min(3600, _timeout_for(b.distance_to(point), "jog") + 120)
+            b.add("hold_ring", to=point, hold_s=120, timeout_s=timeout)
+            b.position = b.last_walk_target = tuple(point)
+            b.uncertain = False
+
 
 
 def _phase_actions(b):
@@ -362,6 +464,7 @@ def _phase_scene(b):
     b.walk(SCENE)
     b.add("stand", seconds=20)
     b.admin("scene", 20)
+    b.add("take_lead", timeout_s=180)
     b.action("take")
     b.action("read")
     b.action("write", use="taken")
@@ -408,6 +511,7 @@ def _phase_vehicle(b):
     # alone, it places and rights that car first (the same setup-only fixture and the real flip).
     if "action:flip" not in b.done:
         b.admin("fx_car_side", FIXTURE_STAND.get("fx_car_side", 3))
+        b.admin("fx_car_zeds")
         b.action("flip")
     b.add("vehicle", range_m=40, seconds=8, throttle=0.5, timeout_s=180)
 
@@ -415,6 +519,68 @@ def _phase_vehicle(b):
 def _phase_survive(b):
     # Eat and drink what the town loot and the forage gave; bandage if the town fight left a wound.
     b.add("survive", mode="always", timeout_s=120)
+
+
+def ai_clear_targets(origin):
+    """Offline reach preflight: held guard slots first, then police; bounded foot travel.
+
+    Authored ground slots are candidates, never claims of live actors or navmesh reachability.
+    The existing walk's arrival/stuck result is the native reach evidence.
+    """
+    candidates = []
+    for zone in _load("ai/zones.json").get("zones", []):
+        slots = zone.get("guard_slots") or []
+        if zone.get("default_state") != "held" or not slots:
+            continue
+        point = _xz(slots[0], "guard-slot")
+        distance = math.dist(origin, point)
+        if distance <= 1800:
+            candidates.append((0, distance, "zone:" + zone["id"], point))
+    point = resolve_waypoint(AI_SITE)
+    if math.dist(origin, point) <= 1800:
+        candidates.append((1, math.dist(origin, point), AI_SITE, point))
+    candidates.sort()
+    if not candidates:
+        return []
+    first = candidates[0]
+    # A second distinct authored site must be within the same short on-foot reach envelope.
+    second = sorted((math.dist(first[3], row[3]), row) for row in candidates[1:]
+                    if math.dist(first[3], row[3]) <= 500)
+    return [first] + ([second[0][1]] if second else [])
+
+
+def _phase_ai_clear(b):
+    origin = b.last_walk_target if b.uncertain else b.position
+    targets = ai_clear_targets(origin)
+    if not targets:
+        # No position writes and no speculative cross-map route. Retain a visible preflight note.
+        b.add("stand", seconds=1, note="ai_clear:skip:no-authored-site-within-1800m")
+        return
+    for mode, (_, distance, source, point) in enumerate(targets):
+        # Use the authored guard slot rather than a potentially remote zone centre.
+        leg = b.distance_to(point)
+        b.add("walk", to=list(point), gait="jog", arrive_m=50,
+              timeout_s=_timeout_for(leg, "jog"),
+              note="ai_clear:target=" + source + ":reason=held-guard-slot-or-police;reach=bounded-foot")
+        b.position = b.last_walk_target = point
+        b.uncertain = False
+        b.add("stand", seconds=20)
+        if mode == 0:
+            b.admin("fx_incident")
+            b.admin("fx_tactic")
+        b.add("admin", cmd="fx_site_clear", value=str(mode))
+        # Existing stand has no server-line predicate; the full 200 s covers the 180 s fixture cap.
+        b.add("stand", seconds=200)
+        b.add("stand", seconds=120)
+    if len(targets) == 1:
+        # A clear removes the live first site. Let the fixture select another live patrol nearby;
+        # otherwise it reports no-patrol without damage. Both modes are always requested.
+        b.add("admin", cmd="fx_site_clear", value="1")
+        b.add("stand", seconds=200)
+        b.add("stand", seconds=120)
+    b.add("admin", cmd="fx_die", value="")
+    b.add("respawn", timeout_s=180)
+    # No existing step can target the runtime death position: no return walk is fabricated.
 
 
 def _phase_idle(b):
@@ -426,15 +592,16 @@ _PHASE_BUILDERS = {
     "walk_zone": _phase_walk_zone, "walk_town": _phase_walk_town, "combat": _phase_combat,
     "loot": _phase_loot, "fixtures": _phase_fixtures, "actions": _phase_actions, "vehicle": _phase_vehicle,
     "scene": _phase_scene, "forest": _phase_forest, "survive": _phase_survive, "mission": _phase_mission,
-    "idle": _phase_idle,
+    "ai_clear": _phase_ai_clear, "idle": _phase_idle,
 }
 
 
-def build_plan(phases, *, phase_ranges=None):
+def build_plan(phases, *, phase_ranges=None, server_rpt=None):
     """(script dict, {step id: waypoint source}) for the named phases, in the order given."""
     if not isinstance(phases, (list, tuple)) or not phases:
         raise ScriptError("phases must be a non-empty list")
-    builder = _Builder()
+    builder = _Builder(server_rpt)
+    builder.requested = set(phases)
     for phase in phases:
         if phase not in _PHASE_BUILDERS:
             raise ScriptError("unknown phase %r (known: %s)" % (phase, ", ".join(PHASES)))
@@ -472,6 +639,7 @@ def step_token(step, notes):
 def phase_index():
     """{phase: {token: [step ids]}} of the default route, the ids the written step file will carry."""
     builder = _Builder()
+    builder.requested = set(PHASES)
     index = {}
     for phase in PHASES:
         start = len(builder.steps)
@@ -479,7 +647,7 @@ def phase_index():
         tokens = index.setdefault(phase, {})
         for step in builder.steps[start:]:
             tokens.setdefault(step_token(step, builder.notes), []).append(step["id"])
-            if step["kind"] == "admin" and step["cmd"] in FIXTURES:
+            if step["kind"] == "admin" and step["cmd"].startswith("fx_"):
                 tokens.setdefault("fixture:" + step["cmd"], []).append(step["id"])
     return index
 
@@ -498,6 +666,8 @@ def build_r3():
     builder.add("stand", seconds=5)
     for name in ("map", "inventory", "admin"):
         builder.add("menu", name=name, seconds=4)
+    builder.admin("fx_food", pause=5)
+    builder.admin("fx_ce_gun", pause=10)
     builder.add("enter", zone="site", sites=site_candidates(), gait="jog", hold_s=120, timeout_s=1800)
     builder.add("enter", zone="mission", gait="jog", hold_s=60, timeout_s=1500)
     builder.add("stand", seconds=30)
@@ -609,6 +779,14 @@ def validate_step(step, label="step"):
             raise ScriptError("%s gait must be one of %s" % (label, GAITS))
         _number(step.get("arrive_m"), 2, 50, label + " arrive_m")
         _number(step.get("timeout_s"), 10, 3600, label + " timeout_s")
+    elif kind in ("climb", "cellar"):
+        if kind == "cellar":
+            _validate_cellar_classes(step.get("classes_from"))
+        _number(step.get("range_m"), 5, 150, label + " range_m")
+        _number(step.get("hold_s"), 1, 600, label + " hold_s")
+        _number(step.get("timeout_s"), 10, 1800, label + " timeout_s")
+        if step["timeout_s"] <= step["hold_s"]:
+            raise ScriptError(label + " timeout_s must exceed hold_s")
     elif kind == "combat":
         _number(step.get("range_m"), COMBAT_RANGE[0], COMBAT_RANGE[1], label + " range_m")
         _number(step.get("timeout_s"), 10, 1800, label + " timeout_s")
@@ -627,6 +805,30 @@ def validate_step(step, label="step"):
         _number(step.get("seconds"), VEHICLE_SECONDS[0], VEHICLE_SECONDS[1], label + " seconds")
         _number(step.get("throttle"), VEHICLE_THROTTLE[0], VEHICLE_THROTTLE[1], label + " throttle")
         _number(step.get("timeout_s"), 30, 600, label + " timeout_s")
+    elif kind in ("search_site", "take_lead", "raise", "hold_ring", "respawn"):
+        _number(step.get("timeout_s"), 10, 3600, label + " timeout_s")
+        if kind == "search_site":
+            site = step.get("site")
+            if not isinstance(site, str) or not re.fullmatch(r"[a-z0-9-]{1,64}", site):
+                raise ScriptError(label + " site must be an authored site id")
+            resolve_waypoint("site:" + site)
+        elif kind == "raise":
+            _number(step.get("range_min_m"), 40.1, 79, label + " range_min_m")
+            _number(step.get("range_max_m"), 41, 80, label + " range_max_m")
+            if step["range_min_m"] >= step["range_max_m"]:
+                raise ScriptError(label + " raise ranges must be increasing")
+            _number(step.get("seconds"), 1, 30, label + " seconds")
+            if step["timeout_s"] <= step["seconds"]:
+                raise ScriptError(label + " timeout must exceed raise duration")
+        elif kind == "hold_ring":
+            point = step.get("to")
+            if not isinstance(point, list) or len(point) != 2:
+                raise ScriptError(label + " to must be [x, z]")
+            for value in point:
+                _number(value, 0, WORLD_SIZE, label + " to")
+            _number(step.get("hold_s"), 10, 600, label + " hold_s")
+            if step["timeout_s"] <= step["hold_s"]:
+                raise ScriptError(label + " timeout must exceed hold duration")
     elif kind == "action":
         name = step.get("name")
         if name not in ACTION_ARGS:
@@ -681,6 +883,10 @@ def describe(step, notes):
             len(step["points"]) // 2, step["gait"], step["arrive_m"], step["timeout_s"])
         if step["id"] in notes:
             detail += " source=" + notes[step["id"]]
+    elif kind in ("climb", "cellar"):
+        detail = "range_m=%s hold_s=%s timeout_s=%s" % (step["range_m"], step["hold_s"], step["timeout_s"])
+        if kind == "cellar":
+            detail += " classes=%d" % len(step["classes_from"])
     elif kind == "combat":
         detail = "range_m=%s timeout_s=%s (fire=unsupported)" % (step["range_m"], step["timeout_s"])
     elif kind == "loot":
@@ -690,6 +896,8 @@ def describe(step, notes):
     elif kind == "vehicle":
         detail = "range_m=%s seconds=%s throttle=%s timeout_s=%s" % (
             step["range_m"], step["seconds"], step["throttle"], step["timeout_s"])
+    elif kind in ("search_site", "take_lead", "raise", "hold_ring", "respawn"):
+        detail = " ".join("%s=%s" % (key, value) for key, value in step.items() if key not in _COMMON)
     elif kind == "action":
         detail = "name=%s args=%s timeout_s=%s" % (
             step["name"], json.dumps(step["args"], sort_keys=True), step["timeout_s"])
@@ -711,6 +919,7 @@ def main(argv=None):
         child = sub.add_parser(name)
         if name == "write":
             child.add_argument("path", type=Path)
+        child.add_argument("--server-rpt", type=Path, help="current boot RPT for shelter waypoints")
         child.add_argument("--route", default="default", choices=("default", "r3"),
                            help="r3: the no-human R3 client smoke (ignores --phases)")
         child.add_argument("--phases", type=_phases_arg, default=DEFAULT_PHASES,
@@ -726,7 +935,7 @@ def main(argv=None):
         if args.route == "r3":
             script, notes = build_r3()
         else:
-            script, notes = build_plan(args.phases)
+            script, notes = build_plan(args.phases, server_rpt=args.server_rpt)
         if args.command == "plan":
             print("run_id=%s steps=%d" % (script["run_id"], len(script["steps"])))
             for step in script["steps"]:

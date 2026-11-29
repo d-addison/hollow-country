@@ -96,6 +96,10 @@ class HCXAIRouteSave : HCSaveJob
 {
     HCXAISiteDirector Owner;
     bool HCShutdown;
+    // Coalesce routine whole images at five minutes, even when a newer revision
+    // arrives during snapshot/write. Shutdown flush still drains every revision.
+    override float HCInterval() { return Math.Max(300, super.HCInterval()); }
+    override bool HCPendingCheckpoint() { return m_SnapshotRevision != m_Revision; }
     override string HCName() { return "HCX-routes"; }
     protected ref HCStagedSaveImage m_Image = new HCStagedSaveImage();
     protected int m_Revision;
@@ -154,7 +158,7 @@ class HCXAIRouteSave : HCSaveJob
             return STEP_MORE;
         }
         int result = m_Image.HCStepImage();
-        if (result == STEP_DONE && m_SnapshotRevision != m_Revision) { return STEP_MORE; }
+        if (HCShutdown && result == STEP_DONE && m_SnapshotRevision != m_Revision) { return STEP_MORE; }
         return result;
     }
 }
@@ -275,6 +279,12 @@ class HCXAICacheSave : HCSaveJob
         }
         if (result != STEP_DONE)
         {
+            if (result == STEP_MORE)
+            {
+                // Native scripts-1.30.164289: 1_Core/proto/EnDebug.c:96 Print;
+                // 1_Core/proto/EnConvert.c:30 int.ToString.
+                Print("[HC Persistence] owner=HCXAICacheSave guard=save_stage_guard steps=" + guard.ToString());
+            }
             this.HCRepair("barrier_stage_failed");
             this.HCChanged();
             return false;
@@ -667,8 +677,11 @@ class HCXAISiteStorage : HCXAISiteBase
     {
         if (added)
         {
+            // HCXAICacheRow is not Managed and Rows holds its only ref: drop the raw index entry first,
+            // because RemoveItem frees the row and row.SiteId must not be read afterwards.
+            string siteId = row.SiteId;
+            if (m_CacheRows.Get(siteId) == row) { m_CacheRows.Remove(siteId); }
             m_Caches.Rows.RemoveItem(row);
-            if (m_CacheRows.Contains(row.SiteId)) { m_CacheRows.Remove(row.SiteId); }
             return;
         }
         memo.Restore(row);
@@ -785,15 +798,23 @@ class HCXAISiteStorage : HCXAISiteBase
     }
     override protected void HCRemoveRoute(HCXAIRouteRow row)
     {
+        // HCXAIRouteRow is not Managed and Rows may hold its only ref: the swap or Remove frees it.
+        // Read the id and drop the raw map entries first; row must not be read afterwards.
+        if (!row) { return; }
+        string siteId = row.SiteId;
         int index;
-        if (!m_RouteIndices.Find(row.SiteId, index)) { return; }
+        if (!m_RouteIndices.Find(siteId, index)) { return; }
+        m_RouteRows.Remove(siteId);
+        m_RouteIndices.Remove(siteId);
+        row = null;
         int last = m_Routes.Rows.Count() - 1;
-        HCXAIRouteRow tail = m_Routes.Rows[last];
-        m_Routes.Rows[index] = tail;
+        if (index != last)
+        {
+            HCXAIRouteRow tail = m_Routes.Rows[last];
+            m_RouteIndices.Set(tail.SiteId, index);
+            m_Routes.Rows[index] = tail;
+        }
         m_Routes.Rows.Remove(last);
-        m_RouteRows.Remove(row.SiteId);
-        m_RouteIndices.Remove(row.SiteId);
-        if (index != last) { m_RouteIndices.Set(tail.SiteId, index); }
     }
     override void HCQueueCaches()
     {
