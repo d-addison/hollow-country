@@ -16,6 +16,7 @@ import re
 import sys
 
 from tools.audit.ecology_territories import audit, document
+from tools.validate.mission_sources import FARM_CLASSES, SITE_FIELDS, site_problem
 
 ROOT = Path(__file__).resolve().parents[2]
 ECOLOGY = 'mission/hollow-country/ecology/habitat-overrides.json'
@@ -26,6 +27,8 @@ LOCALITIES = 'mission/hollow-country/ai/localities.json'
 CATALOG = 'mods/HollowCountry/scripts/4_World/Travel/HCShelterCatalog.c'
 POOL_MAX = 6
 BARN_POOL_RADIUS_M = 1200
+# An AI holdout house is owned by the AI site; its stock position carries two decimals.
+AI_HOUSE_CLEARANCE_M = 1.0
 
 
 def read_json(path):
@@ -45,6 +48,18 @@ def position(text):
     if len(result) != 3 or not all(math.isfinite(value) for value in result):
         raise ValueError('invalid stock position')
     return result
+
+
+def site_entry(template, point):
+    """One wide Site: the building-local template plus a stock position. Values are
+    rounded to six decimals so the census shift leaves no float noise."""
+    def flat(values):
+        return [round(float(value), 6) + 0.0 for value in values]
+    return dict(BuildingClass=template['BuildingClass'], Position=list(point),
+                ClipMin=flat(template['ClipMin']), ClipMax=flat(template['ClipMax']),
+                AccessMin=flat(template['AccessMin']), AccessMax=flat(template['AccessMax']),
+                YardMin=flat(template['YardMin']), YardMax=flat(template['YardMax']),
+                Slots=[flat(slot) for slot in template['Slots']])
 
 
 def derive(mission, repo=ROOT, censuses=()):
@@ -117,6 +132,7 @@ def derive(mission, repo=ROOT, censuses=()):
     scenes = scenes_doc['Scenes']
     templates = {row['BuildingClass']: row for row in scenes}
     census_sources = []
+    site_templates = {}
     # Additional stock roof families use supplied native class measurements,
     # never a guessed clipping box or an unmeasured interior placement.
     for census_path in censuses:
@@ -127,7 +143,7 @@ def derive(mission, repo=ROOT, censuses=()):
                                    sha256=digest(census_path)))
         for measurement in census['placements']:
             kind = measurement['class']
-            if kind not in ('Land_BusStop_Village2', 'Land_Barn_Wood2'):
+            if kind not in ('Land_BusStop_Village2', 'Land_Barn_Wood2') + FARM_CLASSES:
                 continue
             if not measurement.get('found') or measurement.get('box_source') != 'clipping':
                 raise ValueError('roof class lacks measured clipping envelope')
@@ -151,6 +167,13 @@ def derive(mission, repo=ROOT, censuses=()):
                                         class_sha256=census_sources[-1]['sha256'],
                                         sample_position=measurement['actual'], sample_is_candidate=False,
                                         path_tests=0, design=scenes[0]['Evidence']['design'])
+            if kind in FARM_CLASSES:
+                # Farm-set classes feed only the wide Sites; candidate-0 selection
+                # keeps today's template classes so the scene set cannot move.
+                if kind in site_templates and site_templates[kind]['ClipMin'] != low:
+                    raise ValueError('conflicting roof class measurements')
+                site_templates[kind] = template
+                continue
             if kind in templates and templates[kind]['ClipMin'] != low:
                 raise ValueError('conflicting roof class measurements')
             templates[kind] = template
@@ -209,6 +232,7 @@ def derive(mission, repo=ROOT, censuses=()):
     }
     used = {tuple(row['Position']) for row in scenes + proposals + barns}
     legacy_pools = {}
+    legacy_sites = {}
     allocations = []
     for barn in barns:
         pool = [barn['Position']]
@@ -231,9 +255,76 @@ def derive(mission, repo=ROOT, censuses=()):
                 break
             pool.append(point)
             used.add(tuple(point))
+    # Wide Sites: the #380 Candidates stay the same-class prefix. Each Site carries
+    # its own measured template (farm set plus the shelter's own class) and is
+    # filled round-robin so no shelter takes every nearby building first.
+    houses = [row['HousePosition'] for row in read_json(repo / SITES)['Sites'] if row.get('HousePosition')]
+    own_class = {barn['Name']: 'Land_Barn_Wood2' for barn in barns}
+    own_class.update({row['Id']: row['BuildingClass'] for row in proposals})
+    omitted = {}
+    for kind in FARM_CLASSES:
+        if kind not in site_templates:
+            print('gapcov habitats: no census template for ' + kind + '; skipped', file=sys.stderr)
+            continue
+        problem = site_problem(site_entry(site_templates[kind], [0.0, 0.0, 0.0]), None)
+        if problem:
+            omitted[kind] = problem
+            print('gapcov habitats: ' + kind + ' omitted from Sites (' + problem + ')', file=sys.stderr)
+    classes = {kind: template for kind, template in site_templates.items() if kind not in omitted}
+    queues = {}
+    site_rows = {}
+    for locality_id, ident, pool, _ in allocations:
+        kinds = dict(classes)
+        if own_class[ident] in templates:
+            kinds.setdefault(own_class[ident], templates[own_class[ident]])
+        origin = pool[0]
+        if ident in legacy_pools:
+            near = [row for row in stock if row['row']['name'] in kinds
+                    and distance(row['point'], origin) <= BARN_POOL_RADIUS_M]
+        else:
+            near = [row for row in stock if row['locality'] == locality_id and row['row']['name'] in kinds]
+        queues[ident] = [(row, kinds[row['row']['name']]) for row in sorted(
+            near, key=lambda row: (distance(row['point'], origin), row['index']))]
+        site_rows[ident] = []
+    dropped = dict(house=0, invalid=0)
+    order = sorted(allocations, key=lambda item: (item[0], item[1]))
+    progress = True
+    while progress:
+        progress = False
+        for _, ident, pool, _ in order:
+            queue = queues[ident]
+            while queue and len(pool) + len(site_rows[ident]) < POOL_MAX:
+                row, template = queue.pop(0)
+                point = row['point']
+                if tuple(point) in used:
+                    continue
+                if any(math.hypot(point[0] - house[0], point[2] - house[2]) < AI_HOUSE_CLEARANCE_M for house in houses):
+                    dropped['house'] += 1
+                    continue
+                entry = site_entry(template, point)
+                if site_problem(entry, None):
+                    dropped['invalid'] += 1
+                    continue
+                site_rows[ident].append(dict(entry, _distance=distance(point, pool[0])))
+                used.add(tuple(point))
+                progress = True
+                break
+    farthest = 0.0
+    for ident, rows_ in site_rows.items():
+        for row in rows_:
+            farthest = max(farthest, row.pop('_distance'))
+    for _, ident, pool, _ in allocations:
+        if ident in legacy_pools:
+            legacy_sites[ident] = site_rows[ident]
+    for proposal in proposals:
+        proposal['Sites'] = site_rows[proposal['Id']]
+    sizes = sorted(len(pool) + len(site_rows[ident]) for _, ident, pool, _ in allocations)
+    print('gapcov habitats: sites=%d dropped_house=%d dropped_invalid=%d farthest_m=%.1f pools=%d min=%d median=%d max=%d'
+          % (sum(len(rows_) for rows_ in site_rows.values()), dropped['house'], dropped['invalid'], farthest,
+             len(sizes), sizes[0], sizes[len(sizes) // 2], sizes[-1]), file=sys.stderr)
     owners = {tuple(row['Position']): [('base:' + row['Id'], 0)] for row in scenes}
     for _, ident, pool, _ in allocations:
-        for index, point in enumerate(pool):
+        for index, point in enumerate(pool + [row['Position'] for row in site_rows[ident]]):
             previous = owners.setdefault(tuple(point), [])
             for other, other_index in previous:
                 if index != 0 or other_index != 0 or frozenset((ident, other)) not in exemptions:
@@ -289,6 +380,7 @@ def derive(mission, repo=ROOT, censuses=()):
     # depth. Wrap non-scene row metadata so it cannot invalidate live scenes.
     scenes_doc['LegacyBarnMembership'] = dict(Rows=barns)
     scenes_doc['LegacyBarnPools'] = legacy_pools
+    scenes_doc['LegacyBarnSites'] = legacy_sites
     scenes_doc['AdditionalScenes'] = proposals
     scenes_doc['GapcovIntegration'] = dict(
         RuntimeAcceptance='PENDING',
@@ -303,6 +395,23 @@ def derive(mission, repo=ROOT, censuses=()):
     return {ECOLOGY: ecology, FORAGE: forage, SHELTERS: scenes_doc}, summary
 
 
+def encode(value, level=0, compact=False):
+    """json.dumps(indent=2) text, except that numeric arrays under Sites and
+    LegacyBarnSites sit on one line. Everything else stays byte-identical to dev."""
+    pad = '  ' * (level + 1)
+    if isinstance(value, dict) and value:
+        rows = [pad + json.dumps(key) + ': ' + encode(item, level + 1, compact or key in ('Sites', 'LegacyBarnSites'))
+                for key, item in value.items()]
+        return '{\n' + ',\n'.join(rows) + '\n' + '  ' * level + '}'
+    if isinstance(value, list) and value:
+        numbers = all(isinstance(item, (int, float)) and not isinstance(item, bool) for item in value)
+        if compact and numbers:
+            return '[' + ', '.join(json.dumps(item, allow_nan=False) for item in value) + ']'
+        rows = [pad + encode(item, level + 1, compact) for item in value]
+        return '[\n' + ',\n'.join(rows) + '\n' + '  ' * level + ']'
+    return json.dumps(value, allow_nan=False)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mission', type=Path, required=True)
@@ -311,7 +420,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         outputs, summary = derive(args.mission, censuses=args.census)
-        encoded = {path: json.dumps(data, indent=2, allow_nan=False) + '\n' for path, data in outputs.items()}
+        encoded = {path: encode(data) + '\n' for path, data in outputs.items()}
         if len(encoded[ECOLOGY].encode('utf-8')) > outputs[ECOLOGY]['ManifestMaxBytes']:
             raise ValueError('ecology manifest byte budget exceeded')
         if len(encoded[SHELTERS].encode('utf-8')) >= int(0.85 * 1048576):

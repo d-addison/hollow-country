@@ -21,6 +21,7 @@ summary line each (the producers emit a 10-20 KB JSON line):
 """
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 import struct
@@ -31,6 +32,18 @@ from tools.package import pbo
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'mission/hollow-country'
 SHELTER_CATALOG = ROOT / 'mods/HollowCountry/scripts/4_World/Travel/HCShelterCatalog.c'
+POOL_MAX = 6
+# Measured farm-set classes allowed as wide shelter Sites (#384), plus the owning
+# shelter's own class. Barn_Metal_Big, military, garage, industrial, water and
+# Shed_W*/Shed_M* are excluded: slot reach near the SaneVector limit or AI-site overlap.
+FARM_CLASSES = ('Land_Barn_Wood1', 'Land_Barn_Brick1', 'Land_Barn_Brick2', 'Land_Farm_CowshedA',
+                'Land_Farm_CowshedB', 'Land_Farm_CowshedC', 'Land_Shed_Closed')
+SITE_FIELDS = ('BuildingClass', 'Position', 'ClipMin', 'ClipMax', 'AccessMin', 'AccessMax',
+               'YardMin', 'YardMax', 'Slots')
+SITE_VECTORS = ('Position', 'ClipMin', 'ClipMax', 'AccessMin', 'AccessMax', 'YardMin', 'YardMax')
+SITE_VECTOR_LIMIT = 30
+SITE_BOX_LIMIT = 512
+AI_HOUSE_CLEARANCE_M = 1.0
 CANDIDATE = re.compile(r'^\s*HCCandidate\("([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"', re.M)
 
 
@@ -38,6 +51,114 @@ def findings(source=SOURCE, reviewed=pbo.MISSION_FILES):
     files = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()}
     return ([('unreviewed', rel) for rel in sorted(files - reviewed)]
             + [('missing', rel) for rel in sorted(reviewed - files)])
+
+
+def _vector(value):
+    return (isinstance(value, list) and len(value) == 3
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value))
+
+
+def site_problem(site, allowed=None):
+    """First broken rule of one wide Site, or '' when it passes. Mirrors the runtime
+    template checks 8-17 (HCRegionalValid) on the site's own template, plus the
+    class allowlist (when `allowed` is given), map bounds and the SaneVector limit."""
+    if not isinstance(site, dict) or tuple(site) != SITE_FIELDS:
+        return 'fields'
+    if allowed is not None and site['BuildingClass'] not in allowed:
+        return 'class'
+    if not isinstance(site['BuildingClass'], str):
+        return 'class'
+    for key in SITE_VECTORS:
+        if not _vector(site[key]):
+            return 'shape:' + key
+    slots = site['Slots']
+    if not isinstance(slots, list) or len(slots) != 3 or not all(_vector(slot) for slot in slots):
+        return 'shape:Slots'
+    x, y, z = site['Position']
+    if not (0 <= x <= 15360 and 0 <= z <= 15360 and -100 <= y <= 2000):
+        return 'bounds'
+    # Runtime: boxes pass SaneVector(512) per component (HCInteriorTemplates.BoxValid);
+    # slots pass SaneVector(30). Slots are held to a Euclidean magnitude below 30, which
+    # is stricter; box vectors cannot be (yard corners sit about 30 m out by design).
+    for key in SITE_VECTORS[1:]:
+        if any(abs(v) > SITE_BOX_LIMIT for v in site[key]):
+            return 'sane:' + key
+    if any(math.sqrt(sum(v * v for v in slot)) >= SITE_VECTOR_LIMIT for slot in slots):
+        return 'magnitude:Slots'
+    cmin, cmax = site['ClipMin'], site['ClipMax']
+    amin, amax = site['AccessMin'], site['AccessMax']
+    ymin, ymax = site['YardMin'], site['YardMax']
+    for low, high in ((cmin, cmax), (amin, amax), (ymin, ymax)):
+        if not all(a < b for a, b in zip(low, high)):
+            return 'box'
+    if amin[0] > cmin[0] - 1.999 or amax[0] < cmax[0] + 1.999:
+        return 'access_x'
+    if amin[2] > cmin[2] - 1.999 or amax[2] < cmax[2] + 1.999:
+        return 'access_z'
+    if amin[1] > -20 or amax[1] < 20:
+        return 'access_y'
+    for slot in slots:
+        if slot[0] + 1.5 >= amin[0]:
+            return 'slot_access'
+        if slot[0] - 1.5 <= ymin[0] or slot[0] + 1.5 >= ymax[0]:
+            return 'slot_yard_x'
+        if slot[2] - 1.5 <= ymin[2] or slot[2] + 1.5 >= ymax[2]:
+            return 'slot_yard_z'
+    return ''
+
+
+def shelter_sites_findings(source=SOURCE):
+    """Wide Sites (#384): per-row template and allowlist, pool cap, no duplicate
+    position, disjoint from every other pool and from AI holdout houses. A finding
+    names the scene id (or legacy barn) and the Site index."""
+    scenes = json.loads((source / 'travel/auditshelter_scenes.json').read_text(encoding='utf-8'))
+    houses = []
+    ai = source / 'ai/sites.json'
+    if ai.is_file():
+        houses = [row['HousePosition'] for row in json.loads(ai.read_text(encoding='utf-8')).get('Sites', [])
+                  if row.get('HousePosition')]
+    result = []
+    owners = {}
+    for row in scenes['Scenes']:
+        owners.setdefault(tuple(row['Position']), []).append((row['Id'], 0))
+    pools = [(row['Id'], row['BuildingClass'], row.get('Candidates') or [row['Position']], row.get('Sites'))
+             for row in scenes.get('AdditionalScenes', [])]
+    legacy_sites = scenes.get('LegacyBarnSites', {})
+    pools += [(name, 'Land_Barn_Wood2', pool, legacy_sites.get(name))
+              for name, pool in scenes.get('LegacyBarnPools', {}).items()]
+    for name in legacy_sites:
+        if name not in scenes.get('LegacyBarnPools', {}):
+            result.append(('shelter_sites_unknown_barn', name))
+    # Shared candidate-zero buildings (legacy barn and scene on one stock roof) are
+    # reviewed in gapcov_habitats; only Sites must never collide with anything.
+    for ident, _, pool, _ in pools:
+        for point in pool:
+            owners.setdefault(tuple(point), []).append((ident, 0))
+    for ident, own, pool, sites in pools:
+        if sites is None:
+            continue
+        if not isinstance(sites, list):
+            result.append(('shelter_sites_shape', ident))
+            continue
+        if len(pool) + len(sites) > POOL_MAX:
+            result.append(('shelter_sites_pool_cap', ident))
+        seen = set()
+        for index, site in enumerate(sites):
+            where = f'{ident} index={index}'
+            problem = site_problem(site, FARM_CLASSES + (own,))
+            if problem:
+                result.append(('shelter_sites_row', where + ' ' + problem))
+                continue
+            point = tuple(site['Position'])
+            if point in seen:
+                result.append(('shelter_sites_duplicate', where))
+            seen.add(point)
+            if any(math.hypot(point[0] - h[0], point[2] - h[2]) < AI_HOUSE_CLEARANCE_M for h in houses):
+                result.append(('shelter_sites_ai_house', where))
+            elif point in owners:
+                result.append(('shelter_sites_overlap', where))
+            owners.setdefault(point, []).append((ident, index + 1))
+    return result
 
 
 def shelter_catalog_findings(source=SOURCE, catalog=SHELTER_CATALOG):
@@ -118,7 +239,7 @@ def main(argv=None):
         return events_main()
     if args.ce_slots is not None:
         return ce_slots_main(args.ce_slots)
-    rows = findings() + shelter_catalog_findings()
+    rows = findings() + shelter_catalog_findings() + shelter_sites_findings()
     for code, rel in rows:
         print(f'mission_sources: {code} {rel}')
     print('mission_sources: ' + ('FAIL %d finding(s); update pbo.MISSION_FILES or the tree' % len(rows)
