@@ -10,7 +10,7 @@
    "route": "Coast,Hunting,Military / Tier1,Tier2,Tier3,Tier4,Unique / clothes / shelves"
   },
   "1": {
-   "slack": 4282,
+   "slack": 4291,
    "nominal": 52,
    "unassigned": 0,
    "route": "Coast,Industrial / Tier1,Tier2 / clothes / "
@@ -22,7 +22,7 @@
    "route": "Coast,Industrial / Tier2,Tier3 / clothes / "
   },
   "3": {
-   "slack": 35821,
+   "slack": 35813,
    "nominal": 180,
    "unassigned": 0,
    "route": "Coast,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
@@ -52,25 +52,25 @@
    "route": "Farm,Hunting,Military / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
   "8": {
-   "slack": 23892,
+   "slack": 23893,
    "nominal": 111,
    "unassigned": 0,
    "route": "Farm,Hunting,Village / Tier2,Tier3,Tier4 / clothes / "
   },
   "9": {
-   "slack": 4151,
+   "slack": 4159,
    "nominal": 70,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier1,Tier2 / clothes / "
   },
   "10": {
-   "slack": 6160,
+   "slack": 6168,
    "nominal": 84,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
   "11": {
-   "slack": 2283,
+   "slack": 2291,
    "nominal": 21,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / clothes / shelves"
@@ -94,13 +94,13 @@
    "route": "Farm,Industrial / Tier3,Tier4 / clothes / "
   },
   "15": {
-   "slack": 26875,
+   "slack": 26865,
    "nominal": 33,
    "unassigned": 0,
    "route": "Farm,Industrial,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / shelves"
   },
   "16": {
-   "slack": 19429,
+   "slack": 19441,
    "nominal": 140,
    "unassigned": 0,
    "route": "Farm,Industrial,Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / floor"
@@ -112,13 +112,13 @@
    "route": "Firefighter / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
   "18": {
-   "slack": 240,
-   "nominal": 72,
+   "slack": 243,
+   "nominal": 73,
    "unassigned": 0,
    "route": "Firefighter,Medic / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
   "19": {
-   "slack": 240,
+   "slack": 243,
    "nominal": 107,
    "unassigned": 0,
    "route": "Firefighter,Medic / Tier1,Tier2,Tier3,Tier4,Unique / clothes / floor"
@@ -131,7 +131,7 @@
   },
   "21": {
    "slack": 650,
-   "nominal": 129,
+   "nominal": 128,
    "unassigned": 0,
    "route": "Hunting / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
@@ -161,7 +161,7 @@
   },
   "26": {
    "slack": 650,
-   "nominal": 64,
+   "nominal": 65,
    "unassigned": 0,
    "route": "Hunting,Military / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
@@ -178,19 +178,19 @@
    "route": "Hunting,Military / Tier2,Tier3,Tier4 / clothes / "
   },
   "29": {
-   "slack": 21076,
+   "slack": 21077,
    "nominal": 6,
    "unassigned": 0,
    "route": "Hunting,Town,Village / Tier2,Tier3 / clothes / "
   },
   "30": {
-   "slack": 5900,
-   "nominal": 123,
+   "slack": 5908,
+   "nominal": 122,
    "unassigned": 0,
    "route": "Industrial / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
   "31": {
-   "slack": 2283,
+   "slack": 2291,
    "nominal": 132,
    "unassigned": 0,
    "route": "Industrial / Tier1,Tier2,Tier3,Tier4,Unique / clothes / shelves"
@@ -202,7 +202,7 @@
    "route": "Industrial / Tier2,Tier3,Tier4 / clothes / shelves"
   },
   "33": {
-   "slack": 6084,
+   "slack": 6095,
    "nominal": 124,
    "unassigned": 0,
    "route": "Industrial,Medic / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
@@ -214,14 +214,14 @@
    "route": "Industrial,Military,Town,Village / Tier2,Tier3,Tier4 / clothes / shelves"
   },
   "35": {
-   "slack": 26875,
+   "slack": 26865,
    "nominal": 96,
    "unassigned": 0,
    "route": "Industrial,Office,School,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / shelves"
   },
   "36": {
    "slack": 12514,
-   "nominal": 159,
+   "nominal": 160,
    "unassigned": 0,
    "route": "Industrial,Police,Town,Village / Tier3,Tier4 / clothes / "
   },
@@ -233,30 +233,30 @@
   },
   "38": {
    "slack": 3175,
-   "nominal": 114,
+   "nominal": 115,
    "unassigned": 0,
    "route": "Industrial,Prison / Tier2,Tier3 / clothes / "
   },
   "39": {
-   "slack": 11816,
+   "slack": 11806,
    "nominal": 24,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier1 / clothes / "
   },
   "40": {
-   "slack": 8977,
+   "slack": 8967,
    "nominal": 55,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier1 / clothes / shelves"
   },
   "41": {
-   "slack": 22967,
-   "nominal": 265,
+   "slack": 22958,
+   "nominal": 266,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier1,Tier2 / clothes / "
   },
   "42": {
-   "slack": 17493,
+   "slack": 17483,
    "nominal": 42,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier1,Tier2 / clothes / shelves"
@@ -268,7 +268,7 @@
    "route": "Industrial,Town,Village / Tier2,Tier3 / clothes / shelves"
   },
   "44": {
-   "slack": 23640,
+   "slack": 23641,
    "nominal": 12,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier2,Tier3,Tier4 / clothes / "
@@ -280,8 +280,8 @@
    "route": "Industrial,Town,Village / Tier2,Tier3,Tier4 / clothes / shelves"
   },
   "46": {
-   "slack": 184,
-   "nominal": 435,
+   "slack": 187,
+   "nominal": 432,
    "unassigned": 0,
    "route": "Medic / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
@@ -359,12 +359,12 @@
   },
   "59": {
    "slack": 1052,
-   "nominal": 57,
+   "nominal": 58,
    "unassigned": 0,
    "route": "Military,Police,Town / Tier1,Tier2,Tier3,Tier4,Unique / clothes / shelves"
   },
   "60": {
-   "slack": 23660,
+   "slack": 23661,
    "nominal": 7,
    "unassigned": 0,
    "route": "Military,Police,Town,Village / Tier2,Tier3,Tier4 / clothes / "
@@ -401,7 +401,7 @@
   },
   "66": {
    "slack": 1898,
-   "nominal": 157,
+   "nominal": 158,
    "unassigned": 0,
    "route": "School,Town / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
@@ -412,8 +412,8 @@
    "route": "School,Town / Tier1,Tier2,Tier3,Tier4,Unique / clothes / floor"
   },
   "68": {
-   "slack": 35449,
-   "nominal": 3504,
+   "slack": 35440,
+   "nominal": 3496,
    "unassigned": 0,
    "route": "School,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
@@ -443,13 +443,13 @@
   },
   "73": {
    "slack": 586,
-   "nominal": 308,
+   "nominal": 309,
    "unassigned": 0,
    "route": "Town / Tier1,Tier2,Tier3,Tier4,Unique / clothes / floor"
   },
   "74": {
    "slack": 1052,
-   "nominal": 824,
+   "nominal": 827,
    "unassigned": 0,
    "route": "Town / Tier1,Tier2,Tier3,Tier4,Unique / clothes / shelves"
   },
@@ -466,67 +466,67 @@
    "route": "Town / Tier2,Tier3,Tier4 / clothes / shelves"
   },
   "77": {
-   "slack": 11816,
+   "slack": 11806,
    "nominal": 207,
    "unassigned": 0,
    "route": "Town,Village / Tier1 / clothes / "
   },
   "78": {
-   "slack": 22967,
-   "nominal": 3005,
+   "slack": 22958,
+   "nominal": 2999,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2 / clothes / "
   },
   "79": {
-   "slack": 35449,
-   "nominal": 4596,
+   "slack": 35440,
+   "nominal": 4603,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
   "80": {
-   "slack": 19487,
+   "slack": 19499,
    "nominal": 540,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / floor"
   },
   "81": {
-   "slack": 11152,
+   "slack": 11153,
    "nominal": 18,
    "unassigned": 0,
    "route": "Town,Village / Tier2 / clothes / "
   },
   "82": {
-   "slack": 20794,
-   "nominal": 867,
+   "slack": 20795,
+   "nominal": 869,
    "unassigned": 0,
    "route": "Town,Village / Tier2,Tier3 / clothes / "
   },
   "83": {
-   "slack": 23634,
+   "slack": 23635,
    "nominal": 835,
    "unassigned": 0,
    "route": "Town,Village / Tier2,Tier3,Tier4 / clothes / "
   },
   "84": {
    "slack": 12482,
-   "nominal": 386,
+   "nominal": 385,
    "unassigned": 0,
    "route": "Town,Village / Tier3,Tier4 / clothes / "
   },
   "85": {
-   "slack": 11780,
+   "slack": 11770,
    "nominal": 66,
    "unassigned": 0,
    "route": "Village / Tier1 / clothes / "
   },
   "86": {
-   "slack": 35385,
+   "slack": 35376,
    "nominal": 678,
    "unassigned": 0,
    "route": "Village / Tier1,Tier2,Tier3,Tier4,Unique / clothes / "
   },
   "87": {
-   "slack": 23606,
+   "slack": 23607,
    "nominal": 112,
    "unassigned": 0,
    "route": "Village / Tier2,Tier3,Tier4 / clothes / "
@@ -538,7 +538,7 @@
    "route": "Village / Tier2,Tier3,Tier4 / clothes / shelves"
   },
   "89": {
-   "slack": 372,
+   "slack": 373,
    "nominal": 60,
    "unassigned": 0,
    "route": "Coast / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
@@ -550,7 +550,7 @@
    "route": "Coast / Tier2,Tier3,Tier4 / containers / "
   },
   "91": {
-   "slack": 43747,
+   "slack": 43721,
    "nominal": 179,
    "unassigned": 0,
    "route": "Farm,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
@@ -568,25 +568,25 @@
    "route": "Hunting / Tier2,Tier3,Tier4 / containers / "
   },
   "94": {
-   "slack": 35001,
+   "slack": 34992,
    "nominal": 14,
    "unassigned": 0,
    "route": "Hunting,Village / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
   },
   "95": {
-   "slack": 15257,
+   "slack": 15271,
    "nominal": 68,
    "unassigned": 0,
    "route": "Industrial / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
   },
   "96": {
-   "slack": 4474,
+   "slack": 4459,
    "nominal": 418,
    "unassigned": 0,
    "route": "Industrial,Town / Tier1,Tier2,Tier3,Tier4,Unique / containers / shelves"
   },
   "97": {
-   "slack": 184,
+   "slack": 187,
    "nominal": 68,
    "unassigned": 0,
    "route": "Medic / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
@@ -598,7 +598,7 @@
    "route": "Medic / Tier1,Tier2,Tier3,Tier4,Unique / containers / shelves"
   },
   "99": {
-   "slack": 156,
+   "slack": 159,
    "nominal": 68,
    "unassigned": 0,
    "route": "Medic / Tier2,Tier3 / containers / "
@@ -658,55 +658,55 @@
    "route": "Military / Tier4 / containers / "
   },
   "109": {
-   "slack": 1342,
+   "slack": 1319,
    "nominal": 144,
    "unassigned": 0,
    "route": "School,Town / Tier1,Tier2 / containers / "
   },
   "110": {
-   "slack": 1166,
+   "slack": 1143,
    "nominal": 42,
    "unassigned": 0,
    "route": "Town / Tier1,Tier2 / containers / "
   },
   "111": {
-   "slack": 1984,
+   "slack": 1961,
    "nominal": 109,
    "unassigned": 0,
    "route": "Town / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
   },
   "112": {
-   "slack": 35207,
+   "slack": 35175,
    "nominal": 34,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
   },
   "113": {
-   "slack": 26564,
+   "slack": 26531,
    "nominal": 150,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / containers / shelves"
   },
   "114": {
-   "slack": 34647,
+   "slack": 34638,
    "nominal": 41,
    "unassigned": 0,
    "route": "Village / Tier1,Tier2,Tier3,Tier4,Unique / containers / "
   },
   "115": {
-   "slack": 10855,
+   "slack": 10856,
    "nominal": 21,
    "unassigned": 0,
    "route": "Village / Tier2 / containers / "
   },
   "116": {
-   "slack": 20271,
+   "slack": 20272,
    "nominal": 110,
    "unassigned": 0,
    "route": "Village / Tier2,Tier3 / containers / "
   },
   "117": {
-   "slack": 23019,
+   "slack": 23020,
    "nominal": 51,
    "unassigned": 0,
    "route": "Village / Tier2,Tier3,Tier4 / containers / "
@@ -760,25 +760,25 @@
    "route": "Farm / Tier1,Tier2,Tier3,Tier4,Unique / food / shelves"
   },
   "126": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 63,
    "unassigned": 0,
    "route": "Farm,Lunapark,School,Town,Village / Tier1,Tier2,Tier3 / food / shelves"
   },
   "127": {
-   "slack": 7665,
+   "slack": 7613,
    "nominal": 84,
    "unassigned": 0,
    "route": "Farm,Town,Village / Tier1 / food / "
   },
   "128": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 84,
    "unassigned": 0,
    "route": "Farm,Town,Village / Tier1,Tier2,Tier3 / food / shelves"
   },
   "129": {
-   "slack": 19353,
+   "slack": 19324,
    "nominal": 303,
    "unassigned": 0,
    "route": "Farm,Village / Tier1,Tier2,Tier3 / food / shelves"
@@ -796,7 +796,7 @@
    "route": "Hunting,Lunapark,Office,School / Tier1,Tier2,Tier3,Tier4,Unique / food / shelves"
   },
   "132": {
-   "slack": 19353,
+   "slack": 19324,
    "nominal": 63,
    "unassigned": 0,
    "route": "Hunting,Lunapark,Office,School,Village / Tier1,Tier2,Tier3 / food / shelves"
@@ -808,25 +808,25 @@
    "route": "Hunting,Military / Tier1,Tier2,Tier3,Tier4,Unique / food / shelves"
   },
   "134": {
-   "slack": 409,
+   "slack": 386,
    "nominal": 97,
    "unassigned": 0,
    "route": "Lunapark,School,Town / Tier1 / food / shelves"
   },
   "135": {
-   "slack": 7306,
+   "slack": 7254,
    "nominal": 194,
    "unassigned": 0,
    "route": "Lunapark,School,Town,Village / Tier1 / food / shelves"
   },
   "136": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 63,
    "unassigned": 0,
    "route": "Lunapark,School,Town,Village / Tier1,Tier2,Tier3 / food / shelves"
   },
   "137": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 63,
    "unassigned": 0,
    "route": "Lunapark,Town,Village / Tier1,Tier2,Tier3 / food / shelves"
@@ -838,85 +838,85 @@
    "route": "Military / Tier1,Tier2,Tier3,Tier4,Unique / food / shelves"
   },
   "139": {
-   "slack": 21486,
+   "slack": 21434,
    "nominal": 185,
    "unassigned": 0,
    "route": "Office,Prison,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / food / shelves"
   },
   "140": {
-   "slack": 409,
+   "slack": 386,
    "nominal": 97,
    "unassigned": 0,
    "route": "Office,School,Town / Tier1 / food / shelves"
   },
   "141": {
-   "slack": 955,
+   "slack": 932,
    "nominal": 84,
    "unassigned": 0,
    "route": "Office,School,Town / Tier1,Tier2 / food / shelves"
   },
   "142": {
-   "slack": 7306,
+   "slack": 7254,
    "nominal": 194,
    "unassigned": 0,
    "route": "Office,School,Town,Village / Tier1 / food / shelves"
   },
   "143": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 63,
    "unassigned": 0,
    "route": "Office,School,Town,Village / Tier1,Tier2,Tier3 / food / shelves"
   },
   "144": {
-   "slack": 955,
+   "slack": 932,
    "nominal": 84,
    "unassigned": 0,
    "route": "Office,Town / Tier1,Tier2 / food / shelves"
   },
   "145": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 63,
    "unassigned": 0,
    "route": "Office,Town,Village / Tier1,Tier2,Tier3 / food / shelves"
   },
   "146": {
-   "slack": 409,
+   "slack": 386,
    "nominal": 97,
    "unassigned": 0,
    "route": "School,Town / Tier1 / food / shelves"
   },
   "147": {
-   "slack": 1492,
+   "slack": 1469,
    "nominal": 63,
    "unassigned": 0,
    "route": "School,Town / Tier1,Tier2,Tier3 / food / shelves"
   },
   "148": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 63,
    "unassigned": 0,
    "route": "School,Town,Village / Tier1,Tier2,Tier3 / food / shelves"
   },
   "149": {
-   "slack": 13620,
+   "slack": 13591,
    "nominal": 84,
    "unassigned": 0,
    "route": "School,Village / Tier1,Tier2 / food / shelves"
   },
   "150": {
-   "slack": 14081,
+   "slack": 14029,
    "nominal": 84,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2 / food / shelves"
   },
   "151": {
-   "slack": 19824,
+   "slack": 19772,
    "nominal": 483,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2,Tier3 / food / shelves"
   },
   "152": {
-   "slack": 13620,
+   "slack": 13591,
    "nominal": 84,
    "unassigned": 0,
    "route": "Village / Tier1,Tier2 / food / shelves"
@@ -958,32 +958,32 @@
    "route": "Coast / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "159": {
-   "slack": 16292,
-   "nominal": 78,
+   "slack": 16307,
+   "nominal": 77,
    "unassigned": 0,
    "route": "Coast,Farm,Hunting,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "160": {
-   "slack": 2926,
-   "nominal": 176,
+   "slack": 2934,
+   "nominal": 175,
    "unassigned": 0,
    "route": "Coast,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "161": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 145,
    "unassigned": 0,
    "route": "Coast,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "162": {
-   "slack": 5461,
+   "slack": 5467,
    "nominal": 186,
    "unassigned": 0,
    "route": "Farm / Tier1,Tier2 / tools / "
   },
   "163": {
-   "slack": 8800,
-   "nominal": 256,
+   "slack": 8806,
+   "nominal": 255,
    "unassigned": 0,
    "route": "Farm / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
@@ -994,14 +994,14 @@
    "route": "Farm / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "165": {
-   "slack": 6193,
-   "nominal": 95,
+   "slack": 6199,
+   "nominal": 94,
    "unassigned": 0,
    "route": "Farm / Tier2,Tier3,Tier4 / tools / "
   },
   "166": {
-   "slack": 9190,
-   "nominal": 150,
+   "slack": 9196,
+   "nominal": 149,
    "unassigned": 0,
    "route": "Farm,Hunting / Tier1,Tier2,Tier3,Tier4,Unique / tools / floor"
   },
@@ -1012,7 +1012,7 @@
    "route": "Farm,Hunting / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "168": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 365,
    "unassigned": 0,
    "route": "Farm,Hunting,Industrial,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
@@ -1024,92 +1024,92 @@
    "route": "Farm,Hunting,Industrial,Town,Village / Tier2,Tier3,Tier4 / tools / shelves"
   },
   "170": {
-   "slack": 15530,
-   "nominal": 1882,
+   "slack": 15544,
+   "nominal": 1875,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "171": {
-   "slack": 12604,
-   "nominal": 447,
+   "slack": 12610,
+   "nominal": 446,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / floor"
   },
   "172": {
-   "slack": 2926,
-   "nominal": 1171,
+   "slack": 2934,
+   "nominal": 1166,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "173": {
-   "slack": 10292,
+   "slack": 10298,
    "nominal": 76,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier2,Tier3,Tier4 / tools / "
   },
   "174": {
-   "slack": 8528,
-   "nominal": 261,
+   "slack": 8534,
+   "nominal": 260,
    "unassigned": 0,
    "route": "Farm,Industrial / Tier2,Tier3,Tier4 / tools / floor"
   },
   "175": {
-   "slack": 12604,
-   "nominal": 262,
+   "slack": 12610,
+   "nominal": 261,
    "unassigned": 0,
    "route": "Farm,Industrial,Lunapark / Tier1,Tier2,Tier3,Tier4,Unique / tools / floor"
   },
   "176": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 365,
    "unassigned": 0,
    "route": "Farm,Industrial,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "177": {
-   "slack": 43409,
-   "nominal": 1442,
+   "slack": 43406,
+   "nominal": 1438,
    "unassigned": 0,
    "route": "Farm,Industrial,Village / Tier1,Tier2,Tier3,Tier4 / tools / "
   },
   "178": {
-   "slack": 28156,
-   "nominal": 826,
+   "slack": 28174,
+   "nominal": 824,
    "unassigned": 0,
    "route": "Farm,Industrial,Village / Tier1,Tier2,Tier3,Tier4 / tools / floor"
   },
   "179": {
-   "slack": 23869,
-   "nominal": 2990,
+   "slack": 23848,
+   "nominal": 2984,
    "unassigned": 0,
    "route": "Farm,Industrial,Village / Tier1,Tier2,Tier3,Tier4 / tools / shelves"
   },
   "180": {
-   "slack": 23869,
-   "nominal": 264,
+   "slack": 23848,
+   "nominal": 263,
    "unassigned": 0,
    "route": "Farm,Industrial,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "181": {
-   "slack": 29055,
-   "nominal": 80,
+   "slack": 29062,
+   "nominal": 79,
    "unassigned": 0,
    "route": "Farm,Industrial,Village / Tier2,Tier3,Tier4 / tools / "
   },
   "182": {
-   "slack": 43776,
+   "slack": 43750,
    "nominal": 409,
    "unassigned": 0,
    "route": "Farm,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "183": {
-   "slack": 43216,
-   "nominal": 342,
+   "slack": 43213,
+   "nominal": 341,
    "unassigned": 0,
    "route": "Farm,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "184": {
-   "slack": 27963,
-   "nominal": 450,
+   "slack": 27981,
+   "nominal": 449,
    "unassigned": 0,
    "route": "Farm,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / floor"
   },
@@ -1127,7 +1127,7 @@
   },
   "187": {
    "slack": 650,
-   "nominal": 22,
+   "nominal": 23,
    "unassigned": 0,
    "route": "Hunting / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
@@ -1138,14 +1138,14 @@
    "route": "Hunting / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "189": {
-   "slack": 2926,
-   "nominal": 141,
+   "slack": 2934,
+   "nominal": 140,
    "unassigned": 0,
    "route": "Hunting,Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "190": {
-   "slack": 2926,
-   "nominal": 211,
+   "slack": 2934,
+   "nominal": 210,
    "unassigned": 0,
    "route": "Hunting,Industrial,Military,Police / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
@@ -1174,38 +1174,38 @@
    "route": "Hunting,Office / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "195": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 450,
    "unassigned": 0,
    "route": "Hunting,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "196": {
-   "slack": 15270,
-   "nominal": 1757,
+   "slack": 15284,
+   "nominal": 1758,
    "unassigned": 0,
    "route": "Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "197": {
-   "slack": 12344,
-   "nominal": 356,
+   "slack": 12350,
+   "nominal": 354,
    "unassigned": 0,
    "route": "Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / floor"
   },
   "198": {
-   "slack": 2926,
-   "nominal": 938,
+   "slack": 2934,
+   "nominal": 932,
    "unassigned": 0,
    "route": "Industrial / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "199": {
-   "slack": 10032,
+   "slack": 10038,
    "nominal": 90,
    "unassigned": 0,
    "route": "Industrial / Tier2,Tier3,Tier4 / tools / "
   },
   "200": {
    "slack": 4503,
-   "nominal": 71,
+   "nominal": 70,
    "unassigned": 0,
    "route": "Industrial / Tier3,Tier4 / tools / floor"
   },
@@ -1216,32 +1216,32 @@
    "route": "Industrial / Unique / tools / shelves"
   },
   "202": {
-   "slack": 43969,
+   "slack": 43943,
    "nominal": 57,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier1,Tier2,Tier3,Tier4 / tools / "
   },
   "203": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 45,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier1,Tier2,Tier3,Tier4 / tools / shelves"
   },
   "204": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 210,
    "unassigned": 0,
    "route": "Industrial,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "205": {
-   "slack": 23869,
-   "nominal": 640,
+   "slack": 23848,
+   "nominal": 639,
    "unassigned": 0,
    "route": "Industrial,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "206": {
-   "slack": 35236,
-   "nominal": 20,
+   "slack": 35204,
+   "nominal": 19,
    "unassigned": 0,
    "route": "Lunapark,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
@@ -1252,7 +1252,7 @@
    "route": "Medic / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "208": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 627,
    "unassigned": 0,
    "route": "Medic,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
@@ -1295,7 +1295,7 @@
   },
   "215": {
    "slack": 12199,
-   "nominal": 123,
+   "nominal": 122,
    "unassigned": 0,
    "route": "Military,Police,Town,Village / Tier3,Tier4 / tools / "
   },
@@ -1306,26 +1306,26 @@
    "route": "Office,School / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "217": {
-   "slack": 1548,
+   "slack": 1525,
    "nominal": 120,
    "unassigned": 0,
    "route": "Office,School,Town / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "218": {
-   "slack": 16052,
+   "slack": 16008,
    "nominal": 6,
    "unassigned": 0,
    "route": "Office,School,Town,Village / Tier1,Tier2 / tools / shelves"
   },
   "219": {
-   "slack": 955,
-   "nominal": 145,
+   "slack": 932,
+   "nominal": 157,
    "unassigned": 0,
    "route": "Office,Town / Tier1,Tier2 / tools / shelves"
   },
   "220": {
-   "slack": 15591,
-   "nominal": 245,
+   "slack": 15570,
+   "nominal": 261,
    "unassigned": 0,
    "route": "Office,Village / Tier1,Tier2 / tools / shelves"
   },
@@ -1336,50 +1336,50 @@
    "route": "Police,Prison / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "222": {
-   "slack": 955,
-   "nominal": 150,
+   "slack": 932,
+   "nominal": 161,
    "unassigned": 0,
    "route": "School,Town / Tier1,Tier2 / tools / shelves"
   },
   "223": {
-   "slack": 35236,
+   "slack": 35204,
    "nominal": 328,
    "unassigned": 0,
    "route": "School,Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "224": {
-   "slack": 15591,
-   "nominal": 245,
+   "slack": 15570,
+   "nominal": 262,
    "unassigned": 0,
    "route": "School,Village / Tier1,Tier2 / tools / shelves"
   },
   "225": {
-   "slack": 1548,
-   "nominal": 523,
+   "slack": 1525,
+   "nominal": 520,
    "unassigned": 0,
    "route": "Town / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "226": {
-   "slack": 35236,
-   "nominal": 456,
+   "slack": 35204,
+   "nominal": 454,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / "
   },
   "227": {
-   "slack": 24365,
+   "slack": 24321,
    "nominal": 2364,
    "unassigned": 0,
    "route": "Town,Village / Tier1,Tier2,Tier3,Tier4,Unique / tools / shelves"
   },
   "228": {
    "slack": 8313,
-   "nominal": 122,
+   "nominal": 121,
    "unassigned": 0,
    "route": "Town,Village / Tier3,Tier4 / tools / shelves"
   },
   "229": {
-   "slack": 8124,
-   "nominal": 240,
+   "slack": 8103,
+   "nominal": 239,
    "unassigned": 0,
    "route": "Village / Tier1 / tools / shelves"
   },
