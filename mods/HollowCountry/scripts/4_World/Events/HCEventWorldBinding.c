@@ -121,7 +121,8 @@ class HCEventWorldBinding
         int inside = 0;
         foreach (Object anchor : objects)
         {
-            if (anchor && !anchor.IsPendingDeletion() && anchor.GetType() == mission.AnchorClass)
+            // Plain map objects have no config class; GetType on them logs Unknown object class.
+            if (anchor && !anchor.IsPlainObject() && !anchor.IsPendingDeletion() && anchor.GetType() == mission.AnchorClass)
             {
                 float distanceSq = vector.DistanceSq(anchor.GetPosition(), mission.Source);
                 if (nearestSq < 0 || distanceSq < nearestSq) { nearestSq = distanceSq; }
@@ -174,7 +175,7 @@ class HCEventWorldBinding
         HCEventTarget found;
         foreach (Object candidate : objects)
         {
-            if (candidate && !candidate.IsPendingDeletion() && candidate.GetType() == className)
+            if (candidate && !candidate.IsPlainObject() && !candidate.IsPendingDeletion() && candidate.GetType() == className)
             {
                 ItemBase item = ItemBase.Cast(candidate);
                 bool eligible = !economy;
@@ -453,7 +454,7 @@ class HCEventWorldBinding
             float nearestItemSq = -1;
             foreach (Object localCandidate : nearby)
             {
-                if (localCandidate && !localCandidate.IsPendingDeletion() && localCandidate.GetType() == wanted)
+                if (localCandidate && !localCandidate.IsPlainObject() && !localCandidate.IsPendingDeletion() && localCandidate.GetType() == wanted)
                 {
                     float itemDistanceSq = vector.DistanceSq(localCandidate.GetPosition(), origin);
                     if (nearestItemSq < 0 || itemDistanceSq < nearestItemSq) { nearestItemSq = itemDistanceSq; }

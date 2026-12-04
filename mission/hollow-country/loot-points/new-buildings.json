@@ -6,7 +6,7 @@
  "world": {
   "mapgrouppos_sha256": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
   "wrp_member": "worlds_chernarusplus.pbo/ChernarusPlus.wrp",
-  "wrp_sha256": "a0abe0c1dcadcad1aca90611b3edb505100e023a57d7e52d8caa3cd2cf14cc7a",
+  "wrp_sha256": "f1620f507bbd79fe98ed2f7cc7619b1a4bd2654b9fdc95f0f25eb1ebdc57a9de",
   "validation": {
    "rows": 11679,
    "matched": 11679,
@@ -24,7 +24,7 @@
   "orientation": "roll=-atan2(aside.y, up.y), pitch=atan2(dir.y, |dir.xz|), yaw=atan2(dir.x, dir.z), a=atan2(dir.z, dir.x); position = classed-object xyz"
  },
  "sources": {
-  "stock_proto_sha256": "44e70165da1b13de1ab2451aea43413955a7e81acd2d7016ba957787632585a6",
+  "stock_proto_sha256": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16",
   "native_censuses": [
    {
     "native_run_id": "775356aaf00292026ca718421e9e68bf",
@@ -182,7 +182,7 @@
    "copy_of": "StaticObj_Wreck_Uaz_DE",
    "stock_sha256": "b6989f4ba81d3267c32a0f6032db5f9be99ffaee4003d1d925085cee1c45a78a",
    "model": "dz\\structures\\wrecks\\vehicles\\wreck_uaz.p3d",
-   "model_sha256": "c706b2e4e882690619242d022ccf48aae20640c3d95a44b49daf8effa7a9fa4d",
+   "model_sha256": "8cfa9470dcebcae440e794266d3f8028a158b114f322e64dcac7007c90d8997b",
    "basis": "stock group authored for the same installed p3d (copied at install)",
    "positions": [
     [
@@ -1308,7 +1308,7 @@
    "copy_of": "Land_Wreck_Tractor_DE",
    "stock_sha256": "62e05ea4da53492ac6ec73a49b9cb3dd16034cf6d7038438d8c5e7e09bb3f74a",
    "model": "dz\\structures_bliss\\wrecks\\vehicles\\wreck_tractor.p3d",
-   "model_sha256": "b9b2c9d3b3ec59a14d4a421a0967618a3acf46674d8f6086bbd1804573def1bf",
+   "model_sha256": "78fc3b702d43992bbd0a5b9c9631fec7474951a1f0a4c363cd1df3acdae74edc",
    "basis": "stock group authored for the same installed p3d (copied at install); #326/#327: floor-policy.json relocates exact raised donor points to lootHCReceiver for shelf-tagged Farm equipment; ground points stay separate; native acceptance pending",
    "positions": [
     [
@@ -1741,7 +1741,7 @@
    "copy_of": "Land_Wreck_Trailer_Closed_DE",
    "stock_sha256": "d9ca749299e1c2a4cd51a725720861e602ed4844fc0b7aac5741b60a0475c5e0",
    "model": "dz\\structures\\wrecks\\vehicles\\wreck_trailer_closed.p3d",
-   "model_sha256": "ddc534f5e2321a7e44fb95ad8b6c9adf3f5686daec9e376bf9dc071d2c300e23",
+   "model_sha256": "398b7a9142b46e97ddb882f414933972424196a55c23613261f0e5190cadf993",
    "basis": "stock group authored for the same installed p3d (copied at install); #326/#327: floor-policy.json relocates exact raised donor points to lootHCReceiver for shelf-tagged Farm equipment; ground points stay separate; native acceptance pending",
    "positions": [
     [
@@ -2165,7 +2165,7 @@
    "analog": "Land_Mil_GuardTower",
    "analog_sha256": "dfd1e33dae5e9aa1899656e19ede1b3f5756813bcbf917a0cca76f7a8d185111",
    "model": "dz\\structures\\military\\houses\\mil_tower_small.p3d",
-   "model_sha256": "f7b6c318add383a2be8a39e6da0cd992fe53dff677c1b8a6be11e34a167b718e",
+   "model_sha256": "bf9360f1a71e3acc8e1ba0cc1897e06eaff62151b96ab422478b0154c8c924ad",
    "lootmax": 1,
    "usages": [
     "Military"
@@ -3244,7 +3244,7 @@
    "analog": "Land_Tower_TC1",
    "analog_sha256": "2093f9bd9514cbc7d82304a99db4eb2fd65115e9ed4d4947a8268712e9a27b08",
    "model": "dz\\structures\\industrial\\farms\\farm_watertower_small.p3d",
-   "model_sha256": "311524f187edecf35456a0ca19cdaeadecb75eca69a7a635a861356dac18e628",
+   "model_sha256": "3479c64c7a58d038d373b87ad943942152b3043ae2d9c98ac29ecab6b274ab28",
    "lootmax": null,
    "usages": [
     "Village",
@@ -3482,7 +3482,7 @@
    "analog": "Land_Church2_2",
    "analog_sha256": "9f6202b45c15053101093df6f0a28073c4db12ff5d7f76625dc82c9625063407",
    "model": "dz\\structures\\specific\\churches\\church2_1.p3d",
-   "model_sha256": "078c4a2294ca72afd03fa86a4e5be831abdddd22689d3c02b10afc882ecf85ce",
+   "model_sha256": "464390e2c0a6fb8487ade6e92902b65d5daa25467aea51fee50f5e73408695a0",
    "lootmax": 2,
    "usages": [
     "Town",
@@ -3635,7 +3635,7 @@
    "analog": "Land_Office2",
    "analog_sha256": "35ef435b7652c563ff128b1ed9c45582db6dd884481cd506fe2303ac007214b2",
    "model": "dz\\structures\\residential\\offices\\office_municipal1.p3d",
-   "model_sha256": "a4d9ca744e3a2f5051167ffc49f2f9bb518fb7e6d71949813d4eff6e7acd35a8",
+   "model_sha256": "317474d4b25f01e55ccf1cbc20e02248c2b6d2c537a6744be03b767b570e9c60",
    "lootmax": 1,
    "usages": [
     "Town",
@@ -3769,7 +3769,7 @@
    "analog": "Land_CementWorks_Hall1",
    "analog_sha256": "64bf79dc62c6a4571cdc063674bd76f5eca4fcb8a2dbe076a09376003d8da6d5",
    "model": "dz\\structures\\industrial\\cementworks\\cementworks_conveyorhall.p3d",
-   "model_sha256": "fa1d3d820a231eefbc6085879951602ad3cce8ec9810b6793c0ce0df7dd7d2e2",
+   "model_sha256": "3e4e797236186b3fbb65f39e2475214dfa72de136e4beb284baee541ca0e6c2d",
    "lootmax": 10,
    "usages": [
     "Industrial"
@@ -4138,7 +4138,7 @@
    "analog": "Land_CementWorks_SiloBig1A",
    "analog_sha256": "3b6b8620b54326bef16947700a8beef5cb45c0a3bf9ddc7ff665aa2de4169406",
    "model": "dz\\structures\\industrial\\cementworks\\cementworks_silobig1b.p3d",
-   "model_sha256": "ff73c56ad91520170b2a777bc5dbbc1b9870833ca8690724168cdc4f77483113",
+   "model_sha256": "a1ef25d300e71b763847c65101534ef6b922d3b5bb6d329bcbc03c50dd5459e1",
    "lootmax": null,
    "usages": [
     "Industrial"
@@ -4470,7 +4470,7 @@
    "analog": "Land_CementWorks_MillB",
    "analog_sha256": "6ab33efa8ee1837650fe50a08eecb25b5e172255fa4dc9a12aac8ef7cbcd04e1",
    "model": "dz\\structures\\industrial\\cementworks\\cementworks_milla.p3d",
-   "model_sha256": "c6d338657c09c7db21f7e6f38137a0d06e6ab8a9f127303dbe05b5bc0b052c18",
+   "model_sha256": "47d43f9d9f2b8d2a1ea9c659a95550d65f1ef1b1990347f7b887ddbff8b40051",
    "lootmax": null,
    "usages": [
     "Industrial"
@@ -4710,7 +4710,7 @@
    "analog": "Land_Wreck_C130J_Cargo",
    "analog_sha256": "efb361686448ace1bc929555cb58cc6881a4ae84f9ecf899d711d67978500a13",
    "model": "dz\\structures\\wrecks\\aircraft\\wreck_c130j_2.p3d",
-   "model_sha256": "28b50c9b31da6d62b3689451742bb42bf7f1c0e24842cd72ce09de263709f8e9",
+   "model_sha256": "31f1d071595e1bf8f0567ffdbfba15a524488620bb90a08b73863de7aa4a70fc",
    "lootmax": 1,
    "usages": [
     "Military"

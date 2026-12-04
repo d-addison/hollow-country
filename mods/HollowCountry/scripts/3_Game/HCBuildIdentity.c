@@ -2,17 +2,25 @@
 // binds, stamps or checks a build string goes through here and nowhere else.
 //
 // Native evidence: GetGame().GetVersion(out string) on the real engine returned
-// "1.30.164289.70" (interior-sampler-001 census.json "version"), while the
-// pinned, reviewed script snapshot is "1.30.164289". Exactly these two strings
-// are admitted. No other suffix digits (".7x", ".700") or longer numbers
-// ("1.30.1642890") have been observed, so they refuse until qualified; surrounding
-// whitespace and the empty string refuse too. Compare is exact and case-sensitive.
+// "1.30.164289.70" (interior-sampler-001 census.json "version") and
+// "1.30.164423.89" (local boot 2026-12-04, build 219 RPT [HC Identity] line).
+// The reviewed script snapshots are "1.30.164289" and "1.30.164423"
+// (native-scripts cache; config/dayz-build.json pins 1.30.164423).
+// Exactly these four strings are admitted. Other suffix digits (".7x", ".700")
+// and longer numbers ("1.30.1642890") have not been observed, so they refuse
+// until qualified; surrounding whitespace and the empty string refuse too.
+// Compare is exact and case-sensitive.
+// The journal stamp stays CANONICAL_BUILD ("1.30.164289") for every admitted
+// build, so stores written on 164289 keep matching after the 164423 update.
 // Wave 8 #165: alias-aware gates and a fixed per-gate refusal set.
 // Source/synthetic qualification only; runtime acceptance remains pending.
 class HCBuildIdentity
 {
     static const string CANONICAL_BUILD = "1.30.164289";
     static const string NATIVE_FULL_BUILD = "1.30.164289.70";
+    // DayZ 1.30.164423 (2026-12 update): reviewed snapshot and observed full version.
+    static const string UPDATE_BUILD = "1.30.164423";
+    static const string UPDATE_FULL_BUILD = "1.30.164423.89";
     // Fixed bit set: legacy/shared (bit 1) + two XAI gates (bits 4, 16). Unknown caller tags
     // share bit 1, so arbitrary input can never grow a map or log without bound.
     // Shared across mission restarts; successes do not consume a bit.
@@ -63,11 +71,14 @@ class HCBuildIdentity
         return CANONICAL_BUILD;
     }
 
-    // True for exactly the pinned build or its one observed native full version.
+    // True for exactly the admitted builds: each reviewed snapshot or its one observed
+    // native full version.
     static bool Matches(string engineBuild, string gate = "shared")
     {
         if (engineBuild == CANONICAL_BUILD) return true;
         if (engineBuild == NATIVE_FULL_BUILD) return true;
+        if (engineBuild == UPDATE_BUILD) return true;
+        if (engineBuild == UPDATE_FULL_BUILD) return true;
         return Refuse(engineBuild, SeenWorld(), "build_mismatch", gate);
     }
 

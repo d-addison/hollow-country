@@ -575,7 +575,7 @@ class HCXAISiteSurvey : HCXAISiteStorage
             float best = 11;
             foreach (Object candidate : objects)
             {
-                if (!candidate || candidate.GetType() != site.HouseClass) { continue; }
+                if (!candidate || candidate.IsPlainObject() || candidate.GetType() != site.HouseClass) { continue; }
                 float gap = vector.Distance(candidate.GetPosition(), site.HousePosition);
                 if (gap < best)
                 {

@@ -320,6 +320,8 @@ class HCAdminLootMap
     // the caller can charge MatchRowUnits for the extra work done.
     protected bool HCObserve(Object candidate)
     {
+        // A plain map object has no config class, so it cannot be a loot class; skip it before GetType.
+        if (!candidate || candidate.IsPlainObject()) { return false; }
         string className = candidate.GetType();
         if (!HCMatches(className)) { return false; }
         EntityAI entity = EntityAI.Cast(candidate);

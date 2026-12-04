@@ -380,6 +380,10 @@ modded class HCXAIAdapter
     {
         if (GetGame() && GetGame().IsServer() && HCXAIService.Adapter() == this) { HCXJourneyReplans.HCTick(); }
         super.OnTick(deltaTime);
+    }
+    override void HCAdjunctTick()
+    {
+        super.HCAdjunctTick();
         if (HCXAIService.Adapter() == this) { HCXAIStuckRecovery.HCSummarize(GetGame().GetTime()); }
     }
     override void OnStop()

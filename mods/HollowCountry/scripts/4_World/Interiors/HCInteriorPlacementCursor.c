@@ -12,6 +12,8 @@ class HCInteriorPlacementCursor
     // reaches the creation path (Resolve + spawn + collision checks) is the measured burst source.
     static const int CHEAP_UNITS = 1;
     static const int SLOT_UNITS = 8;
+    // Estimated cost of one gated resolve chunk in ms; provisional, from R3 218 window 1.
+    static const float RESOLVE_HEAVY_MS = 6;
     protected int m_LastCost = 1;
     protected bool m_Yield;
     protected int m_Next;
@@ -120,6 +122,10 @@ class HCInteriorPlacementCursor
             }
             if (!m_Resolved)
             {
+                // #386: one resolve chunk is a heavy item (resolve_tile_slow, R3 218 window 1: 5.7 ms). A refusal
+                // runs nothing: m_Current, m_Resolve, m_Resolved and m_Slot stay as they are, so the same chunk
+                // is retried on a later tick. Yield so the module stops furnishing for this tick.
+                if (!HCWorkBudget.HCHeavyAdmit("interiors_resolve", RESOLVE_HEAVY_MS)) { m_Yield = true; return; }
                 m_Resolved = m_Resolve.HCStep(m_Current);
                 // A completed candidate loop gets no prop inspection/creation
                 // in the same grant. The resolved house and slot stay pinned.

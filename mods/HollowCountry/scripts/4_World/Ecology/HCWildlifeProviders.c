@@ -237,6 +237,8 @@ class HCWildlifeProviders
     // renewal, 5 body creation. Persisted order is unchanged: claim, then grant, then
     // body. File jobs (1-4) run every tick while in flight, up to 8 stages within 1 ms,
     // one native operation per stage; creation (5) is its own cost-8 gated slice.
+    // Estimated cost of one gated heavy item in ms; provisional, from R3 218 window 1 (file job 5.5 ms).
+    static const float HC_WILDLIFE_HEAVY_MS = 6;
     protected int m_Job;
     protected int m_JobStages;
     protected int m_JobHolds;
@@ -699,16 +701,24 @@ class HCWildlifeProviders
         // everything else, including creation, keeps the TickMs cadence.
         if (m_Job != 0 && m_Job != 5)
         {
+            // #386: one file job (up to 8 stages) is a heavy item. A refusal returns before the budget is
+            // taken and before any stage runs, so the job (m_Job, stages, store state) is untouched and the
+            // same stage runs on a later tick. The claim save (job 1) stays ahead of creation (job 5).
+            if (!HCWorkBudget.HCHeavyAdmit("wildlife_provider", HC_WILDLIFE_HEAVY_MS)) { return; }
             HCUnitBudget stageWork = HCServer.HCTickWork();
             if (stageWork.HCTakeFor(HCUnitBudget.HC_WORK_WILDLIFE, 1)) { HCJobSlice(); }
             if (m_Job == 0) { HCReport(false); HCObserve(); }
             return;
         }
         if (m_LastTick >= 0 && nowMs - m_LastTick < m_Config.TickMs) { return; }
-        m_LastTick = nowMs;
         bool busy = m_Job != 0;
         bool refill = !busy && m_Config.CarcassesEnabled && HCRefillDue();
         bool pending = busy || (m_Config.CarcassesEnabled && m_State && (m_State.SpentSites.Count() < m_Config.MaxCarcasses || refill));
+        // #386: the carcass turn (claim begin, refill begin, creation) is one heavy admission together with the
+        // file jobs above. A refusal returns with m_LastTick, m_CarcassTurn, m_Cursor and the job unchanged,
+        // so the same attempt is retried on a later tick. Kill and stop paths are never gated.
+        if (pending && m_CarcassTurn && !HCWorkBudget.HCHeavyAdmit("wildlife_provider", HC_WILDLIFE_HEAVY_MS)) { return; }
+        m_LastTick = nowMs;
         if (pending && m_CarcassTurn)
         {
             // One atomic creation attempt, including at most 16 current

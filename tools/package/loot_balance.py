@@ -299,9 +299,13 @@ def balance(rows, r3=R3_CATEGORIES, k=1.5, floor=3, share=0.03, stock_factor=2.0
                 weight_sum = sum(weight.values())
                 # Apportion the whole pool with exact remainders; flooring each
                 # product independently loses units and makes feedback alternate.
+                # The remainder goes in family order, not by largest fraction: with
+                # slack weights a one-unit table change reorders the fractions and
+                # the table alternated between two states (DayZ 1.30.164423 books).
                 parts = {key: pool * weight[key] // weight_sum for key in open_keys}
                 remainder = pool - sum(parts.values())
-                order = sorted(open_keys, key=lambda key: (-(pool * weight[key] % weight_sum), key))
+                order = sorted(open_keys) if left is not None else sorted(
+                    open_keys, key=lambda key: (-(pool * weight[key] % weight_sum), key))
                 for key in order[:remainder]:
                     parts[key] += 1
                 grant = {key: min(cap[key], parts[key]) for key in open_keys}

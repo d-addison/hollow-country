@@ -16,37 +16,37 @@
     "AK101": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 3.71,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "AK101_Black": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 3.71,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "AK101_Green": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 3.71,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "AK74": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 3.71,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "AK74_Black": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 3.71,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "AK74_Green": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 3.71,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "AK74_Hndgrd": {
@@ -64,7 +64,7 @@
     "AKM": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 3.64,
+      "longest_m": 0.86,
       "reason": "below_threshold"
     },
     "AKM_Gold": {
@@ -76,13 +76,13 @@
     "AKS74U": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 2.05,
+      "longest_m": 0.73,
       "reason": "below_threshold"
     },
     "AKS74U_Black": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.05,
+      "longest_m": 0.73,
       "reason": "below_threshold"
     },
     "AKS74U_Bttstck": {
@@ -94,7 +94,7 @@
     "AKS74U_Green": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.05,
+      "longest_m": 0.73,
       "reason": "below_threshold"
     },
     "AK_Bayonet": {
@@ -105,20 +105,20 @@
     },
     "AK_FoldingBttstck": {
       "candidate_points": 2013,
-      "fit_share": 0.63,
-      "longest_m": 0.29,
+      "fit_share": 0.66,
+      "longest_m": 0.25,
       "reason": "fits"
     },
     "AK_FoldingBttstck_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.655,
-      "longest_m": 0.29,
+      "fit_share": 0.684,
+      "longest_m": 0.25,
       "reason": "fits"
     },
     "AK_FoldingBttstck_Green": {
       "candidate_points": 2215,
-      "fit_share": 0.655,
-      "longest_m": 0.29,
+      "fit_share": 0.684,
+      "longest_m": 0.25,
       "reason": "fits"
     },
     "AK_PlasticBttstck": {
@@ -219,7 +219,7 @@
     },
     "ASVAL": {
       "candidate_points": 1253,
-      "fit_share": 0.197,
+      "fit_share": 0.0,
       "longest_m": 0.88,
       "reason": "below_threshold"
     },
@@ -525,8 +525,8 @@
     },
     "Ammo_CupidsBolt": {
       "candidate_points": 2215,
-      "fit_share": 0.24,
-      "longest_m": 0.52,
+      "fit_share": 0.241,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Ammo_Flare": {
@@ -568,13 +568,13 @@
     "Ammo_ImprovisedBolt_2": {
       "candidate_points": 2215,
       "fit_share": 0.241,
-      "longest_m": 0.52,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "AnniversaryBox": {
       "candidate_points": 297,
-      "fit_share": 0.0,
-      "longest_m": 2.95,
+      "fit_share": 0.026,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "Anniversary_FireworksLauncher": {
@@ -597,33 +597,33 @@
     },
     "Armband_Sakhal": {
       "candidate_points": 6283,
-      "fit_share": 0.649,
-      "longest_m": 0.2,
+      "fit_share": 0.724,
+      "longest_m": 0.16,
       "reason": "fits"
     },
     "ArmyPouch_Beige": {
       "candidate_points": 219,
-      "fit_share": 0.2,
-      "longest_m": 0.61,
-      "reason": "below_threshold"
+      "fit_share": 0.378,
+      "longest_m": 0.34,
+      "reason": "fits"
     },
     "ArmyPouch_Black": {
       "candidate_points": 1764,
-      "fit_share": 0.214,
-      "longest_m": 0.61,
-      "reason": "below_threshold"
+      "fit_share": 0.416,
+      "longest_m": 0.34,
+      "reason": "fits"
     },
     "ArmyPouch_Camo": {
       "candidate_points": 1764,
-      "fit_share": 0.214,
-      "longest_m": 0.61,
-      "reason": "below_threshold"
+      "fit_share": 0.416,
+      "longest_m": 0.34,
+      "reason": "fits"
     },
     "ArmyPouch_Green": {
       "candidate_points": 219,
-      "fit_share": 0.2,
-      "longest_m": 0.61,
-      "reason": "below_threshold"
+      "fit_share": 0.378,
+      "longest_m": 0.34,
+      "reason": "fits"
     },
     "AssaultBag_Desert": {
       "candidate_points": 1764,
@@ -634,13 +634,13 @@
     "Aug": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 2.08,
+      "longest_m": 0.8,
       "reason": "below_threshold"
     },
     "AugShort": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 2.08,
+      "longest_m": 0.8,
       "reason": "below_threshold"
     },
     "AuriculariaMushroom": {
@@ -663,25 +663,25 @@
     },
     "B95": {
       "candidate_points": 951,
-      "fit_share": 0.151,
+      "fit_share": 0.0,
       "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "B95_Black": {
       "candidate_points": 951,
-      "fit_share": 0.151,
+      "fit_share": 0.0,
       "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "B95_Green": {
       "candidate_points": 951,
-      "fit_share": 0.151,
+      "fit_share": 0.0,
       "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "BDUPants": {
       "candidate_points": 1904,
-      "fit_share": 0.204,
+      "fit_share": 0.206,
       "longest_m": 0.64,
       "reason": "below_threshold"
     },
@@ -699,8 +699,8 @@
     },
     "BakedBeansCan_Opened": {
       "candidate_points": 3904,
-      "fit_share": 0.893,
-      "longest_m": 0.12,
+      "fit_share": 0.895,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "BalaclavaMask_Chain": {
@@ -765,8 +765,8 @@
     },
     "BarbedWire": {
       "candidate_points": 1829,
-      "fit_share": 0.0,
-      "longest_m": 2.11,
+      "fit_share": 0.195,
+      "longest_m": 0.5,
       "reason": "below_threshold"
     },
     "Bark_Birch": {
@@ -837,9 +837,9 @@
     },
     "Blowtorch": {
       "candidate_points": 1568,
-      "fit_share": 0.0,
-      "longest_m": 2.1,
-      "reason": "below_threshold"
+      "fit_share": 0.452,
+      "longest_m": 0.25,
+      "reason": "fits"
     },
     "BoarSteakMeat": {
       "candidate_points": 3904,
@@ -867,8 +867,8 @@
     },
     "BoneHook": {
       "candidate_points": 6431,
-      "fit_share": 0.893,
-      "longest_m": 0.1,
+      "fit_share": 0.999,
+      "longest_m": 0.09,
       "reason": "fits"
     },
     "BoneKnife": {
@@ -879,847 +879,847 @@
     },
     "Book20000LieuesSousLesMers": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookADollsHouse": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAPrincessOfMars": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookATexasMatchmaker": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookATravelerInTime": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAVoyageToArcturus": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAfterLondon": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAliceInWonderland": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAndersen": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAndersensFairyTales": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAnnaKarenina": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAroundTheWorldIn80Days": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBettyZane": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBilaNemoc": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBlackBeauty": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBlackJack": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBuddenbrooks": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCandide": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCassidysRustlerRoundUp": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCinqSemainesEnBallon": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCrimeAndPunishment": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDasNibelungenlied": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDeLaTerreLaLune": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDeLorigineDesEspces": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDeadSouls": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDonQuichotte": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDonQuixote": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDracula": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookErewhon": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFatherGoriot": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFaust": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFaustErsterTeil": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFlyingURanch": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFrankenstein": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGilgameshEpic": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGreatExpectations": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGulliversTravels": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGunmansReckoning": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHeartOfDarkness": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHerland": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHinduLiterature": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHunger": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookIvanhoe": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookJapaneseLiterature": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookKidnapped": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookKingLear": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookKingSolomonsMines": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLaChartreuseDeParme": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLaComdieHumaine": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLaDbcle": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLeRougeEtLeNoir": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLenfer1Of2": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLesCorneilles": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLesTroisMousquetaires": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLleMystrieuse": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLonesomeLand": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLordJim": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMadameBovary": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMiddlemarch": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMobyDick": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMrchenFrKinder": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookNaturalSelection": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookNjalsSaga": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookNostromo": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookPhilosophiaeNaturalis": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookPrideAndPrejudice": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRasselas": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRobinsonCrusoe": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRobinsonCrusoeAdventures": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRomeoUndJulia": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRonickyDoone": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRussian": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookScaramouche": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSelectedStories": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookShe": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSkyrider": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSonsAndLovers": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSpinifexAndSand": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSunsetPass": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheAeneid": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheArtOfWar": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheBarrier": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheBrothersKaramazov": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCallOfCthulhu": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCallOfTheWild": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCanterburyTales": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheComingRace": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCosmicComputer": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCountryOfTheBlind": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheDayOfTheBeast": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheDecameron": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheDesertOfWheat": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheGiacomoLeopardi": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHeritageOfTheSioux": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHiddenChildren": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHoundOfTheBaskervilles": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHouseOfTheSevenGables": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheIslandOfDoctorMoreau": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheJungleBook": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheJustifiedSinner": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheLastMan": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheLastOfThePlainsmen": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheLastTrail": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMahabharataOfKrishna": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheManWhoWasThursday": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMetamorphosesOfOvid": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMetamorphosis": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMonkARomance": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheOutlet": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePictureOfDorianGray": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePitAndThePendulum": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePossessed": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePrisonerOfZenda": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheQuirt": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheRaven": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheRedBadgeOfCourage": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheRightsOfWoman": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheScarletPimpernel": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheShunnedHouse": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheThreeMusketeers": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheThunderBird": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheTimeMachine": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheTrial": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheTurnOfTheScrew": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheVariableMan": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheWarOfTheWorlds": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThreeMenInABoat": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookToTheInteriorOfTheEarth": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTonyAndTheBeetles": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTrailin": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTranslationsOfShakuntala": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTreasureIsland": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookUlysses": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookUncleSilas": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookVerwandlung": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookVoyageAuCentreDeLaTerre": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookWarAndPeace": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookWealthOfNations": {
       "candidate_points": 2441,
-      "fit_share": 0.391,
+      "fit_share": 0.395,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookWielandOrTheTransformation": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookWutheringHeights": {
       "candidate_points": 2649,
-      "fit_share": 0.387,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookYouth": {
       "candidate_points": 1836,
-      "fit_share": 0.452,
+      "fit_share": 0.455,
       "longest_m": 0.28,
       "reason": "fits"
     },
@@ -1786,67 +1786,67 @@
     "CZ527": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Black": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Camo": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Desert": {
       "candidate_points": 915,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Green": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Winter": {
       "candidate_points": 915,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Woodland": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ550": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 1.24,
+      "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "CZ61": {
       "candidate_points": 216,
-      "fit_share": 0.041,
-      "longest_m": 0.57,
+      "fit_share": 0.0,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "CZ75": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.09,
-      "reason": "below_threshold"
+      "fit_share": 0.693,
+      "longest_m": 0.22,
+      "reason": "fits"
     },
     "CableReel": {
       "candidate_points": 1568,
-      "fit_share": 0.255,
-      "longest_m": 0.37,
+      "fit_share": 0.265,
+      "longest_m": 0.35,
       "reason": "below_threshold"
     },
     "Candycane_Green": {
@@ -1882,7 +1882,7 @@
     "CanisterGasoline": {
       "candidate_points": 2980,
       "fit_share": 0.145,
-      "longest_m": 0.47,
+      "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "Cannabis": {
@@ -1899,8 +1899,8 @@
     },
     "CarBattery": {
       "candidate_points": 2980,
-      "fit_share": 0.451,
-      "longest_m": 0.26,
+      "fit_share": 0.452,
+      "longest_m": 0.25,
       "reason": "fits"
     },
     "CarRadiator": {
@@ -1989,9 +1989,9 @@
     },
     "ChernarusMap_Open": {
       "candidate_points": 6431,
-      "fit_share": 0.069,
-      "longest_m": 0.84,
-      "reason": "below_threshold"
+      "fit_share": 0.759,
+      "longest_m": 0.15,
+      "reason": "fits"
     },
     "ChickenBreastMeat": {
       "candidate_points": 3904,
@@ -2001,26 +2001,26 @@
     },
     "ChickenFeather": {
       "candidate_points": 6431,
-      "fit_share": 0.558,
-      "longest_m": 0.23,
+      "fit_share": 0.563,
+      "longest_m": 0.22,
       "reason": "fits"
     },
     "ChildBag_Blue": {
       "candidate_points": 1640,
-      "fit_share": 0.119,
-      "longest_m": 0.47,
+      "fit_share": 0.143,
+      "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "ChildBag_Green": {
       "candidate_points": 1640,
-      "fit_share": 0.119,
-      "longest_m": 0.47,
+      "fit_share": 0.143,
+      "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "ChildBag_Red": {
       "candidate_points": 1640,
-      "fit_share": 0.119,
-      "longest_m": 0.47,
+      "fit_share": 0.143,
+      "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "CivSedanDoors_BackLeft": {
@@ -2157,20 +2157,20 @@
     },
     "Colt1911": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.09,
-      "reason": "below_threshold"
+      "fit_share": 0.693,
+      "longest_m": 0.22,
+      "reason": "fits"
     },
     "CombinationLock": {
       "candidate_points": 1829,
-      "fit_share": 0.218,
-      "longest_m": 0.42,
+      "fit_share": 0.225,
+      "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "CombinationLock4": {
       "candidate_points": 1829,
-      "fit_share": 0.218,
-      "longest_m": 0.42,
+      "fit_share": 0.225,
+      "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "CommonBrick": {
@@ -2187,8 +2187,8 @@
     },
     "CourierBag": {
       "candidate_points": 6283,
-      "fit_share": 0.112,
-      "longest_m": 0.55,
+      "fit_share": 0.123,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "CowPelt": {
@@ -2223,26 +2223,26 @@
     },
     "Crossbow_Autumn": {
       "candidate_points": 2049,
-      "fit_share": 0.107,
-      "longest_m": 1.04,
+      "fit_share": 0.0,
+      "longest_m": 0.93,
       "reason": "below_threshold"
     },
     "Crossbow_Black": {
       "candidate_points": 2049,
-      "fit_share": 0.107,
-      "longest_m": 1.04,
+      "fit_share": 0.0,
+      "longest_m": 0.93,
       "reason": "below_threshold"
     },
     "Crossbow_Summer": {
       "candidate_points": 102,
-      "fit_share": 0.058,
-      "longest_m": 1.04,
+      "fit_share": 0.0,
+      "longest_m": 0.93,
       "reason": "below_threshold"
     },
     "Crossbow_Wood": {
       "candidate_points": 2049,
-      "fit_share": 0.107,
-      "longest_m": 1.04,
+      "fit_share": 0.0,
+      "longest_m": 0.93,
       "reason": "below_threshold"
     },
     "Crowbar": {
@@ -2289,15 +2289,15 @@
     },
     "Deagle": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.18,
-      "reason": "below_threshold"
+      "fit_share": 0.655,
+      "longest_m": 0.26,
+      "reason": "fits"
     },
     "Deagle_Gold": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.18,
-      "reason": "below_threshold"
+      "fit_share": 0.655,
+      "longest_m": 0.26,
+      "reason": "fits"
     },
     "DeerPelt": {
       "candidate_points": 6431,
@@ -2361,9 +2361,9 @@
     },
     "Engraved1911": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.09,
-      "reason": "below_threshold"
+      "fit_share": 0.693,
+      "longest_m": 0.22,
+      "reason": "fits"
     },
     "ExpansionBigGyrocopter": {
       "candidate_points": 0,
@@ -2385,7 +2385,7 @@
     },
     "ExpansionBusWheelDouble": {
       "candidate_points": 1568,
-      "fit_share": 0.115,
+      "fit_share": 0.116,
       "longest_m": 0.99,
       "reason": "below_threshold"
     },
@@ -2410,25 +2410,25 @@
     "ExpansionHatchBird": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 3.89,
+      "longest_m": 3.8,
       "reason": "no_shelf_points"
     },
     "ExpansionHatchBirdDoors_CoDriver": {
       "candidate_points": 1568,
-      "fit_share": 0.092,
-      "longest_m": 1.18,
+      "fit_share": 0.096,
+      "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "ExpansionHatchBirdDoors_Driver": {
       "candidate_points": 1568,
-      "fit_share": 0.092,
-      "longest_m": 1.18,
+      "fit_share": 0.095,
+      "longest_m": 1.15,
       "reason": "below_threshold"
     },
     "ExpansionHatchBirdHood": {
       "candidate_points": 1568,
       "fit_share": 0.0,
-      "longest_m": 1.72,
+      "longest_m": 1.61,
       "reason": "below_threshold"
     },
     "ExpansionHatchBirdTrunk": {
@@ -2445,8 +2445,8 @@
     },
     "ExpansionHydraulicHoses": {
       "candidate_points": 1568,
-      "fit_share": 0.0,
-      "longest_m": 2.0,
+      "fit_share": 0.211,
+      "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "ExpansionIgniterPlug": {
@@ -2530,13 +2530,13 @@
     "ExpansionUAZ": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 5.9,
+      "longest_m": 3.58,
       "reason": "no_shelf_points"
     },
     "ExpansionUAZCargo": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 5.9,
+      "longest_m": 3.58,
       "reason": "no_shelf_points"
     },
     "ExpansionUAZDoorCargo1": {
@@ -2572,7 +2572,7 @@
     "ExpansionUAZRoofless": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 5.9,
+      "longest_m": 3.58,
       "reason": "no_shelf_points"
     },
     "ExpansionUAZWheel": {
@@ -2584,7 +2584,7 @@
     "ExpansionUAZ_Green": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 5.9,
+      "longest_m": 3.58,
       "reason": "no_shelf_points"
     },
     "ExpansionUh1h": {
@@ -2662,12 +2662,12 @@
     "FAL": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 1.44,
+      "longest_m": 1.1,
       "reason": "below_threshold"
     },
     "FAMAS": {
       "candidate_points": 1253,
-      "fit_share": 0.221,
+      "fit_share": 0.0,
       "longest_m": 0.81,
       "reason": "below_threshold"
     },
@@ -2679,26 +2679,26 @@
     },
     "FNX45": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.0,
-      "reason": "below_threshold"
+      "fit_share": 0.693,
+      "longest_m": 0.22,
+      "reason": "fits"
     },
     "Fabric": {
       "candidate_points": 1829,
-      "fit_share": 0.151,
-      "longest_m": 0.7,
+      "fit_share": 0.152,
+      "longest_m": 0.69,
       "reason": "below_threshold"
     },
     "Fal_FoldingBttstck": {
       "candidate_points": 2013,
-      "fit_share": 0.639,
+      "fit_share": 0.651,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "Fal_OeBttstck": {
       "candidate_points": 2013,
-      "fit_share": 0.625,
-      "longest_m": 0.29,
+      "fit_share": 0.634,
+      "longest_m": 0.28,
       "reason": "fits"
     },
     "FieldShovel": {
@@ -2728,7 +2728,7 @@
     "Fireplace": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 2.64,
+      "longest_m": 2.63,
       "reason": "below_threshold"
     },
     "FireplaceIndoor": {
@@ -2752,7 +2752,7 @@
     "FishNetTrap": {
       "candidate_points": 6431,
       "fit_share": 0.079,
-      "longest_m": 0.73,
+      "longest_m": 0.72,
       "reason": "below_threshold"
     },
     "FishingRod": {
@@ -2763,206 +2763,206 @@
     },
     "Flag_APA": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Altis": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_BabyDeer": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Bear": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Bohemia": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_BrainZ": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_CDF": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_CHEL": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_CMC": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Cannibals": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Chedaki": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Chernarus": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Crook": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_DayZ": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_HunterZ": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Livonia": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_LivoniaArmy": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_LivoniaPolice": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_NAPA": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_NSahrani": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Pirates": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_RSTA": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Refuge": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Rex": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Rooster": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_SSahrani": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Sakhal": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Snake": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_TEC": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_UEC": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_White": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Wolf": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Zagorky": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.171,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Zenit": {
       "candidate_points": 679,
-      "fit_share": 0.0,
-      "longest_m": 2.17,
+      "fit_share": 0.041,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flaregun": {
@@ -2991,8 +2991,8 @@
     },
     "FurCourierBag": {
       "candidate_points": 6283,
-      "fit_share": 0.116,
-      "longest_m": 0.54,
+      "fit_share": 0.123,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "FurImprovisedBag": {
@@ -3003,8 +3003,8 @@
     },
     "GPSReceiver": {
       "candidate_points": 242,
-      "fit_share": 0.561,
-      "longest_m": 0.21,
+      "fit_share": 0.71,
+      "longest_m": 0.15,
       "reason": "fits"
     },
     "GardenLime": {
@@ -3016,7 +3016,7 @@
     "GardenPlot": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 4.62,
+      "longest_m": 4.06,
       "reason": "below_threshold"
     },
     "GardenPlotGreenhouse": {
@@ -3051,9 +3051,9 @@
     },
     "Glock19": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.06,
-      "reason": "below_threshold"
+      "fit_share": 0.769,
+      "longest_m": 0.19,
+      "reason": "fits"
     },
     "Glock_Tan": {
       "candidate_points": 152,
@@ -3082,7 +3082,7 @@
     "Grenade_ChemGas": {
       "candidate_points": 1050,
       "fit_share": 1.0,
-      "longest_m": 0.09,
+      "longest_m": 0.08,
       "reason": "fits"
     },
     "GunCaseKeys_Blue": {
@@ -3123,7 +3123,7 @@
     },
     "Guts": {
       "candidate_points": 6431,
-      "fit_share": 0.556,
+      "fit_share": 0.558,
       "longest_m": 0.23,
       "reason": "fits"
     },
@@ -3153,8 +3153,8 @@
     },
     "HandDrillKit": {
       "candidate_points": 6431,
-      "fit_share": 0.135,
-      "longest_m": 0.46,
+      "fit_share": 0.159,
+      "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "HandSaw": {
@@ -3165,62 +3165,62 @@
     },
     "HandcuffsLocked": {
       "candidate_points": 6431,
-      "fit_share": 0.462,
-      "longest_m": 0.28,
+      "fit_share": 0.465,
+      "longest_m": 0.27,
       "reason": "fits"
     },
     "HatchbackDoors_CoDriver": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.18,
+      "longest_m": 1.13,
       "reason": "no_shelf_points"
     },
     "HatchbackDoors_CoDriver_Blue": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.18,
+      "longest_m": 1.13,
       "reason": "no_shelf_points"
     },
     "HatchbackDoors_CoDriver_White": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.18,
+      "longest_m": 1.13,
       "reason": "no_shelf_points"
     },
     "HatchbackDoors_Driver": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.18,
+      "longest_m": 1.15,
       "reason": "no_shelf_points"
     },
     "HatchbackDoors_Driver_Blue": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.18,
+      "longest_m": 1.15,
       "reason": "no_shelf_points"
     },
     "HatchbackDoors_Driver_White": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.18,
+      "longest_m": 1.15,
       "reason": "no_shelf_points"
     },
     "HatchbackHood": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.72,
+      "longest_m": 1.61,
       "reason": "no_shelf_points"
     },
     "HatchbackHood_Blue": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.72,
+      "longest_m": 1.61,
       "reason": "no_shelf_points"
     },
     "HatchbackHood_White": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.72,
+      "longest_m": 1.61,
       "reason": "no_shelf_points"
     },
     "HatchbackTrunk": {
@@ -3274,55 +3274,55 @@
     "Hatchback_02_Door_1_2": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 1.07,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_1_2_Black": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 1.07,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_1_2_Blue": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 1.07,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_2_1": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 0.99,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_2_1_Black": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 0.99,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_2_1_Blue": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 0.99,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_2_2": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_2_2_Black": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Door_2_2_Blue": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.09,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Hood": {
@@ -3346,19 +3346,19 @@
     "Hatchback_02_Trunk": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.45,
+      "longest_m": 1.38,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Trunk_Black": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.45,
+      "longest_m": 1.38,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Trunk_Blue": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.45,
+      "longest_m": 1.38,
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Wheel": {
@@ -3382,19 +3382,19 @@
     "HeadlightH7": {
       "candidate_points": 2980,
       "fit_share": 0.999,
-      "longest_m": 0.09,
+      "longest_m": 0.08,
       "reason": "fits"
     },
     "Headtorch_Black": {
       "candidate_points": 4024,
-      "fit_share": 0.53,
-      "longest_m": 0.2,
+      "fit_share": 0.718,
+      "longest_m": 0.15,
       "reason": "fits"
     },
     "Headtorch_Grey": {
       "candidate_points": 4024,
-      "fit_share": 0.53,
-      "longest_m": 0.2,
+      "fit_share": 0.718,
+      "longest_m": 0.15,
       "reason": "fits"
     },
     "HipPack_Black": {
@@ -3465,26 +3465,26 @@
     },
     "ImprovisedSuppressor": {
       "candidate_points": 2215,
-      "fit_share": 0.677,
-      "longest_m": 0.26,
+      "fit_share": 0.686,
+      "longest_m": 0.24,
       "reason": "fits"
     },
     "Izh18": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.57,
+      "longest_m": 1.01,
       "reason": "below_threshold"
     },
     "Izh18Shotgun": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.57,
+      "longest_m": 1.0,
       "reason": "below_threshold"
     },
     "Izh43Shotgun": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.18,
+      "longest_m": 1.09,
       "reason": "below_threshold"
     },
     "Jambiya": {
@@ -3507,9 +3507,9 @@
     },
     "KashtanOptic": {
       "candidate_points": 2013,
-      "fit_share": 0.0,
-      "longest_m": 48.15,
-      "reason": "below_threshold"
+      "fit_share": 0.351,
+      "longest_m": 0.32,
+      "reason": "fits"
     },
     "KazuarOptic": {
       "candidate_points": 2013,
@@ -3519,8 +3519,8 @@
     },
     "KobraOptic": {
       "candidate_points": 2013,
-      "fit_share": 0.775,
-      "longest_m": 0.19,
+      "fit_share": 0.829,
+      "longest_m": 0.17,
       "reason": "fits"
     },
     "LactariusMushroom": {
@@ -3531,8 +3531,8 @@
     },
     "LandMineTrap": {
       "candidate_points": 832,
-      "fit_share": 0.939,
-      "longest_m": 0.15,
+      "fit_share": 1.0,
+      "longest_m": 0.09,
       "reason": "fits"
     },
     "Lard": {
@@ -3567,26 +3567,26 @@
     },
     "LeatherSack_Beige": {
       "candidate_points": 6283,
-      "fit_share": 0.101,
-      "longest_m": 0.62,
+      "fit_share": 0.179,
+      "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeatherSack_Black": {
       "candidate_points": 6283,
-      "fit_share": 0.101,
-      "longest_m": 0.62,
+      "fit_share": 0.179,
+      "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeatherSack_Brown": {
       "candidate_points": 6283,
-      "fit_share": 0.101,
-      "longest_m": 0.62,
+      "fit_share": 0.179,
+      "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeatherSack_Natural": {
       "candidate_points": 6283,
-      "fit_share": 0.101,
-      "longest_m": 0.62,
+      "fit_share": 0.179,
+      "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeeEnfield": {
@@ -3597,26 +3597,26 @@
     },
     "Lockpick": {
       "candidate_points": 1829,
-      "fit_share": 0.653,
-      "longest_m": 0.16,
+      "fit_share": 0.851,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "LongTorch": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.02,
+      "fit_share": 0.064,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "LongWoodenStick": {
       "candidate_points": 6431,
-      "fit_share": 0.06,
-      "longest_m": 0.91,
+      "fit_share": 0.064,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "Longhorn": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.0,
+      "fit_share": 0.25,
+      "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "LugWrench": {
@@ -3639,14 +3639,14 @@
     },
     "M14": {
       "candidate_points": 1253,
-      "fit_share": 0.13,
-      "longest_m": 1.15,
+      "fit_share": 0.0,
+      "longest_m": 0.98,
       "reason": "below_threshold"
     },
     "M16A2": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 2.94,
+      "longest_m": 1.03,
       "reason": "below_threshold"
     },
     "M18SmokeGrenade_Green": {
@@ -3682,19 +3682,19 @@
     "M4A1": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 1.45,
+      "longest_m": 0.85,
       "reason": "below_threshold"
     },
     "M4A1_Black": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 1.45,
+      "longest_m": 0.85,
       "reason": "below_threshold"
     },
     "M4A1_Green": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 1.45,
+      "longest_m": 0.85,
       "reason": "below_threshold"
     },
     "M4_CQBBttstck": {
@@ -3766,7 +3766,7 @@
     "M67Grenade": {
       "candidate_points": 832,
       "fit_share": 1.0,
-      "longest_m": 0.09,
+      "longest_m": 0.07,
       "reason": "fits"
     },
     "M68Optic": {
@@ -3777,7 +3777,7 @@
     },
     "M79": {
       "candidate_points": 1108,
-      "fit_share": 0.268,
+      "fit_share": 0.0,
       "longest_m": 0.73,
       "reason": "below_threshold"
     },
@@ -3807,9 +3807,9 @@
     },
     "MKII": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.0,
-      "reason": "below_threshold"
+      "fit_share": 0.337,
+      "longest_m": 0.33,
+      "reason": "fits"
     },
     "MP18": {
       "candidate_points": 216,
@@ -3820,7 +3820,7 @@
     "MP5K": {
       "candidate_points": 216,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.31,
       "reason": "below_threshold"
     },
     "MP5_Compensator": {
@@ -3897,8 +3897,8 @@
     },
     "Mag_AKM_30Rnd": {
       "candidate_points": 2013,
-      "fit_share": 0.697,
-      "longest_m": 0.22,
+      "fit_share": 0.705,
+      "longest_m": 0.21,
       "reason": "fits"
     },
     "Mag_AKM_30Rnd_Gold": {
@@ -3921,14 +3921,14 @@
     },
     "Mag_AKM_Palm30Rnd": {
       "candidate_points": 2013,
-      "fit_share": 0.68,
-      "longest_m": 0.23,
+      "fit_share": 0.705,
+      "longest_m": 0.21,
       "reason": "fits"
     },
     "Mag_Aug_30Rnd": {
       "candidate_points": 2013,
-      "fit_share": 0.788,
-      "longest_m": 0.18,
+      "fit_share": 0.825,
+      "longest_m": 0.17,
       "reason": "fits"
     },
     "Mag_CMAG_10Rnd": {
@@ -3975,8 +3975,8 @@
     },
     "Mag_CZ75_15Rnd": {
       "candidate_points": 2018,
-      "fit_share": 0.909,
-      "longest_m": 0.12,
+      "fit_share": 0.918,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "Mag_Deagle_9rnd": {
@@ -4029,13 +4029,13 @@
     },
     "Mag_M14_10Rnd": {
       "candidate_points": 2013,
-      "fit_share": 0.922,
+      "fit_share": 0.996,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Mag_M14_20Rnd": {
       "candidate_points": 2013,
-      "fit_share": 0.84,
+      "fit_share": 0.849,
       "longest_m": 0.15,
       "reason": "fits"
     },
@@ -4071,8 +4071,8 @@
     },
     "Mag_PM73_15Rnd": {
       "candidate_points": 2077,
-      "fit_share": 0.917,
-      "longest_m": 0.12,
+      "fit_share": 0.92,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "Mag_PM73_25Rnd": {
@@ -4203,9 +4203,9 @@
     },
     "MakarovIJ70": {
       "candidate_points": 1977,
-      "fit_share": 0.0,
-      "longest_m": 2.0,
-      "reason": "below_threshold"
+      "fit_share": 0.793,
+      "longest_m": 0.17,
+      "reason": "fits"
     },
     "MeatTenderizer": {
       "candidate_points": 3186,
@@ -4282,43 +4282,43 @@
     "Mosin9130": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Black": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Camo": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Desert": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Green": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Winter": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Woodland": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin_Bayonet": {
@@ -4342,7 +4342,7 @@
     "Motorbike_01_Wheel_2": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 0.58,
+      "longest_m": 0.57,
       "reason": "no_shelf_points"
     },
     "Motorbike_02_ShieldFront_Red": {
@@ -4360,19 +4360,19 @@
     "Motorbike_02_ShieldRight_Red": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 0.59,
+      "longest_m": 0.57,
       "reason": "no_shelf_points"
     },
     "Motorbike_02_Wheel_1": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 0.64,
+      "longest_m": 0.6,
       "reason": "no_shelf_points"
     },
     "Motorbike_02_Wheel_2": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 0.62,
+      "longest_m": 0.6,
       "reason": "no_shelf_points"
     },
     "MouthRag": {
@@ -4383,8 +4383,8 @@
     },
     "Mp133Shotgun": {
       "candidate_points": 951,
-      "fit_share": 0.148,
-      "longest_m": 1.06,
+      "fit_share": 0.0,
+      "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "NBCBootsWhite": {
@@ -4425,14 +4425,14 @@
     },
     "NVGHeadstrap": {
       "candidate_points": 1545,
-      "fit_share": 0.264,
-      "longest_m": 0.47,
-      "reason": "below_threshold"
+      "fit_share": 0.43,
+      "longest_m": 0.34,
+      "reason": "fits"
     },
     "NVGoggles": {
       "candidate_points": 1108,
       "fit_share": 0.969,
-      "longest_m": 0.13,
+      "longest_m": 0.12,
       "reason": "fits"
     },
     "Nail": {
@@ -4461,20 +4461,20 @@
     },
     "Netting": {
       "candidate_points": 1618,
-      "fit_share": 0.459,
-      "longest_m": 0.26,
+      "fit_share": 0.464,
+      "longest_m": 0.25,
       "reason": "fits"
     },
     "NylonKnifeSheath": {
       "candidate_points": 383,
-      "fit_share": 0.292,
-      "longest_m": 0.41,
-      "reason": "below_threshold"
+      "fit_share": 0.516,
+      "longest_m": 0.25,
+      "reason": "fits"
     },
     "OKZKCap_Beige": {
       "candidate_points": 1904,
-      "fit_share": 0.432,
-      "longest_m": 0.31,
+      "fit_share": 0.591,
+      "longest_m": 0.3,
       "reason": "fits"
     },
     "OMKJacket_Navy": {
@@ -4492,73 +4492,73 @@
     "Offroad_02_Door_1_1": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_1_1_Beige": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_1_1_BeigeRust": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_1_2": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_1_2_Beige": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_1_2_BeigeRust": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_2_1": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_2_1_Beige": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_2_1_BeigeRust": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_2_2": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_2_2_Beige": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Door_2_2_BeigeRust": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.11,
+      "longest_m": 1.08,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Hood": {
@@ -4576,19 +4576,19 @@
     "Offroad_02_Trunk": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.4,
+      "longest_m": 1.39,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Trunk_Beige": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.4,
+      "longest_m": 1.39,
       "reason": "no_shelf_points"
     },
     "Offroad_02_Trunk_BeigeRust": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 1.4,
+      "longest_m": 1.39,
       "reason": "no_shelf_points"
     },
     "OrientalMachete": {
@@ -4617,19 +4617,19 @@
     },
     "PM73Rak": {
       "candidate_points": 216,
-      "fit_share": 0.041,
+      "fit_share": 0.0,
       "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "PP19": {
       "candidate_points": 216,
-      "fit_share": 0.037,
-      "longest_m": 0.7,
+      "fit_share": 0.0,
+      "longest_m": 0.62,
       "reason": "below_threshold"
     },
     "PP19_Bttstck": {
       "candidate_points": 2013,
-      "fit_share": 0.68,
+      "fit_share": 0.687,
       "longest_m": 0.23,
       "reason": "fits"
     },
@@ -4671,8 +4671,8 @@
     },
     "PeachesCan_Opened": {
       "candidate_points": 3904,
-      "fit_share": 0.893,
-      "longest_m": 0.12,
+      "fit_share": 0.895,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "Pear": {
@@ -4749,7 +4749,7 @@
     },
     "PistolOptic": {
       "candidate_points": 2013,
-      "fit_share": 0.691,
+      "fit_share": 0.693,
       "longest_m": 0.22,
       "reason": "fits"
     },
@@ -4767,62 +4767,62 @@
     },
     "Plant_Pepper": {
       "candidate_points": 6431,
-      "fit_share": 0.072,
-      "longest_m": 0.8,
+      "fit_share": 0.074,
+      "longest_m": 0.78,
       "reason": "below_threshold"
     },
     "Plant_Potato": {
       "candidate_points": 6431,
-      "fit_share": 0.051,
-      "longest_m": 1.04,
+      "fit_share": 0.074,
+      "longest_m": 0.78,
       "reason": "below_threshold"
     },
     "Plant_Pumpkin": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 1.5,
+      "fit_share": 0.171,
+      "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "Plant_Tomato": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 1.31,
+      "fit_share": 0.074,
+      "longest_m": 0.78,
       "reason": "below_threshold"
     },
     "Plant_Zucchini": {
       "candidate_points": 6431,
-      "fit_share": 0.044,
-      "longest_m": 1.14,
+      "fit_share": 0.171,
+      "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "Plastic_Explosive": {
       "candidate_points": 290,
-      "fit_share": 0.0,
-      "longest_m": 2.16,
-      "reason": "below_threshold"
+      "fit_share": 0.927,
+      "longest_m": 0.29,
+      "reason": "fits"
     },
     "PlateCarrierHolster_Black": {
       "candidate_points": 1697,
-      "fit_share": 0.3,
-      "longest_m": 0.42,
+      "fit_share": 0.713,
+      "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierHolster_Desert": {
       "candidate_points": 1697,
-      "fit_share": 0.3,
-      "longest_m": 0.42,
+      "fit_share": 0.713,
+      "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierHolster_Green": {
       "candidate_points": 1697,
-      "fit_share": 0.3,
-      "longest_m": 0.42,
+      "fit_share": 0.713,
+      "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierHolster_Winter": {
       "candidate_points": 1697,
-      "fit_share": 0.3,
-      "longest_m": 0.42,
+      "fit_share": 0.713,
+      "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierPouches_Black": {
@@ -4851,26 +4851,26 @@
     },
     "PlateCarrierVest_Black": {
       "candidate_points": 1697,
-      "fit_share": 0.212,
-      "longest_m": 0.62,
+      "fit_share": 0.213,
+      "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PlateCarrierVest_Desert": {
       "candidate_points": 1697,
-      "fit_share": 0.212,
-      "longest_m": 0.62,
+      "fit_share": 0.213,
+      "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PlateCarrierVest_Green": {
       "candidate_points": 1697,
-      "fit_share": 0.212,
-      "longest_m": 0.62,
+      "fit_share": 0.213,
+      "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PlateCarrierVest_Winter": {
       "candidate_points": 1697,
-      "fit_share": 0.212,
-      "longest_m": 0.62,
+      "fit_share": 0.213,
+      "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PleurotusMushroom": {
@@ -4911,9 +4911,9 @@
     },
     "PortableGasStove": {
       "candidate_points": 383,
-      "fit_share": 0.0,
-      "longest_m": 2.0,
-      "reason": "below_threshold"
+      "fit_share": 0.671,
+      "longest_m": 0.2,
+      "reason": "fits"
     },
     "Potato": {
       "candidate_points": 3904,
@@ -4942,7 +4942,7 @@
     "R12": {
       "candidate_points": 216,
       "fit_share": 0.0,
-      "longest_m": 2.2,
+      "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "RDG2SmokeGrenade_Black": {
@@ -4977,8 +4977,8 @@
     },
     "RabbitSnareTrap": {
       "candidate_points": 6431,
-      "fit_share": 0.099,
-      "longest_m": 0.59,
+      "fit_share": 0.2,
+      "longest_m": 0.36,
       "reason": "below_threshold"
     },
     "Rag": {
@@ -4995,26 +4995,26 @@
     },
     "RemoteDetonator": {
       "candidate_points": 1568,
-      "fit_share": 0.501,
-      "longest_m": 0.22,
+      "fit_share": 0.841,
+      "longest_m": 0.13,
       "reason": "fits"
     },
     "RemoteDetonatorReceiver": {
       "candidate_points": 6431,
-      "fit_share": 0.681,
-      "longest_m": 0.18,
+      "fit_share": 0.882,
+      "longest_m": 0.12,
       "reason": "fits"
     },
     "RemoteDetonatorTrigger": {
       "candidate_points": 6431,
-      "fit_share": 0.561,
-      "longest_m": 0.22,
+      "fit_share": 0.891,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "Repeater": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.96,
       "reason": "below_threshold"
     },
     "Roadflare": {
@@ -5032,19 +5032,19 @@
     "Ruger1022": {
       "candidate_points": 1977,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 0.93,
       "reason": "below_threshold"
     },
     "SCARH": {
       "candidate_points": 7,
       "fit_share": 0.0,
-      "longest_m": 2.85,
+      "longest_m": 0.72,
       "reason": "below_threshold"
     },
     "SCARH_Black": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.85,
+      "longest_m": 0.72,
       "reason": "below_threshold"
     },
     "SCARL": {
@@ -5085,8 +5085,8 @@
     },
     "SKS": {
       "candidate_points": 1253,
-      "fit_share": 0.123,
-      "longest_m": 1.19,
+      "fit_share": 0.0,
+      "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Bayonet": {
@@ -5097,62 +5097,62 @@
     },
     "SKS_Black": {
       "candidate_points": 1253,
-      "fit_share": 0.123,
-      "longest_m": 1.19,
+      "fit_share": 0.0,
+      "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Desert": {
       "candidate_points": 1253,
-      "fit_share": 0.123,
-      "longest_m": 1.19,
+      "fit_share": 0.0,
+      "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Green": {
       "candidate_points": 1253,
-      "fit_share": 0.123,
-      "longest_m": 1.19,
+      "fit_share": 0.0,
+      "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Winter": {
       "candidate_points": 1253,
-      "fit_share": 0.123,
-      "longest_m": 1.19,
+      "fit_share": 0.0,
+      "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Woodland": {
       "candidate_points": 1253,
-      "fit_share": 0.123,
-      "longest_m": 1.19,
+      "fit_share": 0.0,
+      "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SSG82": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 2.02,
+      "longest_m": 1.07,
       "reason": "below_threshold"
     },
     "SV98": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 2.0,
+      "longest_m": 1.22,
       "reason": "below_threshold"
     },
     "SVD": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 1.24,
+      "longest_m": 1.19,
       "reason": "below_threshold"
     },
     "SVD_Wooden": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 1.24,
+      "longest_m": 1.19,
       "reason": "below_threshold"
     },
     "Saiga": {
       "candidate_points": 1253,
       "fit_share": 0.0,
-      "longest_m": 2.01,
+      "longest_m": 0.65,
       "reason": "below_threshold"
     },
     "Saiga_Bttstck": {
@@ -5205,32 +5205,32 @@
     },
     "SawedoffB95": {
       "candidate_points": 2215,
-      "fit_share": 0.269,
+      "fit_share": 0.0,
       "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "SawedoffFAMAS": {
       "candidate_points": 2215,
-      "fit_share": 0.16,
+      "fit_share": 0.0,
       "longest_m": 0.81,
       "reason": "below_threshold"
     },
     "SawedoffIzh18": {
       "candidate_points": 2215,
-      "fit_share": 0.257,
-      "longest_m": 0.48,
+      "fit_share": 0.0,
+      "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "SawedoffIzh18Shotgun": {
       "candidate_points": 2215,
       "fit_share": 0.0,
-      "longest_m": 2.56,
+      "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "SawedoffIzh43Shotgun": {
       "candidate_points": 2215,
-      "fit_share": 0.228,
-      "longest_m": 0.56,
+      "fit_share": 0.0,
+      "longest_m": 0.53,
       "reason": "below_threshold"
     },
     "SawedoffMagnum": {
@@ -5247,44 +5247,44 @@
     },
     "SawedoffMosin9130": {
       "candidate_points": 2215,
-      "fit_share": 0.176,
-      "longest_m": 0.74,
+      "fit_share": 0.0,
+      "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "SawedoffMosin9130_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.176,
-      "longest_m": 0.74,
+      "fit_share": 0.0,
+      "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "SawedoffMosin9130_Camo": {
       "candidate_points": 2215,
-      "fit_share": 0.176,
-      "longest_m": 0.74,
+      "fit_share": 0.0,
+      "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "SawedoffMosin9130_Desert": {
       "candidate_points": 2215,
-      "fit_share": 0.176,
-      "longest_m": 0.74,
+      "fit_share": 0.0,
+      "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "SawedoffMosin9130_Green": {
       "candidate_points": 2215,
-      "fit_share": 0.176,
-      "longest_m": 0.74,
+      "fit_share": 0.0,
+      "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "SawedoffMosin9130_Winter": {
       "candidate_points": 2215,
-      "fit_share": 0.176,
-      "longest_m": 0.74,
+      "fit_share": 0.0,
+      "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "SawedoffMosin9130_Woodland": {
       "candidate_points": 2215,
-      "fit_share": 0.176,
-      "longest_m": 0.74,
+      "fit_share": 0.0,
+      "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "Scimitar": {
@@ -5295,20 +5295,20 @@
     },
     "Scout": {
       "candidate_points": 216,
-      "fit_share": 0.013,
-      "longest_m": 1.08,
+      "fit_share": 0.0,
+      "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "Scout_Chernarus": {
       "candidate_points": 216,
-      "fit_share": 0.013,
-      "longest_m": 1.08,
+      "fit_share": 0.0,
+      "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "Scout_Livonia": {
       "candidate_points": 152,
-      "fit_share": 0.019,
-      "longest_m": 1.08,
+      "fit_share": 0.0,
+      "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "Screwdriver": {
@@ -5427,8 +5427,8 @@
     },
     "Sedan_02_Wheel": {
       "candidate_points": 2980,
-      "fit_share": 0.093,
-      "longest_m": 0.74,
+      "fit_share": 0.1,
+      "longest_m": 0.69,
       "reason": "below_threshold"
     },
     "Sedan_02_Wheel_Ruined": {
@@ -5439,8 +5439,8 @@
     },
     "SharpWoodenStick": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": 2.78,
+      "fit_share": 0.064,
+      "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "SheepPelt": {
@@ -5458,25 +5458,25 @@
     "ShelterFabric": {
       "candidate_points": 6283,
       "fit_share": 0.0,
-      "longest_m": 4.36,
+      "longest_m": 2.0,
       "reason": "below_threshold"
     },
     "ShelterLeather": {
       "candidate_points": 6283,
       "fit_share": 0.0,
-      "longest_m": 3.31,
+      "longest_m": 2.0,
       "reason": "below_threshold"
     },
     "ShelterSite": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 3.0,
+      "longest_m": 2.98,
       "reason": "below_threshold"
     },
     "ShelterStick": {
       "candidate_points": 6283,
       "fit_share": 0.0,
-      "longest_m": 3.74,
+      "longest_m": 2.0,
       "reason": "below_threshold"
     },
     "Shemag_Brown": {
@@ -5523,26 +5523,26 @@
     },
     "Slingbag_Black": {
       "candidate_points": 1574,
-      "fit_share": 0.106,
-      "longest_m": 0.65,
+      "fit_share": 0.113,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Slingbag_Brown": {
       "candidate_points": 1574,
-      "fit_share": 0.106,
-      "longest_m": 0.65,
+      "fit_share": 0.113,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Slingbag_Gray": {
       "candidate_points": 1574,
-      "fit_share": 0.106,
-      "longest_m": 0.65,
+      "fit_share": 0.113,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "SmallFishTrap": {
       "candidate_points": 6431,
-      "fit_share": 0.571,
-      "longest_m": 0.21,
+      "fit_share": 0.73,
+      "longest_m": 0.17,
       "reason": "fits"
     },
     "SmallGasCanister": {
@@ -5565,9 +5565,9 @@
     },
     "SmallGuts": {
       "candidate_points": 6431,
-      "fit_share": 0.0,
-      "longest_m": null,
-      "reason": "bounds_unknown"
+      "fit_share": 0.765,
+      "longest_m": 0.14,
+      "reason": "fits"
     },
     "SmallProtectorCase": {
       "candidate_points": 2786,
@@ -5583,9 +5583,9 @@
     },
     "SmershBag": {
       "candidate_points": 1764,
-      "fit_share": 0.229,
-      "longest_m": 0.55,
-      "reason": "below_threshold"
+      "fit_share": 0.631,
+      "longest_m": 0.29,
+      "reason": "fits"
     },
     "SnowstormUshanka_Brown": {
       "candidate_points": 3119,
@@ -5655,8 +5655,8 @@
     },
     "SpaghettiCan_Opened": {
       "candidate_points": 3904,
-      "fit_share": 0.893,
-      "longest_m": 0.12,
+      "fit_share": 0.895,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "SparkPlug": {
@@ -5668,13 +5668,13 @@
     "SpearBone": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 1.58,
+      "longest_m": 1.57,
       "reason": "below_threshold"
     },
     "SpearStone": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 1.58,
+      "longest_m": 1.57,
       "reason": "below_threshold"
     },
     "SpicyCrackers": {
@@ -5715,20 +5715,20 @@
     },
     "TacticalBaconCan_Opened": {
       "candidate_points": 3904,
-      "fit_share": 0.893,
-      "longest_m": 0.12,
+      "fit_share": 0.895,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "TannedLeather": {
       "candidate_points": 6431,
-      "fit_share": 0.09,
-      "longest_m": 0.65,
+      "fit_share": 0.092,
+      "longest_m": 0.63,
       "reason": "below_threshold"
     },
     "TerritoryFlag": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 12.25,
+      "longest_m": 11.3,
       "reason": "below_threshold"
     },
     "Thermometer": {
@@ -5751,26 +5751,26 @@
     },
     "Torch": {
       "candidate_points": 6431,
-      "fit_share": 0.092,
-      "longest_m": 0.63,
+      "fit_share": 0.102,
+      "longest_m": 0.58,
       "reason": "below_threshold"
     },
     "TortillaBag_Desert": {
       "candidate_points": 1108,
-      "fit_share": 0.268,
-      "longest_m": 0.74,
-      "reason": "below_threshold"
+      "fit_share": 0.322,
+      "longest_m": 0.57,
+      "reason": "fits"
     },
     "Tripod": {
       "candidate_points": 383,
-      "fit_share": 0.0,
-      "longest_m": 1.31,
+      "fit_share": 0.164,
+      "longest_m": 0.82,
       "reason": "below_threshold"
     },
     "TripwireTrap": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 1.56,
+      "longest_m": 1.55,
       "reason": "below_threshold"
     },
     "Truck_01_Door_1_1": {
@@ -5830,13 +5830,13 @@
     "Truck_01_WheelDouble_Ruined": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 0.81,
+      "longest_m": 0.7,
       "reason": "no_shelf_points"
     },
     "Truck_01_Wheel_Ruined": {
       "candidate_points": 0,
       "fit_share": 0.0,
-      "longest_m": 0.81,
+      "longest_m": 0.7,
       "reason": "no_shelf_points"
     },
     "TunaCan_Opened": {
@@ -5853,14 +5853,14 @@
     },
     "UKAssVest_Winter": {
       "candidate_points": 1697,
-      "fit_share": 0.192,
-      "longest_m": 0.72,
+      "fit_share": 0.24,
+      "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "UMP45": {
       "candidate_points": 216,
-      "fit_share": 0.027,
-      "longest_m": 0.76,
+      "fit_share": 0.0,
+      "longest_m": 0.63,
       "reason": "below_threshold"
     },
     "USMCJacket_Desert": {
@@ -5877,8 +5877,8 @@
     },
     "UndergroundStash": {
       "candidate_points": 6283,
-      "fit_share": 0.0,
-      "longest_m": 1.22,
+      "fit_share": 0.077,
+      "longest_m": 0.85,
       "reason": "below_threshold"
     },
     "UniversalLight": {
@@ -5889,20 +5889,20 @@
     },
     "UnknownFoodCan_Opened": {
       "candidate_points": 3904,
-      "fit_share": 0.893,
-      "longest_m": 0.12,
+      "fit_share": 0.895,
+      "longest_m": 0.11,
       "reason": "fits"
     },
     "VSS": {
       "candidate_points": 1253,
-      "fit_share": 0.189,
+      "fit_share": 0.0,
       "longest_m": 0.91,
       "reason": "below_threshold"
     },
     "Vikhr": {
       "candidate_points": 1253,
-      "fit_share": 0.24,
-      "longest_m": 0.72,
+      "fit_share": 0.0,
+      "longest_m": 0.68,
       "reason": "below_threshold"
     },
     "WaterBottle": {
@@ -5932,19 +5932,19 @@
     "Winchester70": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 1.23,
+      "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "Winchester70_Black": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 1.23,
+      "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "Winchester70_Green": {
       "candidate_points": 951,
       "fit_share": 0.0,
-      "longest_m": 1.23,
+      "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "WineBottle": {
@@ -5974,7 +5974,7 @@
     "WoodenCrate": {
       "candidate_points": 6283,
       "fit_share": 0.081,
-      "longest_m": 0.8,
+      "longest_m": 0.79,
       "reason": "below_threshold"
     },
     "WoodenHook": {
@@ -5986,7 +5986,7 @@
     "WoodenLog": {
       "candidate_points": 6431,
       "fit_share": 0.0,
-      "longest_m": 1.57,
+      "longest_m": 1.55,
       "reason": "below_threshold"
     },
     "WoodenPlank": {
@@ -6020,7 +6020,7 @@
       "reason": "fits"
     }
   },
-  "fit_definition": "First visual LOD longest bounding-box dimension <= point range; category and usage match; unweighted prototype points.",
+  "fit_definition": "Shorter of the Geometry LOD and first visual LOD longest bounding-box dimension <= point range; long guns keep vanilla by rule; category and usage match; unweighted prototype points.",
   "input_digests": {
     "mission": {
       "cfgeconomycore.xml": "b5a88d6d5a79e8c1e272d63a608eb02107d444169aa993348430dd6c9f4dd503",
@@ -6029,7 +6029,7 @@
       "mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
       "mapgroupproto.xml": "44e70165da1b13de1ab2451aea43413955a7e81acd2d7016ba957787632585a6"
     },
-    "pbo_names_sizes_sha256": "44a89fedc9515070ec5316ff8ba344ed746cdd5db5029fd7d89743bf56393897",
+    "pbo_names_sizes_sha256": "a8dbe357ae6b13a69b323b26930ed05f0dee7304161dbcaf4906b9f69c7bad50",
     "repo": {
       "config/variety-packs.json": "48e030f33f74bde88caf569177ee27b5babc67c3856b6bfa5715fb697792b268",
       "mission/hollow-country/loot-points/additions-interiors.json": "9c4dfe22e0405f97b805eea31e8ea2a1378e83c82cbfbd45f43c468ef876111e",
@@ -6040,6 +6040,4020 @@
     }
   },
   "kind": "hollow-country-shelf-fit",
+  "measurement": {
+    "ACOGOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ACOGOptic_6x": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK101": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AK101_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AK101_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AK74": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AK74_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AK74_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AK74_Hndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK74_WoodBttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AKM": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AKM_Gold": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "AKS74U": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AKS74U_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AKS74U_Bttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AKS74U_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AK_Bayonet": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_FoldingBttstck": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "AK_FoldingBttstck_Black": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "AK_FoldingBttstck_Green": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "AK_PlasticBttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_PlasticBttstck_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_PlasticBttstck_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_PlasticHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_RailHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_RailHndgrd_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_RailHndgrd_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_Suppressor": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_WoodBttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_WoodBttstck_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_WoodBttstck_Camo": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_WoodBttstck_Gold": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "AK_WoodHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_WoodHndgrd_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_WoodHndgrd_Camo": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AK_WoodHndgrd_Gold": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ASVAL": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "Achar": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "AgaricusMushroom": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Akinaka": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "AmmoBox": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_00buck_10rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_12gaRubberSlug_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_12gaSlug_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_22_50Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_308WinTracer_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_308Win_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_357_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_380_35rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_45ACP_25rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_545x39Tracer_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_545x39_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_556x45Tracer_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_556x45_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_762x39Tracer_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_762x39_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_762x54Tracer_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_762x54_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_9x19_25rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_9x39AP_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "AmmoBox_9x39_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_12gaPellets": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_12gaRubberSlug": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_12gaSlug": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_22": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_308Win": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_308WinTracer": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_357": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_380": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_40mm_Chemgas": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_40mm_Explosive": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_40mm_Smoke_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_40mm_Smoke_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_40mm_Smoke_Red": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_40mm_Smoke_White": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_45ACP": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_545x39": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_545x39Tracer": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_556x45": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_556x45Tracer": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_762x39": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_762x39Tracer": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_762x54": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_762x54Tracer": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_9x19": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_9x39": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_9x39AP": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_CupidsBolt": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Ammo_Flare": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_FlareBlue": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_FlareGreen": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_FlareRed": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ammo_HuntingBolt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Ammo_ImprovisedBolt_1": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Ammo_ImprovisedBolt_2": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "AnniversaryBox": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Anniversary_FireworksLauncher": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "AntiPestsSpray": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Apple": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Armband_Sakhal": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "ArmyPouch_Beige": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "ArmyPouch_Black": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "ArmyPouch_Camo": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "ArmyPouch_Green": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "AssaultBag_Desert": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Aug": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AugShort": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "AuriculariaMushroom": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ayran": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "AyranBottle": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "B95": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "B95_Black": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "B95_Green": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "BDUPants": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "BUISOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Bait": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BakedBeansCan_Opened": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BalaclavaMask_Chain": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "BalaclavaMask_Pig": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Ballerinas_Blue": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ballerinas_Red": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ballerinas_White": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ballerinas_Yellow": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BallisticHelmet_Desert": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BallisticHelmet_Navy": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BallisticHelmet_Winter": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BarbedBaseballBat": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "BarbedWire": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Bark_Birch": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Bark_Oak": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "BarrelHoles_Blue": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "BarrelHoles_Green": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "BarrelHoles_Red": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "BarrelHoles_Yellow": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "BearPelt": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "BearSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Bitterlings": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BloodBagFull": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BloodBagIV": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Blowtorch": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BoarSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BoletusMushroom": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Bone": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BoneBait": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BoneHook": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BoneKnife": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Book20000LieuesSousLesMers": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookADollsHouse": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAPrincessOfMars": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookATexasMatchmaker": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookATravelerInTime": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAVoyageToArcturus": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAfterLondon": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAliceInWonderland": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAndersen": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAndersensFairyTales": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAnnaKarenina": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookAroundTheWorldIn80Days": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookBettyZane": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookBilaNemoc": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookBlackBeauty": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookBlackJack": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookBuddenbrooks": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookCandide": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookCassidysRustlerRoundUp": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookCinqSemainesEnBallon": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookCrimeAndPunishment": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookDasNibelungenlied": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookDeLaTerreLaLune": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookDeLorigineDesEspces": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookDeadSouls": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookDonQuichotte": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookDonQuixote": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookDracula": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookErewhon": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookFatherGoriot": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookFaust": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookFaustErsterTeil": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookFlyingURanch": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookFrankenstein": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookGilgameshEpic": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookGreatExpectations": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookGulliversTravels": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookGunmansReckoning": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookHeartOfDarkness": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookHerland": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookHinduLiterature": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookHunger": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookIvanhoe": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookJapaneseLiterature": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookKidnapped": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookKingLear": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookKingSolomonsMines": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLaChartreuseDeParme": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLaComdieHumaine": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLaDbcle": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLeRougeEtLeNoir": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLenfer1Of2": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLesCorneilles": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLesTroisMousquetaires": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLleMystrieuse": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLonesomeLand": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookLordJim": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookMadameBovary": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookMiddlemarch": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookMobyDick": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookMrchenFrKinder": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookNaturalSelection": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookNjalsSaga": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookNostromo": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookPhilosophiaeNaturalis": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookPrideAndPrejudice": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookRasselas": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookRobinsonCrusoe": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookRobinsonCrusoeAdventures": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookRomeoUndJulia": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookRonickyDoone": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookRussian": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookScaramouche": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookSelectedStories": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookShe": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookSkyrider": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookSonsAndLovers": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookSpinifexAndSand": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookSunsetPass": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheAeneid": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheArtOfWar": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheBarrier": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheBrothersKaramazov": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheCallOfCthulhu": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheCallOfTheWild": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheCanterburyTales": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheComingRace": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheCosmicComputer": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheCountryOfTheBlind": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheDayOfTheBeast": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheDecameron": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheDesertOfWheat": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheGiacomoLeopardi": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheHeritageOfTheSioux": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheHiddenChildren": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheHoundOfTheBaskervilles": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheHouseOfTheSevenGables": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheIslandOfDoctorMoreau": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheJungleBook": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheJustifiedSinner": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheLastMan": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheLastOfThePlainsmen": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheLastTrail": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheMahabharataOfKrishna": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheManWhoWasThursday": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheMetamorphosesOfOvid": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheMetamorphosis": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheMonkARomance": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheOutlet": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookThePictureOfDorianGray": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookThePitAndThePendulum": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookThePossessed": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookThePrisonerOfZenda": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheQuirt": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheRaven": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheRedBadgeOfCourage": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheRightsOfWoman": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheScarletPimpernel": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheShunnedHouse": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheThreeMusketeers": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheThunderBird": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheTimeMachine": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheTrial": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheTurnOfTheScrew": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheVariableMan": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTheWarOfTheWorlds": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookThreeMenInABoat": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookToTheInteriorOfTheEarth": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTonyAndTheBeetles": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTrailin": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTranslationsOfShakuntala": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookTreasureIsland": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookUlysses": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookUncleSilas": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookVerwandlung": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookVoyageAuCentreDeLaTerre": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookWarAndPeace": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookWealthOfNations": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookWielandOrTheTransformation": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookWutheringHeights": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BookYouth": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "BoonieHat_Desert": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "BrakeFluid": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BrassKnuckles_Dull": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BrassKnuckles_MenAtArms": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BrassKnuckles_Shiny": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BrickTrowel": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "BrisketSpread_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "BurlapSack": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "BurlapSackCover": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "BurlapStrip": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CZ527": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ527_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ527_Camo": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ527_Desert": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ527_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ527_Winter": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ527_Woodland": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ550": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ61": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "CZ75": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "CableReel": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Candycane_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Candycane_Red": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Candycane_RedGreen": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Candycane_Yellow": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CaninaBerry": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CanisterGasoline": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Cannabis": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Canteen": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CarBattery": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "CarRadiator": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Carp": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "CarpFilletMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CatFoodCan_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CeramicPot_Black": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "CeramicPot_Gray": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "CeramicPot_Natural": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "CeramicPot_White": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ChelatingTablets": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Chemlight_Blue": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Chemlight_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Chemlight_Red": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Chemlight_White": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Chemlight_Yellow": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ChernarusMap_Open": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "ChickenBreastMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ChickenFeather": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "ChildBag_Blue": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "ChildBag_Green": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "ChildBag_Red": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "CivSedanDoors_BackLeft": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_BackLeft_Black": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_BackLeft_Wine": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_BackRight": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_BackRight_Black": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_BackRight_Wine": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_CoDriver": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_CoDriver_Black": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_CoDriver_Wine": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_Driver": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_Driver_Black": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanDoors_Driver_Wine": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanHood": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanHood_Black": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanHood_Wine": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "CivSedanTrunk": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "CivSedanTrunk_Black": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "CivSedanTrunk_Wine": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "CivSedanWheel": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "CivSedanWheel_Ruined": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "ClaymoreMine": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Cleaver": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Colt1911": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "CombinationLock": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "CombinationLock4": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "CommonBrick": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "CookingStand": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "CourierBag": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "CowPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "CowSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CoyoteBag_Desert": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "CrabCan": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "CrabCan_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Crossbow_Autumn": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Crossbow_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Crossbow_Summer": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Crossbow_Wood": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Crowbar": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "CrudeMachete": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "DeadChicken_Brown": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "DeadChicken_Spotted": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "DeadChicken_White": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "DeadRabbit": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "DeadRooster": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Deagle": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Deagle_Gold": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "DeerPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "DeerSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Derringer_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Derringer_Grey": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Derringer_Pink": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "DigitalCodeLock": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "DogFoodCan_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "DonerKnife": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "DuctTape": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "EngineOil": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Engraved1911": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "ExpansionBigGyrocopter": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionBus": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionBusWheel": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "ExpansionBusWheelDouble": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "ExpansionBus_Blue": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionBus_Red": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionGyrocopter": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionHatchBird": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "ExpansionHatchBirdDoors_CoDriver": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "ExpansionHatchBirdDoors_Driver": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "ExpansionHatchBirdHood": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "ExpansionHatchBirdTrunk": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "ExpansionHelicopterBattery": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "ExpansionHydraulicHoses": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "ExpansionIgniterPlug": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ExpansionMerlin": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionMerlinBackWheel": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionMerlinFrontWheel": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionMh6": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionTractor": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionTractorBackWheel": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionTractorDoorsCodriver": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionTractorDoorsDriver": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionTractorFrontWheel": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionTractor_Blue": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionTractor_Green": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionTractor_Red": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionUAZ": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "ExpansionUAZCargo": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "ExpansionUAZDoorCargo1": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "ExpansionUAZDoorCargo2": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "ExpansionUAZDoorCoDriver": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "ExpansionUAZDoorDriver": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "ExpansionUAZDoorHood": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "ExpansionUAZRoofless": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "ExpansionUAZWheel": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "ExpansionUAZ_Green": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "ExpansionUh1h": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionUh1hDoor_1_1": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionUh1hDoor_1_2": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionUh1hDoor_2_1": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionUh1hDoor_2_2": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "ExpansionUtilityBoat": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionUtilityBoat_Green": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "ExpansionZodiacBoat": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Expansion_Mh6_Door_1_1": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Expansion_Mh6_Door_1_2": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Expansion_Mh6_Door_2_1": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Expansion_Mh6_Door_2_2": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "FAL": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "FAMAS": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "FNP45_MRDSOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "FNX45": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Fabric": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Fal_FoldingBttstck": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Fal_OeBttstck": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "FieldShovel": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Figs": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "FirefighterAxe_Black": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "FirefighterAxe_Green": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Fireplace": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "FireplaceIndoor": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "Firewood": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "FireworksLauncher": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "FishNetTrap": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "FishingRod": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Flag_APA": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Altis": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_BabyDeer": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Bear": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Bohemia": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_BrainZ": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_CDF": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_CHEL": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_CMC": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Cannibals": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Chedaki": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Chernarus": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Crook": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_DayZ": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_HunterZ": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Livonia": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_LivoniaArmy": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_LivoniaPolice": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_NAPA": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_NSahrani": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Pirates": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_RSTA": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Refuge": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Rex": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Rooster": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_SSahrani": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Sakhal": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Snake": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_TEC": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_UEC": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_White": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Wolf": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Zagorky": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flag_Zenit": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Flaregun": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "FlashGrenade": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Flashlight": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "FryingPan": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "FurCourierBag": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "FurImprovisedBag": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "GPSReceiver": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "GardenLime": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "GardenPlot": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "GardenPlotGreenhouse": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "GardenPlotPolytunnel": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "GhillieSuit_Tan": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "GiftWrapPaper": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "GlassBottle": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Glock19": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Glock_Tan": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "GlowPlug": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "GoatPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "GoatSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Grenade_ChemGas": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "GunCaseKeys_Blue": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "GunCaseKeys_Orange": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "GunCaseKeys_Red": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "GunCase_Black": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "GunCase_Orange": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "GunCase_White": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Guts": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Hacksaw": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "HalvaCan": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "HalvaCan_Opened": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Hammer": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "HandDrillKit": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "HandSaw": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "HandcuffsLocked": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "HatchbackDoors_CoDriver": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackDoors_CoDriver_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackDoors_CoDriver_White": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackDoors_Driver": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackDoors_Driver_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackDoors_Driver_White": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackHood": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackHood_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackHood_White": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "HatchbackTrunk": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "HatchbackTrunk_Blue": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "HatchbackTrunk_White": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "HatchbackWheel": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "HatchbackWheel_Ruined": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Hatchback_02_Door_1_1": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Hatchback_02_Door_1_1_Black": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Hatchback_02_Door_1_1_Blue": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Hatchback_02_Door_1_2": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_1_2_Black": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_1_2_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_2_1": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_2_1_Black": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_2_1_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_2_2": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_2_2_Black": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Door_2_2_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Hood": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Hood_Black": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Hood_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Trunk": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Trunk_Black": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Trunk_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Hatchback_02_Wheel": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Hatchback_02_Wheel_Ruined": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Hatchet": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "HeadlightH7": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Headtorch_Black": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Headtorch_Grey": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "HipPack_Black": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "HipPack_Green": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "HipPack_Medical": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "HipPack_Party": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "HoloOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "HumanSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "HuntingOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Iceaxe": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "ImprovisedBag": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "ImprovisedExplosive": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ImprovisedFishingRod": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "ImprovisedSuppressor": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Izh18": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Izh18Shotgun": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Izh43Shotgun": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Jambiya": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Jig": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "JungleBoots_Green": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "KashtanOptic": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "KazuarOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "KobraOptic": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "LactariusMushroom": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "LandMineTrap": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Lard": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "LargeGasCanister": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Lassi_Mango": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Lassi_Masala": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Lassi_Mint": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "LeatherSack_Beige": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "LeatherSack_Black": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "LeatherSack_Brown": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "LeatherSack_Natural": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "LeeEnfield": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Lockpick": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "LongTorch": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "LongWoodenStick": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Longhorn": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "LugWrench": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Luger": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Lunchmeat_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M14": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "M16A2": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "M18SmokeGrenade_Green": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M18SmokeGrenade_Purple": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M18SmokeGrenade_Red": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M18SmokeGrenade_White": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M18SmokeGrenade_Yellow": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M4A1": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "M4A1_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "M4A1_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "M4_CQBBttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_CarryHandleOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_MPBttstck": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M4_MPHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_OEBttstck": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M4_PlasticHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_RISHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_RISHndgrd_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_RISHndgrd_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_Suppressor": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M4_T3NRDSOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M67Grenade": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "M68Optic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "M79": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "M9A1_Bayonet": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MK4Optic_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MK4Optic_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MK4Optic_Tan": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MKII": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "MP18": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "MP5K": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "MP5_Compensator": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MP5_PlasticHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MP5_RailHndgrd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MP5k_StockBttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Machete": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Mackerel": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "MackerelFilletMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MacrolepiotaMushroom": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_1911_7Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_AK101_30Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_AK74_30Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_AK74_45Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_AKM_30Rnd": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Mag_AKM_30Rnd_Gold": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Mag_AKM_Drum75Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_AKM_Drum75Rnd_Gold": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Mag_AKM_Palm30Rnd": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Mag_Aug_30Rnd": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Mag_CMAG_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_CMAG_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_CMAG_30Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_CMAG_40Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_CZ527_5rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_CZ550_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_CZ61_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_CZ75_15Rnd": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Mag_Deagle_9rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_FAL_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_FAMAS_25Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_FNX45_15Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Glock_15Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_IJ70_8Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_LeeEnfield_10Rnd": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Mag_Luger_8Rnd": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Mag_M14_10Rnd": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Mag_M14_20Rnd": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Mag_MKII_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_MP18_Drum32Rnd": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Mag_MP5_15Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_MP5_30Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_P1_8Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_PM73_15Rnd": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Mag_PM73_25Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_PP19_64Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Ruger1022_15Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Ruger1022_30Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_SCARH_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_SCARH_20Rnd_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_SSG82_5rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_STANAG_30Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_STANAG_60Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_SV98_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_SVD_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Saiga_5Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Saiga_8Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Saiga_Drum20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Scout_5Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_UMP_25Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_VAL_20Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_VSS_10Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mag_Vikhr_30Rnd": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Magnum": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Magnum_Gold": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "MakarovIJ70": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "MeatTenderizer": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "MediumGasCanister": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Megaphone": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "MetalWire": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "MilitaryBeret_TK": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "MilitarySweater_Livonia": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "MilitarySweater_NoPatch": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "MorsecodeLeaflet_blood": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MorsecodeLeaflet_coffee": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MorsecodeLeaflet_fire": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "MortarMix": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "MortarMix_Opened": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Mosin9130": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Mosin9130_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Mosin9130_Camo": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Mosin9130_Desert": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Mosin9130_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Mosin9130_Winter": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Mosin9130_Woodland": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Mosin_Bayonet": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mosin_Compensator": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Motorbike_01_Wheel_1": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_01_Wheel_2": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Motorbike_02_ShieldFront_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_02_ShieldLeft_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_02_ShieldRight_Red": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Motorbike_02_Wheel_1": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Motorbike_02_Wheel_2": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "MouthRag": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Mp133Shotgun": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "NBCBootsWhite": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "NBCHoodWhite": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "NBCJacketWhite": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "NBCPack_Grey": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "NBCPack_Yellow": {
+      "decision": "no_shelf_points",
+      "source": "none"
+    },
+    "NBCPantsWhite": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "NVGHeadstrap": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "NVGoggles": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Nail": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "NailedBaseballBat": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "NavyUniformJacket": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "NavyUniformPants": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Netting": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "NylonKnifeSheath": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "OKZKCap_Beige": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "OMKJacket_Navy": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "OMKPants_Navy": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Offroad_02_Door_1_1": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_1_1_Beige": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_1_1_BeigeRust": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_1_2": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_1_2_Beige": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_1_2_BeigeRust": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_2_1": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_2_1_Beige": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_2_1_BeigeRust": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_2_2": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_2_2_Beige": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Door_2_2_BeigeRust": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Hood": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Offroad_02_Hood_Beige": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Offroad_02_Trunk": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Trunk_Beige": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Offroad_02_Trunk_BeigeRust": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "OrientalMachete": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "OvenIndoor": {
+      "decision": "too_long",
+      "source": "visual"
+    },
+    "P1": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "P1907_Bayonet": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "PM73Rak": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "PP19": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "PP19_Bttstck": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PSO11Optic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PSO1Optic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PSO6Optic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PUScopeOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pajka_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pate_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PeachesCan_Opened": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Pear": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pen_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pen_Blue": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pen_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pen_Red": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PepperSeeds": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PepperSeedsPack": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pickaxe": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "PigPelt": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "PigSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PileOfBricks": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Pipe": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "PistolOptic": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PistolSuppressor": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PlantMaterial": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Plant_Pepper": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Plant_Potato": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Plant_Pumpkin": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Plant_Tomato": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Plant_Zucchini": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Plastic_Explosive": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PlateCarrierHolster_Black": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PlateCarrierHolster_Desert": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PlateCarrierHolster_Green": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PlateCarrierHolster_Winter": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "PlateCarrierPouches_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PlateCarrierPouches_Desert": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PlateCarrierPouches_Green": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PlateCarrierPouches_Winter": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PlateCarrierVest_Black": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "PlateCarrierVest_Desert": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "PlateCarrierVest_Green": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "PlateCarrierVest_Winter": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "PleurotusMushroom": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pliers": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Plum": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PoliceBaton": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "PorkCan_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PortableGasLamp": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PortableGasStove": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Potato": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Pumpkin": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PumpkinSeeds": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "PumpkinSeedsPack": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "R12": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "RDG2SmokeGrenade_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "RDG2SmokeGrenade_White": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "RGD5Grenade": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "RabbitLegMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "RabbitPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "RabbitSnareTrap": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Rag": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ReflexOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "RemoteDetonator": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "RemoteDetonatorReceiver": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "RemoteDetonatorTrigger": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Repeater": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Roadflare": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Rope": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Ruger1022": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SCARH": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SCARH_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SCARL": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SCARL_Black": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SCAR_PrecisionBttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SCAR_PrecisionBttstck_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SCAR_StockBttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SCAR_StockBttstck_Black": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SKS": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SKS_Bayonet": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SKS_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SKS_Desert": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SKS_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SKS_Winter": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SKS_Woodland": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SSG82": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SV98": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SVD": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SVD_Wooden": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Saiga": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Saiga_Bttstck": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SalineBagIV": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "SaltyMix": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SambucusBerry": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Sardines": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SardinesCan_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SarmaCan": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SarmaCan_Opened": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SawedoffB95": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "SawedoffFAMAS": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "SawedoffIzh18": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffIzh18Shotgun": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffIzh43Shotgun": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffMagnum": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SawedoffMagnum_Gold": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SawedoffMosin9130": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffMosin9130_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffMosin9130_Camo": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffMosin9130_Desert": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffMosin9130_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffMosin9130_Winter": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "SawedoffMosin9130_Woodland": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Scimitar": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Scout": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Scout_Chernarus": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Scout_Livonia": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Screwdriver": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Sedan_02_Door_1_1": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_1_1_Grey": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_1_1_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_1_2": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_1_2_Grey": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_1_2_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_2_1": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_2_1_Grey": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_2_1_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_2_2": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_2_2_Grey": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Door_2_2_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Hood": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Hood_Grey": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Hood_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Sedan_02_Trunk": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Sedan_02_Trunk_Grey": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Sedan_02_Trunk_Red": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Sedan_02_Wheel": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Sedan_02_Wheel_Ruined": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "SharpWoodenStick": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "SheepPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "SheepSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ShelterFabric": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "ShelterLeather": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "ShelterSite": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "ShelterStick": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "Shemag_Brown": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Shemag_Green": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Shemag_Red": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Shemag_White": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "ShippingContainerKeys_Green": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "Sickle": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "SlicedPumpkin": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Slingbag_Black": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Slingbag_Brown": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "Slingbag_Gray": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "SmallFishTrap": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "SmallGasCanister": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SmallGlassBottle_Afza": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SmallGlassBottle_Jallab": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SmallGuts": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "SmallProtectorCase": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SmallStone": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SmershBag": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "SnowstormUshanka_Brown": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "SnowstormUshanka_Navy": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "SnowstormUshanka_Olive": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "SnowstormUshanka_White": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "SodaCan_Cola": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SodaCan_Fronta": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SodaCan_Kvass": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SodaCan_Pipsi": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SodaCan_Spite": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SodaCan_Takola": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SodaCan_ZumZam": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SpaghettiCan_Opened": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "SparkPlug": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "SpearBone": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "SpearStone": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "SpicyCrackers": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "SportingOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "StarlightOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Stone": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "StoneKnife": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "TLRLight": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "TacticalBaconCan_Opened": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "TannedLeather": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "TerritoryFlag": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "Thermometer": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "TomatoSeeds": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "TomatoSeedsPack": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "Torch": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "TortillaBag_Desert": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "Tripod": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "TripwireTrap": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "Truck_01_Door_1_1": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Door_1_1_Blue": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Door_1_1_Orange": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Door_2_1": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Door_2_1_Blue": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Door_2_1_Orange": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Hood": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Hood_Blue": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_Hood_Orange": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Truck_01_WheelDouble_Ruined": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Truck_01_Wheel_Ruined": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "TunaCan_Opened": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "UKAssVest_Desert": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "UKAssVest_Winter": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "UMP45": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "USMCJacket_Desert": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "USMCPants_Desert": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "UndergroundStash": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "UniversalLight": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "UnknownFoodCan_Opened": {
+      "decision": "fits",
+      "source": "geometry"
+    },
+    "VSS": {
+      "decision": "long_gun_rule",
+      "source": "visual"
+    },
+    "Vikhr": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "WaterBottle": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Waterskin_Natural": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "WeaponCleaningKit": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "WildboarPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Winchester70": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Winchester70_Black": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "Winchester70_Green": {
+      "decision": "long_gun_rule",
+      "source": "geometry"
+    },
+    "WineBottle": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
+    "WolfPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "WolfSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "WoodAxe": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "WoodenCrate": {
+      "decision": "below_threshold",
+      "source": "geometry"
+    },
+    "WoodenHook": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "WoodenLog": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "WoodenPlank": {
+      "decision": "too_long",
+      "source": "geometry"
+    },
+    "WoodenStick": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "Wrench": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ZucchiniSeeds": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "ZucchiniSeedsPack": {
+      "decision": "fits",
+      "source": "visual"
+    }
+  },
   "rule": "Add shelves only when at least 30% of candidate shelf points fit; otherwise keep vanilla tags.",
   "schema": 1,
   "threshold": 0.3

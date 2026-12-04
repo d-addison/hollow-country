@@ -1333,6 +1333,22 @@
     "owner": "HCPerfConfig"
   },
   {
+    "key": "Performance.HeavyTickBudgetMs",
+    "type": "int",
+    "default": 15,
+    "min": 0,
+    "max": 50,
+    "owner": "HCPerfConfig"
+  },
+  {
+    "key": "Performance.HeavyMaxWaitTicks",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 20,
+    "owner": "HCPerfConfig"
+  },
+  {
     "key": "Performance.EcologyRowsPerTick",
     "type": "int",
     "default": 4,

@@ -535,7 +535,7 @@ With EnableSharedSaves on, the scheduler prints the following only at a new peak
 after a completed image; it is not an unconditional per-image assertion:
 
 ```text
-[HC Save] job=FactionConflictOutcomes stages=<s> max_stage_ticks=<m> total_ticks=<t> scheduler_ticks=<j> max_stages_per_tick=<p> stage_limit=<l> slowest_stage=<i> op=<op> runtime=PENDING
+[HC Save] job=FactionConflictOutcomes stages=<s> settles=<n> max_stage_ticks=<m> total_ticks=<t> scheduler_ticks=<j> max_stages_per_tick=<p> stage_limit=<l> slowest_stage=<i> op=<op> runtime=PENDING
 [HC Use] module=WorldSaves feature=stage_written count=<c>
 ```
 

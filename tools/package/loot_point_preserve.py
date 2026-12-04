@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 from tools.audit import pbo_config as pbo
-from tools.package import interior_points_gen as gen, loot_boost as loot
+from tools.package import economy, interior_points_gen as gen, loot_boost as loot
 from tools.package.loot_reach_audit import Audit as Reach, model_point
 from tools.package.loot_support_audit import Audit as Support
 
@@ -68,9 +68,17 @@ def preserve(prior_path, candidate_path, addons, stock, partition,
     prior_raw, candidate_raw = Path(prior_path).read_bytes(), Path(candidate_path).read_bytes()
     prior, candidate = loot.parse_overlay(prior_raw), loot.parse_overlay(candidate_raw)
     reach, collision = Reach(addons, None, stock, gen.ROOT), Support(addons, None, stock)
-    stock_sha = gen.sha(Path(stock).read_bytes())
+    stock_raw = Path(stock).read_bytes()
+    stock_sha = gen.sha(stock_raw)
     if any(d['sources']['stock_proto_sha256'] != stock_sha for d in (prior, candidate)):
-        raise ValueError('stock prototype pin mismatch')
+        # A DayZ update can change stock groups this overlay never touches (1.30.164423 changed
+        # 15 container/wreck groups). Accept the new prototype only when every group the prior
+        # and candidate use keeps its exact stock group pin, the same pin the installer checks.
+        stock_groups = {g.get('name'): g for g in economy.xml(stock_raw, 'prototype').findall('group')}
+        for d in (prior, candidate):
+            for name, spec in d['groups'].items():
+                if name not in stock_groups or loot.group_pin(stock_groups[name]) != spec['stock_sha256']:
+                    raise ValueError('stock prototype pin mismatch: ' + name)
     index, count = partition
     if not 0 <= index < count <= 32:
         raise ValueError('partition requires 0 <= index < count <= 32')

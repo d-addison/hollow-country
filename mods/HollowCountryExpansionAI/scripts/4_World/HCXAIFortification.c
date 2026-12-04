@@ -305,9 +305,9 @@ modded class HCXAIAdapter
         super.OnStart(settings);
         if (GetGame() && GetGame().IsServer()) { HCXAIFortification.Open(); }
     }
-    override void OnTick(float deltaTime)
+    override void HCAdjunctTick()
     {
-        super.OnTick(deltaTime);
+        super.HCAdjunctTick();
         if (GetGame() && GetGame().IsServer()) { HCXAIFortification.Tick(); }
     }
     override void OnStop()

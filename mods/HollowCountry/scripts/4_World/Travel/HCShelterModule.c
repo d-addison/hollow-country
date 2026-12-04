@@ -513,6 +513,8 @@ class HCShelterModule : HCModule
             // Refuse even non-colliding foreign/orphan statics. Never infer
             // ownership from coordinates or adopt/delete a restored object.
             if (!possibleOrphan) { continue; }
+            // Plain map objects (ponds, shelters) have no config class: they still block, but are named without a config lookup.
+            bool orphanPlain = possibleOrphan.IsPlainObject();
             if (HCSoftVegetation(possibleOrphan))
             {
                 m_SoftVegetation = m_SoftVegetation + 1;
@@ -523,7 +525,8 @@ class HCShelterModule : HCModule
             float gapZ = orphanPosition[2] - point[2];
             if (gapX * gapX + gapZ * gapZ < 0.5625)
             {
-                m_BlockingClass = possibleOrphan.GetType();
+                if (orphanPlain) { m_BlockingClass = "plain_object"; }
+                else { m_BlockingClass = possibleOrphan.GetType(); }
                 m_RefusalReason = "occupied";
                 return false;
             }
@@ -914,13 +917,18 @@ class HCShelterModule : HCModule
             foreach (Object blocker : collided)
             {
                 if (!blocker) { continue; }
+                bool blockerPlain = blocker.IsPlainObject();
                 if (HCSoftVegetation(blocker))
                 {
                     m_SoftVegetation = m_SoftVegetation + 1;
                     continue;
                 }
                 hardCollisions = hardCollisions + 1;
-                if (m_BlockingClass == "none") { m_BlockingClass = blocker.GetType(); }
+                if (m_BlockingClass == "none")
+                {
+                    if (blockerPlain) { m_BlockingClass = "plain_object"; }
+                    else { m_BlockingClass = blocker.GetType(); }
+                }
             }
             m_CollisionCount = hardCollisions;
             if (hardCollisions > 0)
@@ -1635,13 +1643,15 @@ class HCShelterModule : HCModule
             Object nearby = m_RegionalNearby[m_RegionalInspect];
             m_RegionalInspect++;
             if (!nearby) { return; }
+            bool nearbyPlain = nearby.IsPlainObject();
             if (HCSoftVegetation(nearby)) { m_SoftVegetation++; return; }
             vector orphan = nearby.GetPosition();
             float gapX = orphan[0] - m_RegionalPoint[0];
             float gapZ = orphan[2] - m_RegionalPoint[2];
             if (gapX * gapX + gapZ * gapZ < 0.5625)
             {
-                m_BlockingClass = nearby.GetType();
+                if (nearbyPlain) { m_BlockingClass = "plain_object"; }
+                else { m_BlockingClass = nearby.GetType(); }
                 m_RefusalReason = "occupied";
                 HCRegionalBatchRefused(entry);
             }
@@ -1783,9 +1793,14 @@ class HCShelterModule : HCModule
                 Object blocker = m_RegionalNearby[m_RegionalInspect];
                 m_RegionalInspect++;
                 if (!blocker) { return; }
+                bool filterPlain = blocker.IsPlainObject();
                 if (HCSoftVegetation(blocker)) { m_SoftVegetation++; return; }
                 m_CollisionCount++;
-                if (m_BlockingClass == "none") { m_BlockingClass = blocker.GetType(); }
+                if (m_BlockingClass == "none")
+                {
+                    if (filterPlain) { m_BlockingClass = "plain_object"; }
+                    else { m_BlockingClass = blocker.GetType(); }
+                }
                 return;
             }
             if (m_CollisionCount > 0) { m_RefusalReason = "collision"; HCRegionalBatchRefused(entry); return; }

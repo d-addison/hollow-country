@@ -1148,8 +1148,9 @@ class HCXCheckpointProps
         }
         foreach (Object candidate : objects)
         {
-            if (!candidate) { continue; }
-            if ((candidate.GetType() == "Land_Roadblock_Table_DE" || candidate.GetType() == "Land_Roadblock_Table") && vector.Distance(candidate.GetPosition(), at) < 2)
+            if (!candidate || candidate.IsPlainObject()) { continue; }
+            string candidateType = candidate.GetType();
+            if ((candidateType == "Land_Roadblock_Table_DE" || candidateType == "Land_Roadblock_Table") && vector.Distance(candidate.GetPosition(), at) < 2)
             {
                 row.Table = candidate;
                 row.Finished = true;
