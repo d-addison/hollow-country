@@ -276,11 +276,23 @@ def targeted_preservation(prior, candidate, audited):
     scan does not replace the original generation/selection provenance. Refuse
     unexpected changes to any unselected building rather than shipping them.
     """
+    refreshed = []
+    rows = audited['sources']['point_preservation'].get('groups', {})
+    evidence = ('building_model_sha256', 'collision_support')
     for name, group in prior['groups'].items():
-        if name not in candidate['groups'] and audited['groups'].get(name) != group:
+        after = audited['groups'].get(name)
+        if name in candidate['groups'] or after == group:
+            continue
+        # A DayZ update can rebuild a building model (1.30.164423: Land_Airfield_Small_Control).
+        # Accept only a model-evidence refresh: every prior point re-passed the audit against
+        # the new model, nothing else in the group moved, and the receipt records the pin change.
+        row = rows.get(name, {})
+        if (after is None or not row.get('model_pin_changes') or row.get('prior_refusals') or
+                any(after.get(k) != group.get(k) for k in set(group) | set(after) if k not in evidence)):
             raise ValueError('preservation changed untargeted group: ' + name)
+        refreshed.append(name)
     result = dict(prior, groups=dict(prior['groups']), sources=dict(prior['sources']))
-    for name in candidate['groups']:
+    for name in [*candidate['groups'], *refreshed]:
         result['groups'][name] = audited['groups'][name]
     # The prior receipt is reproducible from the LOOT_REVISIONS baseline in git; inlining it nearly
     # quadrupled the shipped overlay, so bind it by digest only.
