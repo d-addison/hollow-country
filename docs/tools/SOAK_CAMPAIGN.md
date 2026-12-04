@@ -2,7 +2,7 @@
 
 One lead command that stages a local test profile, builds and signs the dev-only test addon, boots the local
 server, launches the owner's local client with the same mods plus the test addon, feeds the client the scripted
-driver steps, idles at least 125 minutes, ends with `activity_check --release`, and restores everything it staged.
+driver steps, plans at least 130 minutes of idle (the legacy floor remains 125), ends with `activity_check --release`, and restores everything it staged.
 It is local evidence ("diag evidence", below the retail boot); it never proves multiplayer.
 
 ```
@@ -85,7 +85,7 @@ with the hand-check/restore message. These polling windows exclude time spent qu
 ## Phases (`soak_phases.json`)
 
 `join`, `group`, `walk_ai`, `walk_zone`, `walk_town`, `fixtures`, `actions`, `scene`, `forest`, then `idle` (at least
-125 minutes, longer than every 120-minute window; DebugSnapshot fires every 300 s). `soak_phases.json` maps every
+130 minutes in the current full plan; DebugSnapshot fires every 300 s). `soak_phases.json` maps every
 module, and where one module spans phases a `features` override, so every counter in
 `config/activity-expectations.json` and every `[HC Use]` registry literal in the sources has a phase. The only rows
 that are not a phase are the two-player and subjective items: `TeamPing/ping_recipients` and
@@ -93,6 +93,49 @@ that are not a phase are the two-player and subjective items: `TeamPing/ping_rec
 look rows (lighting, grade, audio: owner check; group sharing, team-ping delivery: friend playtest).
 `tests/unit/test_soak_campaign.py` fails on any unmapped counter or module and on any manual row outside that list.
 Adding a module or a counter to the sources means adding it to the phase file in the same change.
+
+## Targeted idle clocks (#357)
+
+`plan` and `run` accept `--changed REF`, `--modules A,B` and `--only-phases a,b`.
+Selections include join, idle and the earlier phases providing required steps or fixtures.
+`--only-phases` selects the counters mapped to those phases as well. A selection with no
+runnable counters or explicitly selected non-idle phase refuses with the selection named.
+Every idle reach row must contain one `clock` object with one known `rule`; loading a
+missing or unknown rule refuses with the counter named (exit 2).
+
+| Counters | `rule` | Targeted idle contribution |
+| --- | --- | --- |
+| Shelters regional props | `from_start` | max(0, 60 − driven minutes) |
+| DebugSnapshot | `from_start` | max(0, 5 − driven minutes) |
+| WorldSaves | `from_start` | max(0, 5 − driven minutes) |
+| Interiors props | `own_window` | 130 minutes, no overlap |
+| Pickers trips | `needs_step` | 90 minutes, no overlap; requires the scavenger walk step |
+| Cellars measured | `second_boot` | not run: requires a prior completed sampler run and another boot |
+| CellarSampler | `long_survey` | not run: separate whole-map survey lane, at least 4 hours inferred |
+| FactionConflict regrowth | `own_window` | 30 minutes, conservative no overlap |
+| VehicleRetire | `own_window` | 0 minutes additional wait; existing seeded-upgrade prerequisite still applies |
+
+Targeted idle is the maximum of 30 minutes and the selected contributions. The
+`clock.minutes` values are authoritative for campaign planning; timer tags must fit
+within those windows. Interiors uses the upper end of the design note's measured
+44–130 minute completion range; current-build completion is still unverified.
+The lead must separately update `config/activity-expectations.json` Interiors props
+from 60 to **130 minutes**; that file is outside this worker's scope.
+
+The full plan retains all 16 phases (220 driven minutes in dev `3a517210`) and never
+subtracts driving from its idle. Its computed idle is 130 minutes versus dev's 125.
+Targeted staging omits the sampler marker, including a marker copied from the source profile.
+No long survey is certified by a routine run. A full campaign can observe Cellars
+from a previously completed survey; a targeted single-boot run reports that row
+`not run`. The survey and second-boot calibration remain separate required evidence.
+
+Plans and reports include per-counter `rule=` fields (`rule=phase` for non-idle
+counters). Uncovered counters are `not run`, even when an audit observed a positive
+count. Targeted reports retain the **not release evidence** banner. The targeted
+completion path waits its computed idle after the final driver receipt; receipt
+arrival cannot bypass that wait. The full campaign retains its existing completion
+receipt grace/minimum-duration handling. Plans use phase budgets, not measured engine
+timings; these Python checks do not establish DayZ behaviour.
 
 ## Reach map
 
@@ -104,7 +147,7 @@ checkout:
 | token | meaning |
 | --- | --- |
 | `boot` | fires from the module start, no input |
-| `timer:<N>m` | a background timer within the 125-minute idle (N from 1 to 125) |
+| `timer:<N>m` | background timer/window; idle counters use their explicit `clock` rule and minutes |
 | `step:<token>` | a driver step on or before the counter's phase (`walk:<source>`, `menu:<name>`, `admin:<cmd>`, `group:<op>`, `action:<name>`, `stand`, `sprint`, `wait`, `ping`) |
 | `fixture:<fx_cmd>` | a setup-only fixture the driver sends; the command must exist in a source and be a step of the plan |
 | `setting:<Key>` | a test-profile setting written by staging (`SOAK_SETTINGS`) |
