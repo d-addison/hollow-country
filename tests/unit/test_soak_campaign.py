@@ -216,6 +216,67 @@ class PhaseMapTests(unittest.TestCase):
         self.assertIn('plan FAILED: step file unavailable', buffer.getvalue())
 
 
+
+    def test_idle_rules_refuse_bad_files_at_load_and_cli(self):
+        key = 'Interiors/props_placed'
+        for clock in ({}, {'rule': 'unknown'}, {'rule': 'own_window'},
+                      {'rule': 'own_window', 'minutes': 60}):
+            with self.subTest(clock=clock), tempfile.TemporaryDirectory() as tmp:
+                data = copy.deepcopy(PHASES)
+                data['reach'][key]['clock'] = clock
+                path = Path(tmp) / 'phases.json'
+                path.write_text(json.dumps(data))
+                with self.assertRaisesRegex(camp.Refused, key):
+                    camp.load_phases(path)
+                out = StringIO()
+                self.assertEqual(camp.main(['plan', '--phases', str(path)], out=out), 2)
+                self.assertIn(key, out.getvalue())
+
+    def test_full_campaign_does_not_shorten_the_dev_baseline(self):
+        # Frozen dev 3a517210 baseline: every phase, 220 driven minutes, 125 idle.
+        baseline = [('join', 5), ('group', 2), ('walk_ai', 30), ('walk_town', 20),
+                    ('combat', 5), ('loot', 6), ('fixtures', 10), ('actions', 15),
+                    ('vehicle', 4), ('walk_zone', 45), ('scene', 12), ('forest', 8),
+                    ('survive', 3), ('mission', 30), ('ai_clear', 25), ('idle', 125)]
+        self.assertIsNone(camp.select_targets(PHASES))
+        self.assertEqual([(p['name'], p['minutes']) for p in PHASES['phases']], baseline)
+        self.assertGreaterEqual(camp.idle_plan(PHASES)['idle_minutes'], baseline[-1][1])
+        self.assertEqual(camp.idle_plan(PHASES)['idle_minutes'], 130)
+
+    def test_idle_rules_combine_without_overlapping_own_or_step_windows(self):
+        keys = ['Shelters/regional_props_placed', 'Interiors/props_placed', 'Pickers/trip_step']
+        plan = camp.idle_plan(PHASES, keys, driven_minutes=50)
+        self.assertEqual(plan['waits'], dict(zip(keys, [10, 130, 90])))
+        self.assertEqual(plan['idle_minutes'], 130)
+        shelters = camp.select_targets(PHASES, changed=[
+            'mods/HollowCountry/scripts/4_World/HCShelterModule.c'], index={})
+        self.assertEqual(shelters['idle_minutes'], 35)  # join + walk_town = 25 min
+        pickers = camp.select_targets(PHASES, modules=['Pickers'])
+        self.assertIn('walk_town', pickers['phases'])
+        self.assertEqual(pickers['idle_minutes'], 90)
+        self.assertEqual(camp.select_targets(PHASES, only_phases=['idle'])['idle_minutes'], 130)
+
+    def test_uncoverable_selection_names_counters_and_refuses(self):
+        for module in ('Cellars', 'CellarSampler'):
+            phases = copy.deepcopy(PHASES)
+            # Cellars also has a non-idle visual driver; isolate the second-boot row.
+            phases['reach'] = {k: r for k, r in phases['reach'].items() if r['phase'] == 'idle'}
+            with self.assertRaisesRegex(camp.Refused, module):
+                camp.select_targets(phases, modules=[module])
+
+    def test_second_boot_and_survey_never_pass_targeted_even_with_positive_counts(self):
+        selection = camp.select_targets(PHASES, modules=['Cellars', 'CellarSampler', 'DebugSnapshot'])
+        release = {'features': [dict(module=m, feature='cellars_measured', status=status, count=1, fixture=0)
+                               for m in ('Cellars', 'CellarSampler') for status in ('ACTIVE', 'INERT')]}
+        rows = camp.report_rows(PHASES, None, release, selection=selection)
+        self.assertTrue(all(r[3] == 'not run' for r in rows if r[0] == 'use'))
+        text, _ = camp.render_report(rows, [], None, selection)
+        self.assertIn('rule=second_boot', text)
+        self.assertIn('rule=long_survey', text)
+        self.assertIn('prior completed sampler run', text)
+        self.assertIn('not release evidence', text)
+
+
 class BuilderTests(Tmp):
     def test_test_cfg_sets_the_soak_keys_and_keeps_every_other_byte(self):
         out = camp.test_cfg(CFG).decode()
@@ -368,6 +429,16 @@ class StagerTests(Tmp):
 
     def snapshot(self):
         return {p: p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
+
+    def test_targeted_staging_excludes_survey_even_with_a_copied_marker(self):
+        marker = self.server / 'profiles' / camp.CELLAR_MARKER_REL
+        marker.write_bytes(b'prior marker')
+        before = self.snapshot()
+        self.stager.stage(self.addon, {'steps': []}, run_cellar_survey=False, log=lambda line: None)
+        self.assertFalse((self.server / camp.PROFILE_COPY / camp.CELLAR_MARKER_REL).exists())
+        self.assertEqual(marker.read_bytes(), b'prior marker')
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), before)
 
     def test_r3_addon_only_staging_and_restore_preserve_candidate_bytes(self):
         (self.server / 'keys').mkdir()
@@ -808,7 +879,7 @@ class CampaignTests(Tmp):
                 self.assertTrue(run.run())
                 stalled_at = camp.POLL_SECONDS + camp.DRIVER_STALL_MINUTES * 60
                 self.assertEqual(host.stopped_at[camp.SERVER_IMAGE],
-                                 max(minimum, stalled_at + PHASES['min_idle_minutes'] * 60))
+                                 max(minimum, stalled_at + camp.idle_plan(PHASES)['idle_minutes'] * 60))
                 self.assertIn('run: driver stalled minutes=15.5 last_step=s01; '
                               'idling to the minimum duration', log)
                 self.assertFalse(any('did not finish in its budget' in line for line in log))
@@ -899,7 +970,7 @@ class CampaignTests(Tmp):
         run, host = self.campaign(selection)
         self.assertTrue(run.run())
         self.assertLess(self.clock.t, PHASES['min_idle_minutes'] * 60)
-        self.assertEqual(self.clock.t, camp.DRIVER_GRACE_SECONDS)
+        self.assertEqual(self.clock.t, selection['idle_minutes'] * 60)
         marker = self.state / 'last-run' / camp.SELECTION_FILE
         self.assertEqual(json.loads(marker.read_text())['phases'], ['join', 'actions', 'idle'])
         self.assertEqual(self.snapshot(), self.original)
@@ -1373,7 +1444,8 @@ class SelectionTests(unittest.TestCase):
     INDEX = {'walk_town': {'walk:site:town': ['s1']}, 'fixtures': {'fixture:fx_a': ['s2']}}
     REACH = {
         'Radio/delivered': {'phase': 'actions', 'how': ['step:walk:site:town', 'code:HCRadio.c']},
-        'Cellars/sampled': {'phase': 'idle', 'how': ['timer:60m', 'code:HCCellarSampler.c']},
+        'Cellars/sampled': {'phase': 'idle', 'how': ['timer:60m', 'code:HCCellarSampler.c'],
+                            'clock': {'rule': 'own_window', 'minutes': 60}},
         'Fix/started': {'phase': 'fixtures', 'how': ['fixture:fx_a', 'code:HCFix.c']},
     }
     FOLDERS = {'HCRadio.c': {'HollowCountry/Radio'}, 'HCCellarSampler.c': {'HollowCountry/Cellars'}}
@@ -1450,10 +1522,10 @@ class ReportTests(Tmp):
         phases['features'].update({'Radio/delivered': 'actions', 'Fix/started': 'fixtures', 'Cellars/sampled': 'idle'})
         rows = camp.report_rows(phases, None, release, (), selection)
         by = {r[1]: r[3] for r in rows if r[0] == 'use'}
-        self.assertEqual(by, {'Radio/delivered': 'zero', 'Fix/started': 'not run', 'Cellars/sampled': 'active'})
+        self.assertEqual(by, {'Radio/delivered': 'zero', 'Fix/started': 'not run', 'Cellars/sampled': 'not run'})
         text, totals = camp.render_report(rows, [], None, selection)
         self.assertIn('Targeted run: not release evidence', text)
-        self.assertEqual(totals['not run'], 1)
+        self.assertEqual(totals['not run'], 2)
 
     def test_rows_separate_active_zero_owner_and_friend(self):
         legacy = {'features': [

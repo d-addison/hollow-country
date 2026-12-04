@@ -8,10 +8,12 @@
 
 Targeted runs (plan and run): --changed <git ref> maps the changed mods/**/*.c files to their counters through
 the reach map's code: tokens; --modules A,B and --only-phases a,b select directly. Only the phases those counters
-need (plus join, and every earlier phase that holds one of their steps or fixtures) are driven. Without a
-final driver receipt the idle lasts max(10, the longest selected timer) minutes. A final receipt ends the
-campaign after 120 seconds, subject to --min-duration-minutes (use 30 for R3); the driver itself includes its
-planned idle. A targeted run is never release evidence: its report says so and marks the counters of phases it did not drive "not run". The full campaign stays the release-candidate run.
+need (plus join, and every earlier phase that holds one of their steps or fixtures) are driven.
+Idle uses each selected counter's clock rule, with a 30-minute floor; only from_start clocks overlap
+driving. Targeted completion receipts cannot bypass the computed idle. Full campaigns retain the existing
+120-second receipt grace and --min-duration-minutes handling (use 30 for R3).
+A targeted run is never release evidence: its report says so and marks uncovered counters "not run".
+The full campaign stays the release-candidate run.
 
 The campaign uses the dev-only test addon (mods/HollowCountryTest, never shipped) on the local server and the
 owner's local client. Everything it adds is a COPY or a new file: the server runs from a copy of the profile
@@ -132,8 +134,9 @@ CONNECT_TRACE = re.compile(
     r"\[HC Driver\] connect (?:initializ(?:e load=-?\d+ game=-?\d+ cli=(?:0|1|true|false)"
     r"|ed load=-?\d+ game=-?\d+)|entry load=-?\d+ game=-?\d+|returned load=-?\d+ game=-?\d+"
     r"|session (?:start|fail|end))\s*$")
-# A targeted run idles this long unless a selected counter waits on a longer timer.
-TARGETED_IDLE_MINUTES = 10
+# Targeted idle floor; only from_start clocks may subtract driven time.
+TARGETED_IDLE_MINUTES = 30
+CLOCK_RULES = frozenset({'from_start', 'own_window', 'second_boot', 'long_survey', 'needs_step'})
 SELECTION_FILE = 'selection.json'
 
 
@@ -160,6 +163,24 @@ def load_phases(path=PHASES_FILE):
         for name, phase in data[key].items():
             if phase not in PHASE_ORDER:
                 raise Refused('unknown phase %r for %s' % (phase, name))
+    for key, row in data.get('reach', {}).items():
+        if row['phase'] != 'idle':
+            continue
+        clock = row.get('clock', {})
+        rule = clock.get('rule')
+        if rule not in CLOCK_RULES:
+            raise Refused('idle counter %s has missing or unknown clock rule %r' % (key, rule))
+        if rule in ('from_start', 'own_window', 'needs_step'):
+            minutes = clock.get('minutes')
+            if type(minutes) is not int or minutes < timer_minutes(row.get('how', [])) or minutes < 0:
+                raise Refused('idle counter %s needs a clock window covering its timer' % key)
+        elif not str(clock.get('reason', '')).strip():
+            raise Refused('idle counter %s needs a clock reason' % key)
+        if rule == 'needs_step' and not any(t.startswith('step:') for t in row.get('how', [])):
+            raise Refused('idle counter %s needs a step token' % key)
+    for key, phase in data['features'].items():
+        if phase == 'idle' and key not in data.get('reach', {}):
+            raise Refused('idle counter %s has no clock rule or reach row' % key)
     return data
 
 
@@ -271,8 +292,8 @@ def reach_token_problem(token, phase, phases, context):
         return None if not value else 'boot takes no value'
     if kind == 'timer':
         match = re.fullmatch(r'(\d{1,3})m', value)
-        if not match or not 1 <= int(match.group(1)) <= phases['min_idle_minutes']:
-            return 'timer %r must be 1..%dm' % (value, phases['min_idle_minutes'])
+        if not match or not 1 <= int(match.group(1)) <= 999:
+            return 'timer %r must be 1..999m' % value
         return None
     if kind in ('step', 'fixture'):
         wanted = value if kind == 'step' else 'fixture:' + value
@@ -448,13 +469,12 @@ def select_targets(phases, *, changed=None, modules=(), only_phases=(), index=No
         named = unmapped_files + harness
         raise Refused('nothing to run: no changed mods/**/*.c file reaches a counter; pass --modules or '
                       '--only-phases' + (': ' + ', '.join(named) if named else ''))
+    counters |= {key for key, row in reach.items() if row['phase'] in only_phases}
     index = _step_index() if index is None else index
     wanted = {'join', 'idle'} | set(only_phases)
-    timers = [0]
     for key in counters:
         row = reach[key]
         wanted.add(row['phase'])
-        timers.append(timer_minutes(row['how']))
         limit = PHASE_ORDER.index(row['phase'])
         for token in row['how']:
             kind, _, value = token.partition(':')
@@ -464,21 +484,61 @@ def select_targets(phases, *, changed=None, modules=(), only_phases=(), index=No
             wanted |= {name for name in PHASE_ORDER[:limit + 1] if needle in index.get(name, {})}
     ordered = [name for name in PHASE_ORDER if name in wanted]
     driven = sum(p['minutes'] for p in phases['phases'] if p['name'] in wanted and p['name'] != 'idle')
-    idle = max(TARGETED_IDLE_MINUTES, *timers)
+    runnable = {key for key in counters if reach[key].get('clock', {}).get('rule')
+                not in ('second_boot', 'long_survey')}
+    if not runnable and not (set(only_phases) - {'idle'}):
+        raise Refused('no drivable phases for selection: ' + ', '.join(sorted(counters) or only_phases))
+    idle = idle_plan(phases, counters, driven)['idle_minutes']
     return {'targeted': True, 'phases': ordered, 'counters': sorted(counters), 'idle_minutes': idle,
             'window_minutes': driven + idle, 'sources': sources, 'unmapped_sources': unmapped_files,
             'harness_sources': harness,
             'modules': list(modules), 'only_phases': list(only_phases)}
 
 
-def judged(selection, phases, key, phase):
-    """Whether a counter of `phase` could fire in this run; always true for the full campaign."""
-    if not selection:
-        return True
-    if phase not in selection['phases']:
-        return False
+def idle_plan(phases, counters=None, driven_minutes=0):
+    """Pure clock calculation; None selects the complete release campaign without overlap."""
+    full = counters is None
+    keys = phases.get('reach', {}) if full else counters
+    waits = {}
+    for key in keys:
+        row = phases['reach'][key]
+        clock = row.get('clock')
+        if not clock:
+            waits[key] = timer_minutes(row.get('how', []))
+            continue
+        rule = clock['rule']
+        if rule in ('second_boot', 'long_survey'):
+            waits[key] = 0
+        else:
+            waits[key] = max(0, clock['minutes'] - (driven_minutes if rule == 'from_start' and not full else 0))
+    return {'idle_minutes': max([phases['min_idle_minutes'] if full else TARGETED_IDLE_MINUTES] + list(waits.values())),
+            'waits': waits}
+
+
+def uncovered_reason(selection, phases, key, phase):
     row = phases.get('reach', {}).get(key, {})
-    return timer_minutes(row.get('how', [])) <= selection['window_minutes']
+    clock = row.get('clock', {})
+    rule = clock.get('rule')
+    if rule == 'long_survey' or (selection and rule == 'second_boot'):
+        return clock['reason']
+    if not selection:
+        return None
+    if phase not in selection['phases']:
+        return 'targeted run did not drive phase ' + phase
+    if rule == 'needs_step':
+        index = _step_index()
+        if any(not any(token[5:] in index.get(p, {}) for p in selection['phases'])
+               for token in row['how'] if token.startswith('step:')):
+            return 'required walk step was not driven'
+    window = selection['window_minutes'] if rule in (None, 'from_start') else selection['idle_minutes']
+    if clock.get('minutes', timer_minutes(row.get('how', []))) > window:
+        return 'clock window exceeds targeted run'
+    return None
+
+
+def judged(selection, phases, key, phase):
+    """Whether this plan covers the counter's clock and prerequisites."""
+    return uncovered_reason(selection, phases, key, phase) is None
 
 
 def selection_lines(selection, phases):
@@ -498,7 +558,12 @@ def selection_lines(selection, phases):
     if selection['modules']:
         out.append('modules: ' + ', '.join(selection['modules']))
     out.append('selected counters (%d):' % len(selection['counters']))
-    out += ['  ' + key for key in selection['counters']]
+    for key in selection['counters']:
+        row = phases['reach'][key]
+        clock = row.get('clock', {})
+        reason = uncovered_reason(selection, phases, key, row['phase'])
+        out.append('  %s rule=%s%s' % (key, clock.get('rule', 'phase'),
+                                     ' not run: ' + reason if reason else ''))
     return out
 
 
@@ -946,7 +1011,7 @@ class Stager:
         target.write_bytes(after)
 
     # -- stage
-    def stage(self, addon_dir, step_script, *, fresh_world_state=False, log=print):
+    def stage(self, addon_dir, step_script, *, fresh_world_state=False, run_cellar_survey=True, log=print):
         """addon_dir: built scratch @HollowCountryTest; step_script: the driver step file (dict)."""
         if self.load() is not None:
             raise Refused('a staged test profile exists; run restore first')
@@ -994,7 +1059,10 @@ class Stager:
         self.save()
         settings = copy / 'HollowCountry/settings.json'
         settings.write_bytes(settings_with_fixtures(settings.read_bytes()))
-        (copy / CELLAR_MARKER_REL).write_bytes(b'')
+        if run_cellar_survey:
+            (copy / CELLAR_MARKER_REL).write_bytes(b'')
+        else:
+            (copy / CELLAR_MARKER_REL).unlink(missing_ok=True)
         (copy / SPAWN_MARKER_REL).write_bytes(b'')
         self._write_new('mission', GEAR_REL, (json.dumps(gear_preset(), indent=2) + '\n').encode('utf-8'))
         self._edit('mission', GAMEPLAY, gameplay_with_preset)
@@ -1289,7 +1357,7 @@ class Campaign:
         self.preflight()
         stager = self.stager
         driven = self.selection['phases'] if self.selection else PHASE_ORDER
-        idle_minutes = self.selection['idle_minutes'] if self.selection else self.phases['min_idle_minutes']
+        idle_minutes = self.selection['idle_minutes'] if self.selection else idle_plan(self.phases)['idle_minutes']
         total = sum(p['minutes'] for p in self.phases['phases'] if p['name'] != 'idle' and p['name'] in driven)
         started = {'server': False, 'client': False}
         failure = None
@@ -1299,7 +1367,8 @@ class Campaign:
             require_dependency_parity(mod_names, stager.server, mod_paths, self.log)
             addon = self.addon_build()
             self.log('run: test addon built and signed')
-            stager.stage(addon, self.step_script, fresh_world_state=self.fresh_world_state, log=self.log)
+            stager.stage(addon, self.step_script, fresh_world_state=self.fresh_world_state,
+                         run_cellar_survey=not self.selection, log=self.log)
             self.log('run: test profile staged')
             self.record_selection()  # after staging, which clears last-run
             server_win = self.win(stager.server)
@@ -1457,7 +1526,8 @@ class Campaign:
             unknown = {SERVER_IMAGE: 0, CLIENT_IMAGE: 0}
             while True:
                 driver_progress()  # Completion can arrive after the initial driver budget expired.
-                end = max(minimum_end, follow['done_at'] + DRIVER_GRACE_SECONDS
+                completion_wait = max(DRIVER_GRACE_SECONDS, idle_minutes * 60) if self.selection else DRIVER_GRACE_SECONDS
+                end = max(minimum_end, follow['done_at'] + completion_wait
                           if follow['done_at'] is not None else fallback_end)
                 if self.now() >= end:
                     break
@@ -1465,8 +1535,8 @@ class Campaign:
                     unknown[image] = self.still_running(image, unknown[image], 'stopped during the idle phase')
                 self.sleep(min(POLL_SECONDS, end - self.now()))
             if follow['done']:
-                self.log('run: driver complete reason=done_receipt grace=120 minimum_duration_s=%g' %
-                         self.min_duration_seconds)
+                self.log('run: driver complete reason=done_receipt grace=%g minimum_duration_s=%g' %
+                         (completion_wait, self.min_duration_seconds))
             else:
                 self.log('run: idle window of %d minutes complete' % idle_minutes)
         except BaseException as error:  # restore must always run; the error is re-raised below
@@ -1586,7 +1656,11 @@ def report_rows(phases, legacy, release, errors=(), selection=None):
             seen = evidence_of(kind, row)
             if mapped[0] == 'phase':
                 key = row['module'] + '/' + norm(row['feature'])
-                if row['status'] == 'ACTIVE':
+                reason = uncovered_reason(selection, phases, key, mapped[1])
+                rule = phases.get('reach', {}).get(key, {}).get('clock', {}).get('rule', 'phase')
+                if reason:
+                    result, seen = 'not run', reason + ' (observed: ' + seen + ')'
+                elif row['status'] == 'ACTIVE':
                     result = 'active'
                 elif phases.get('reach', {}).get(key, {}).get('class') == 'diagnostic':
                     result, seen = 'not run', 'diagnostic (zero allowed): ' + seen
@@ -1598,9 +1672,9 @@ def report_rows(phases, legacy, release, errors=(), selection=None):
                     result = 'zero'
                 else:
                     result, seen = 'not run', 'targeted run did not reach it (observed: ' + seen + ')'
-                rows.append((kind, counter, mapped[1], result, seen))
+                rows.append((kind, counter, mapped[1], result, 'rule=%s; %s' % (rule, seen)))
             else:
-                rows.append((kind, counter, mapped[0], mapped[0], mapped[1] + ' (observed: ' + seen + ')'))
+                rows.append((kind, counter, mapped[0], mapped[0], 'rule=manual; ' + mapped[1] + ' (observed: ' + seen + ')'))
     for look in phases.get('looks', []):
         rows.append(('look', look['id'], 'manual', MANUAL_KINDS[look['kind']], look['reason']))
     for error in errors:
@@ -1837,9 +1911,10 @@ def plan_text(phases, root=ROOT):
     out.append('Soak campaign plan (writes nothing)')
     out.append('')
     out.append('phases (driver order; idle lasts at least %d minutes; DebugSnapshot fires every %d s):' % (
-        phases['min_idle_minutes'], phases['debug_snapshot_seconds']))
+        idle_plan(phases)['idle_minutes'], phases['debug_snapshot_seconds']))
     for index, phase in enumerate(phases['phases'], 1):
-        out.append('  %d. %-9s %4d min  %s' % (index, phase['name'], phase['minutes'], phase['what']))
+        minutes = idle_plan(phases)['idle_minutes'] if phase['name'] == 'idle' else phase['minutes']
+        out.append('  %d. %-9s %4d min  %s' % (index, phase['name'], minutes, phase['what']))
     universe, modules = counter_universe(root)
     mapped = {name: [] for name in PHASE_ORDER}
     manual = []
@@ -1961,7 +2036,7 @@ def main(argv=None, *, host=None, out=None):
                 require_processes_stopped(host, 'stage')
                 addon = Path(test_addon.build()['path'])
                 for line in stager.stage(addon, script, fresh_world_state=args.fresh_world_state,
-                                         log=lambda text: print(text, file=out)):
+                                         run_cellar_survey=not selection, log=lambda text: print(text, file=out)):
                     print('staged [%s] %s' % line, file=out)
             return 0
         if not args.yes:

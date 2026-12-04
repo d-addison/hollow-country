@@ -436,7 +436,11 @@
     "marker:measure-cellars",
     "timer:60m",
     "code:HCCellarSampler.c"
-   ]
+   ],
+   "clock": {
+    "rule": "long_survey",
+    "reason": "whole-map survey requires a separate long-survey lane (at least 4 h inferred)"
+   }
   },
   "CellarSampler/class_measured": {
    "phase": "idle",
@@ -446,7 +450,11 @@
     "code:HCCellarSampler.c"
    ],
    "class": "diagnostic",
-   "note": "Diagnostic: HCCellarSampler.c:437 emits only after the whole-map survey completes; a bounded soak need not finish it."
+   "note": "Diagnostic: HCCellarSampler.c:437 emits only after the whole-map survey completes; a bounded soak need not finish it.",
+   "clock": {
+    "rule": "long_survey",
+    "reason": "whole-map survey requires a separate long-survey lane (at least 4 h inferred)"
+   }
   },
   "Cellars/cellars_measured": {
    "phase": "idle",
@@ -454,7 +462,11 @@
     "marker:measure-cellars",
     "timer:60m",
     "code:HCCellarsModule.c"
-   ]
+   ],
+   "clock": {
+    "rule": "second_boot",
+    "reason": "requires a prior completed sampler run and a second boot"
+   }
   },
   "ClientUI/earplugs_applied": {
    "phase": "join",
@@ -533,14 +545,22 @@
    "how": [
     "timer:5m",
     "code:HCDebugSnapshotModule.c"
-   ]
+   ],
+   "clock": {
+    "rule": "from_start",
+    "minutes": 5
+   }
   },
   "DebugSnapshot/snapshot_saved": {
    "phase": "idle",
    "how": [
     "timer:5m",
     "code:HCDebugSnapshotModule.c"
-   ]
+   ],
+   "clock": {
+    "rule": "from_start",
+    "minutes": 5
+   }
   },
   "Ecology/animal_observed": {
    "phase": "walk_zone",
@@ -676,7 +696,11 @@
    "how": [
     "timer:30m",
     "code:HCFactionConflict.c"
-   ]
+   ],
+   "clock": {
+    "rule": "own_window",
+    "minutes": 30
+   }
   },
   "FactionConflict/outcome_recorded": {
    "phase": "fixtures",
@@ -1163,9 +1187,14 @@
   "Interiors/props_placed": {
    "phase": "idle",
    "how": [
-    "timer:60m",
+    "timer:130m",
     "code:HCInteriorTemplatePlacement.c"
-   ]
+   ],
+   "clock": {
+    "rule": "own_window",
+    "minutes": 130,
+    "reason": "completion measured at 44\u2013130 min; current-build completion remains unverified"
+   }
   },
   "Interiors/resolve_binding_mismatch": {
    "phase": "walk_town",
@@ -1506,7 +1535,11 @@
     "step:walk:site:scav-chernogorsk",
     "timer:90m",
     "code:HCPickers.c"
-   ]
+   ],
+   "clock": {
+    "rule": "needs_step",
+    "minutes": 90
+   }
   },
   "Pickers/trip_step": {
    "phase": "idle",
@@ -1514,7 +1547,11 @@
     "step:walk:site:scav-chernogorsk",
     "timer:90m",
     "code:HCPickers.c"
-   ]
+   ],
+   "clock": {
+    "rule": "needs_step",
+    "minutes": 90
+   }
   },
   "Polish/hint_shown": {
    "phase": "join",
@@ -1637,7 +1674,11 @@
    "how": [
     "timer:60m",
     "code:HCShelterModule.c"
-   ]
+   ],
+   "clock": {
+    "rule": "from_start",
+    "minutes": 60
+   }
   },
   "Shelters/shelter_placed": {
    "phase": "walk_town",
@@ -1856,28 +1897,44 @@
    "how": [
     "timer:5m",
     "code:HCWorkBudget.c"
-   ]
+   ],
+   "clock": {
+    "rule": "from_start",
+    "minutes": 5
+   }
   },
   "WorldSaves/stage_written": {
    "phase": "idle",
    "how": [
     "timer:5m",
     "code:HCWorkBudget.c"
-   ]
+   ],
+   "clock": {
+    "rule": "from_start",
+    "minutes": 5
+   }
   },
   "WorldSaves/prior_from_memo": {
    "phase": "idle",
    "how": [
     "timer:5m",
     "code:HCWorkBudget.c"
-   ]
+   ],
+   "clock": {
+    "rule": "from_start",
+    "minutes": 5
+   }
   },
   "WorldSaves/read_tmp_settled": {
    "phase": "idle",
    "how": [
     "timer:5m",
     "code:HCWorkBudget.c"
-   ]
+   ],
+   "clock": {
+    "rule": "from_start",
+    "minutes": 5
+   }
   },
   "WreckSalvage/part_created": {
    "phase": "actions",
@@ -2058,7 +2115,11 @@
     "boot",
     "code:HCVehicleRetire.c"
    ],
-   "note": "Conditional upgrade-only: a disposable upgrade save must contain a persisted vehicle with attached/nested gear. No candidate is NOT_APPLICABLE on a fresh world; seeded upgrade requires upgrade_pending and positive retirement. No fixture or engine acceptance exists yet."
+   "note": "Conditional upgrade-only: a disposable upgrade save must contain a persisted vehicle with attached/nested gear. No candidate is NOT_APPLICABLE on a fresh world; seeded upgrade requires upgrade_pending and positive retirement. No fixture or engine acceptance exists yet.",
+   "clock": {
+    "rule": "own_window",
+    "minutes": 0
+   }
   },
   "TeamPing/ping_recipients": {
    "phase": "group",
