@@ -706,3 +706,43 @@ Run installs/rollbacks with the server stopped. The Workshop title remains
 ```text
 -mod=@CF;@COT;@DabsFramework;@Expansion-Core;@Expansion-Licensed;@Expansion-Vehicles;@Expansion-AI;@Expansion-Navigation;@SnafuWeapons;@MoreFoodV2;@CookZ;@UncuepasCivilianClothing;@WindstridesClothingPack;@AdditionalMedicSupplies;@dzr_notes;@BuildingFortifications;@gebsfish;@TacticalFlava;@RaG_Core;@RaG_BaseBuilding;@RaG_Immersive_Vehicles;@AmbientAnimals;@HollowCountry;@HollowCountryExpansionAI
 ```
+
+### Friend installer across a DayZ stock update (#390)
+
+Before backing up or writing, `friend_install --plan-only` and `--apply` compare
+stock mission hashes with the bundle's build pin. `stock_build_mismatch` names
+the host and bundle builds. `stock_overwritten_by_steam` means stock bytes from
+another build replaced receipt-owned HC bytes; do not delete the receipts to
+bypass the refusal.
+
+Stop the server, obtain a fresh stock `dayzOffline.chernarusplus` mission for the
+bundle's build, copy the old mission's `storage_1` into it, and keep the existing
+profiles folder. Retain the old mission. Then run `--plan-only`, `--apply` and
+`--check` with the new mission in place.
+
+Alternatively, supply the untouched fresh mission to automate that move:
+
+```sh
+python -m tools.setup.friend_install --server-root /private/server --rebase-stock /private/stock/dayzOffline.chernarusplus --plan-only
+python -m tools.setup.friend_install --server-root /private/server --rebase-stock /private/stock/dayzOffline.chernarusplus --apply
+python -m tools.setup.friend_install --server-root /private/server --check
+```
+
+The plan prints paths, file counts and bytes without writing. Apply copies fresh
+stock to `<mission>.hc-rebase`, copies `storage_1` and checks every file's SHA256
+against the source. Links and special files refuse. A failed copy removes the
+partial sibling and leaves the live mission in place. A nonempty sibling refuses;
+inspect it before retrying. The old mission is renamed to `<mission>.pre-<oldbuild>`
+(with `-2`, `-3`, etc. if needed), never deleted or edited. The sibling is swapped
+in before normal apply. Profiles remain in place. If the later installation
+refuses, its ordinary journal rolls back to the fresh stock mission; the original
+mission and saves remain in the `.pre-<oldbuild>` folder. With the server stopped,
+move the new mission aside and rename that retained folder back to restore it.
+An interrupted rename needs inspection of the three paths before retrying; do not
+delete either mission. This tooling does not establish engine save compatibility.
+
+The stock identity table and full `engine_build` live in `config/dayz-build.json`.
+The two stock rows cover 1.30.164289 and 1.30.164423; the earlier row was checked
+against retained receipt originals and the current row against installed stock.
+Future build preparation must refresh these pins from verified stock inputs.
+Unrecognized edits still go through the existing layer drift checks.

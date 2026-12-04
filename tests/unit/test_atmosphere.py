@@ -40,7 +40,7 @@ class AtmosphereTests(unittest.TestCase):
         self.stock = fixture()
         self.source.write_bytes(self.stock)
         self.profile = dict(schema=1, name='operator-test', world='chernarusplus',
-                            build='1.30.164289', source_sha256=hashlib.sha256(self.stock).hexdigest(),
+                            build=a.BUILD, source_sha256=hashlib.sha256(self.stock).hexdigest(),
                             enable=True, reset=False, overrides={})
 
     def generate(self, **kw):
@@ -70,11 +70,22 @@ class AtmosphereTests(unittest.TestCase):
         self.assertEqual(self.stock, first['cfgweather.xml'])
         self.assertEqual(first, self.generate(enable=False))
 
+    def test_engine_build_comes_from_pin_and_missing_key_refuses(self):
+        from tools.validate import dayz_build
+        from tools.package import interiors_profile
+        pin = dayz_build.pin_record()
+        self.assertEqual(a.BUILDS, (pin['build'], pin['engine_build']))
+        self.assertEqual(interiors_profile.EVIDENCE_BUILDS, a.BUILDS)
+        pin.pop('engine_build')
+        with mock.patch.object(dayz_build, 'pin_record', return_value=pin):
+            with self.assertRaisesRegex(ValueError, 'engine_build'):
+                dayz_build.engine_build()
+
     def test_only_both_exact_native_build_identities_are_admitted(self):
-        for build in ('1.30.164289', '1.30.164289.70'):
+        for build in a.BUILDS:
             report = json.loads(self.generate(build=build)['atmosphere-report.json'])
             self.assertEqual(build, report['profile']['build'])
-        for build in ('', '1.30.164289.71', '1.30.164289.70extra', '1.30.1642890', '1.31.164289'):
+        for build in ('', a.BUILDS[1] + '0', a.BUILDS[1] + 'extra', a.BUILD + '0', '1.31.0'):
             with self.subTest(build=build), self.assertRaises(ValueError):
                 self.generate(build=build)
 

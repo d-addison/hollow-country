@@ -145,5 +145,205 @@ class RefusalRestoreTests(unittest.TestCase):
             self.assertEqual((self.mission / folder / 'state').read_bytes(), b'keep')
 
 
+class StockBuildTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.server = self.root / 'server'
+        self.mission = self.server / 'mpmissions/test'
+        self.mission.mkdir(parents=True)
+        self.bundle = self.root / 'bundle'
+        (self.bundle / 'config').mkdir(parents=True)
+        self.fresh = self.root / 'fresh'
+        self.fresh.mkdir()
+        self.old, self.new = {}, {}
+        for name in fi.STOCK_FILES:
+            for root, build, hashes in ((self.mission, 'old', self.old), (self.fresh, 'new', self.new)):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes((build + name).encode())
+                hashes[name] = fi.sha256_file(path)
+        import json
+        self.pin = {'build': 'new', 'stock_missions': {'old': self.old, 'new': self.new}}
+        (self.bundle / 'config/dayz-build.json').write_text(json.dumps(self.pin))
+        self.output = io.StringIO()
+        self.ctx = fi.Ctx(fi.build_parser().parse_args(['--assume-stopped']), self.output, None)
+        self.ctx.server, self.ctx.bundle = self.server, self.bundle
+        self.ctx.manifest = {'mission': 'test'}
+        (self.server / 'profiles').mkdir()
+        (self.server / 'profiles/state').write_bytes(b'profile\x00')
+        (self.mission / 'storage_1').mkdir()
+        (self.mission / 'storage_1/state').write_bytes(b'save\x00\xff')
+
+    def receipt(self, name, before, after):
+        import json
+        folder = self.mission / fi.loot_boost.MANAGED
+        folder.mkdir(exist_ok=True)
+        (folder / 'receipt.json').write_text(json.dumps({'files': [dict(name=name, before=before, after=after)]}))
+
+    def snapshot(self):
+        return {p.relative_to(self.server).as_posix(): p.read_bytes()
+                for p in self.server.rglob('*') if p.is_file()}
+
+    def rebase(self, apply=True):
+        self.ctx.args.rebase_stock = str(self.fresh)
+        self.ctx.args.apply = apply
+        fi.stock_preflight(self.ctx)
+
+    def test_main_refuses_before_backup_or_profile_write_in_both_modes(self):
+        before = self.snapshot()
+        for mode in ('--plan-only', '--apply'):
+            errors = io.StringIO()
+            with mock.patch.object(fi, 'load_bundle', return_value=self.ctx.manifest), \
+                    mock.patch.object(fi, 'resolve_server', return_value=self.server), \
+                    mock.patch.object(fi, 'ensure_journal') as backup, \
+                    mock.patch.object(fi, 'run_steps') as steps, contextlib.redirect_stderr(errors):
+                code = fi.main([mode, '--bundle', str(self.bundle)], out=self.output)
+            self.assertEqual(code, 2)
+            self.assertIn('stock_build_mismatch', errors.getvalue())
+            self.assertIn('host stock build old; bundle stock build new', errors.getvalue())
+            backup.assert_not_called()
+            steps.assert_not_called()
+            self.assertEqual(self.snapshot(), before)
+            self.assertFalse((self.server / fi.BACKUP_DIR).exists())
+
+    def test_receipted_old_stock_is_mismatch_and_new_stock_overlays_upgrade(self):
+        for build, hashes in (('old', self.old), ('new', self.new)):
+            for name in fi.STOCK_FILES:
+                (self.mission / name).write_bytes((build + name).encode())
+            name = 'mapgroupproto.xml'
+            (self.mission / name).write_bytes(b'HC overlay')
+            self.receipt(name, hashes[name], fi.sha256_file(self.mission / name))
+            if build == 'old':
+                with self.assertRaises(fi.Refused) as caught:
+                    fi.stock_preflight(self.ctx)
+                self.assertEqual(caught.exception.code, 'stock_build_mismatch')
+            else:
+                fi.stock_preflight(self.ctx)
+
+    def test_same_build_receipt_chain_and_operator_drift_keep_existing_rules(self):
+        import json
+        for name in fi.STOCK_FILES:
+            (self.mission / name).write_bytes(('new' + name).encode())
+        name = 'mapgroupproto.xml'
+        middle = fi.sha256_bytes(b'loot layer')
+        final = fi.sha256_bytes(b'events layer')
+        self.receipt(name, self.new[name], middle)
+        folder = self.mission / fi.hc_events.MANAGED
+        folder.mkdir()
+        (folder / 'receipt.json').write_text(json.dumps({'files': {
+            name: {'before_sha256': middle, 'after': final}}}))
+        (self.mission / name).write_bytes(b'events layer')
+        fi.stock_preflight(self.ctx)
+        (self.mission / name).write_bytes(b'operator edit')
+        fi.stock_preflight(self.ctx)  # Existing layer validation still owns drift.
+
+    def test_main_plan_only_overrides_apply_for_rebase(self):
+        before = self.snapshot()
+        with mock.patch.object(fi, 'load_bundle', return_value=self.ctx.manifest), \
+                mock.patch.object(fi, 'resolve_server', return_value=self.server), \
+                mock.patch.object(fi, 'run_steps') as steps:
+            result = fi.main(['--apply', '--plan-only', '--assume-stopped',
+                              '--bundle', str(self.bundle), '--rebase-stock', str(self.fresh)], out=self.output)
+        self.assertEqual(result, 0)
+        steps.assert_not_called()
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(self.mission.with_name('test.hc-rebase').exists())
+
+    def test_steam_half_update_has_specific_reason_for_each_patched_file(self):
+        for name in fi.STOCK_FILES:
+            with self.subTest(name=name):
+                self.receipt(name, self.old[name], fi.sha256_bytes(b'HC'))
+                (self.mission / name).write_bytes(('new' + name).encode())
+                with self.assertRaises(fi.Refused) as caught:
+                    fi.stock_preflight(self.ctx)
+                self.assertEqual(caught.exception.code, 'stock_overwritten_by_steam')
+                self.assertNotIn('drift', str(caught.exception))
+                (self.mission / name).write_bytes(('old' + name).encode())
+
+    def test_plan_rebase_writes_nothing_and_lists_counts(self):
+        before = self.snapshot()
+        self.rebase(False)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(self.mission.with_name('test.hc-rebase').exists())
+        self.assertIn('storage_1 files=1 bytes=6', self.output.getvalue())
+        self.assertIn('test.pre-old', self.output.getvalue())
+
+    def test_rebase_preserves_old_tree_saves_and_profiles_and_suffixes(self):
+        before = self.snapshot()
+        self.mission.with_name('test.pre-old').mkdir()
+        self.rebase()
+        archive = self.mission.with_name('test.pre-old-2')
+        for name in fi.STOCK_FILES:
+            self.assertEqual(fi.sha256_file(self.mission / name), self.new[name])
+        self.assertEqual((self.mission / 'storage_1/state').read_bytes(), b'save\x00\xff')
+        self.assertEqual((self.server / 'profiles/state').read_bytes(), b'profile\x00')
+        for path, data in before.items():
+            if path.startswith('mpmissions/test/'):
+                self.assertEqual((archive / path.removeprefix('mpmissions/test/')).read_bytes(), data)
+        fi.stock_preflight(self.ctx)
+
+    def test_wrong_source_and_nonempty_sibling_refuse(self):
+        before = self.snapshot()
+        (self.fresh / 'mapgroupproto.xml').write_bytes(b'wrong')
+        with self.assertRaises(fi.Refused) as caught:
+            self.rebase()
+        self.assertEqual(caught.exception.code, 'rebase_source_wrong_build')
+        self.assertEqual(self.snapshot(), before)
+        (self.fresh / 'mapgroupproto.xml').write_bytes(b'newmapgroupproto.xml')
+        stage = self.mission.with_name('test.hc-rebase')
+        stage.mkdir()
+        (stage / 'keep').write_bytes(b'keep')
+        with self.assertRaises(fi.Refused):
+            self.rebase()
+        self.assertEqual((stage / 'keep').read_bytes(), b'keep')
+
+    def test_storage_copy_failure_and_corruption_never_swap(self):
+        before = self.snapshot()
+        real_copy = fi.shutil.copytree
+        for corrupt in (False, True):
+            def copy(source, target, *args, **kwargs):
+                if Path(source).name == 'storage_1':
+                    if not corrupt:
+                        raise OSError('copy failure')
+                    result = real_copy(source, target, *args, **kwargs)
+                    (Path(target) / 'state').write_bytes(b'corrupt')
+                    return result
+                return real_copy(source, target, *args, **kwargs)
+            with mock.patch.object(fi.shutil, 'copytree', side_effect=copy):
+                with self.assertRaises(fi.Refused) as caught:
+                    self.rebase()
+            self.assertEqual(caught.exception.code, 'rebase_copy_failed')
+            self.assertEqual(self.snapshot(), before)
+            self.assertFalse(self.mission.with_name('test.hc-rebase').exists())
+
+    def test_swap_failure_restores_live_name_and_old_bytes(self):
+        before = self.snapshot()
+        rename = Path.rename
+        for failing in ('test', 'test.hc-rebase'):
+            def fail(path, target):
+                if path.name == failing:
+                    raise OSError('rename failure')
+                return rename(path, target)
+            with mock.patch.object(Path, 'rename', fail):
+                with self.assertRaises(fi.Refused) as caught:
+                    self.rebase()
+            self.assertEqual(caught.exception.code, 'rebase_swap_failed')
+            self.assertEqual(self.snapshot(), before | {
+                'mpmissions/test.hc-rebase/' + n: (self.fresh / n).read_bytes() for n in fi.STOCK_FILES
+            } | {'mpmissions/test.hc-rebase/storage_1/state': b'save\x00\xff'})
+            fi.shutil.rmtree(self.mission.with_name('test.hc-rebase'))
+
+    def test_running_server_refuses_before_copy(self):
+        self.ctx.args.assume_stopped = False
+        before = self.snapshot()
+        with mock.patch.object(fi.ws, 'server_running', return_value=True):
+            with self.assertRaises(fi.Refused) as caught:
+                self.rebase()
+        self.assertEqual(caught.exception.code, 'server_running')
+        self.assertEqual(self.snapshot(), before)
+
+
 if __name__ == '__main__':
     unittest.main()

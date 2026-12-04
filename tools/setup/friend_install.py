@@ -3497,6 +3497,7 @@ def say_repairs(ctx, rows, done):
 
 
 def run_steps(ctx, apply):
+    stock_preflight(ctx)  # Recheck after an interactive plan, before Workshop writes too.
     ctx.retire_cache, ctx.retire_reasons = None, {}  # a dry run's answer must not outlive it
     if apply and getattr(ctx.args, 'update_workshop', False) and 'workshop' not in ctx.skip and not getattr(ctx, 'workshop_updated', False):
         require_stopped(ctx, False if ctx.args.assume_stopped else ws.server_running(ctx.server))
@@ -3581,6 +3582,185 @@ def run_steps(ctx, apply):
     return blocked
 
 
+# Only stock files whose identity matters to the mission writers. Hashes are
+# versioned with the bundle, never inferred from the server executable version.
+STOCK_FILES = ('db/globals.xml', 'cfgeconomycore.xml', 'mapgroupproto.xml', 'mapgrouppos.xml')
+
+
+def stock_pin(ctx):
+    return json.loads((ctx.bundle / 'config/dayz-build.json').read_text(encoding='utf-8'))
+
+
+def stock_evidence(mission):
+    """Read the hash edges in our layer receipts without rolling anything back."""
+    edges = {name: {} for name in STOCK_FILES}
+
+    def edge(name, row):
+        if name not in edges or not isinstance(row, dict):
+            return
+        before, after = row.get('before_sha256', row.get('before')), row.get('after')
+        if all(isinstance(h, str) and re.fullmatch('[0-9a-f]{64}', h) for h in (before, after)):
+            edges[name][after] = before
+
+    managed_names = (overlays.BUNDLE_MANAGED, overlays.MANAGED, loot_boost.MANAGED,
+                     'hollow-country', 'hollow-country-travel', map_overlay.MANAGED,
+                     hc_events.MANAGED, snafu_optional.MANAGED, tactical_flava_optional.MANAGED,
+                     infected_variety.MANAGED)
+    for folder in managed_names:
+        path = mission / folder / 'receipt.json'
+        if not path.is_file():
+            continue
+        ws.check_no_symlink_below(mission, folder + '/receipt.json')
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            continue  # The normal layer validator reports invalid evidence.
+        edge('cfgeconomycore.xml', data)
+        edge('mapgrouppos.xml', data.get('mapgrouppos'))
+        rows = data.get('files', {})
+        if isinstance(rows, dict):
+            for name, row in rows.items():
+                edge(name, row)
+        elif isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict):
+                    edge(row.get('name'), row)
+    return edges
+
+
+def stock_identity(mission, hashes, edges=None):
+    """Known stock identities reachable through receipt hash chains, per file."""
+    found = {}
+    for name in STOCK_FILES:
+        path = mission / name
+        if not path.is_file():
+            continue
+        ws.check_no_symlink_below(mission, name)
+        digest = sha256_file(path)
+        seen = set()
+        while digest not in seen:
+            seen.add(digest)
+            previous = (edges or {}).get(name, {}).get(digest)
+            if previous is None or previous == digest:
+                break
+            digest = previous
+        found[name] = {build for build, files in hashes.items() if files.get(name) in seen}
+    return found
+
+
+def stock_fix(host, bundle):
+    return ('host stock build %s; bundle stock build %s. Stop the server; use a fresh stock mission of build %s; '
+            'copy storage_1 from the old mission; keep the profiles folder. Then run --plan-only, --apply and '
+            '--check, or use --rebase-stock <fresh stock mission dir>.' % (host, bundle, bundle))
+
+
+def stock_preflight(ctx):
+    # Older synthetic/legacy manifests have no mission to inspect.
+    if 'mission' not in ctx.manifest or ctx.args.rollback:
+        return
+    pin = stock_pin(ctx)
+    hashes = pin['stock_missions']
+    mission = map_mission(ctx)
+    edges = stock_evidence(mission)
+    identity = stock_identity(mission, hashes, edges)
+    expected = pin['build']
+    # Shared files can match several builds. Only an excluding match identifies
+    # a different build; operator globals and ordinary drift retain their rules.
+    different = [v for v in identity.values() if v and expected not in v]
+    host = ', '.join(sorted(set().union(*different))) if different else expected
+    if ctx.args.rebase_stock:
+        rebase_stock(ctx, mission, pin, host)
+        return
+    raw = stock_identity(mission, hashes)
+    for name, builds in raw.items():
+        digest = sha256_file(mission / name)
+        claims = edges[name]
+        claimed_builds = {b for b, files in hashes.items()
+                          if any(before == files.get(name) for before in claims.values())}
+        if builds and claims and digest not in claims and claimed_builds and not builds.intersection(claimed_builds):
+            raise Refused('stock_overwritten_by_steam',
+                          'Steam replaced HC bytes (receipt stock build %s); %s' %
+                          (', '.join(sorted(claimed_builds)), stock_fix(', '.join(sorted(builds)), expected)))
+    if different:
+        raise Refused('stock_build_mismatch', stock_fix(host, expected))
+
+
+def rebase_inventory(root):
+    """All files, including saves; reject links and special files before copying."""
+    rows = {}
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('rebase input must be a plain directory')
+    for directory, dirs, files in os.walk(root, followlinks=False):
+        for name in dirs + files:
+            path = Path(directory) / name
+            if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                raise ValueError('rebase input contains a link or special file')
+        for name in files:
+            path = Path(directory) / name
+            rows[path.relative_to(root).as_posix()] = (path.stat().st_size, sha256_file(path))
+    return rows
+
+
+def rebase_stock(ctx, mission, pin, oldbuild):
+    source = Path(ctx.args.rebase_stock).resolve()
+    expected = pin['stock_missions'][pin['build']]
+    try:
+        rows = rebase_inventory(source)
+        if (any(rows.get(name, (None, None))[1] != expected[name] for name in STOCK_FILES)
+                or any(p.name.startswith(('storage_', 'hollow-country')) for p in source.iterdir())
+                or source == mission.resolve() or mission.resolve() in source.parents or source in mission.resolve().parents):
+            raise ValueError('not a fresh stock mission')
+    except (OSError, ValueError):
+        raise Refused('rebase_source_wrong_build', 'fresh source must be stock for bundle build ' + pin['build']) from None
+    require_stopped(ctx, False if ctx.args.assume_stopped else ws.server_running(ctx.server))
+    stage = mission.with_name(mission.name + '.hc-rebase')
+    if os.path.lexists(stage) and (stage.is_symlink() or not stage.is_dir() or any(stage.iterdir())):
+        raise Refused('rebase_copy_failed', 'target sibling exists and is not empty: ' + shown(stage))
+    archive = mission.with_name(mission.name + '.pre-' + oldbuild)
+    suffix = 2
+    while os.path.lexists(archive):
+        archive = mission.with_name(mission.name + '.pre-' + oldbuild + '-' + str(suffix))
+        suffix += 1
+    storage = mission / 'storage_1'
+    try:
+        saves = rebase_inventory(storage) if os.path.lexists(storage) else {}
+    except (OSError, ValueError):
+        raise Refused('rebase_copy_failed', 'storage_1 cannot be inventoried; old mission remains live') from None
+    ctx.say('Rebase: fresh %s -> sibling %s; old mission -> %s' %
+            (shown(source), shown(stage), shown(archive)))
+    ctx.say('Rebase: stock files=%d bytes=%d; storage_1 files=%d bytes=%d; verify every file sha256; keep profiles' %
+            (len(rows), sum(r[0] for r in rows.values()), len(saves), sum(r[0] for r in saves.values())))
+    if not ctx.args.apply or ctx.args.plan_only:
+        return
+    try:
+        if stage.exists():
+            stage.rmdir()  # Only the empty, explicitly checked sibling.
+        shutil.copytree(source, stage)
+        if rebase_inventory(stage) != rows or rebase_inventory(source) != rows:
+            raise ValueError('stock copy verification failed')
+        if storage.exists():
+            shutil.copytree(storage, stage / 'storage_1')
+            if rebase_inventory(stage / 'storage_1') != saves or rebase_inventory(storage) != saves:
+                raise ValueError('storage_1 sha256 verification failed')
+    except (OSError, ValueError):
+        if stage.is_dir():
+            try:
+                shutil.rmtree(stage)
+            except OSError:
+                raise Refused('rebase_copy_failed', 'partial sibling cleanup failed; old mission remains live') from None
+        raise Refused('rebase_copy_failed', 'copy or sha256 verification failed; old mission remains live') from None
+    try:
+        mission.rename(archive)
+        try:
+            stage.rename(mission)
+        except OSError:
+            archive.rename(mission)
+            raise
+    except OSError:
+        raise Refused('rebase_swap_failed', 'mission swap failed; retained mission and sibling require inspection') from None
+    ctx.args.rebase_stock = None
+    ctx.say('Rebase complete; old mission retained at ' + shown(archive))
+
+
 def build_parser():
     parser = ws.QuietParser(prog='friend_install', description=__doc__.split('\n\n')[0], allow_abbrev=False)
     parser.add_argument('--server-root', help='the DayZ server folder (holds DayZServer_x64.exe)')
@@ -3600,6 +3780,7 @@ def build_parser():
     parser.add_argument('--rollback', metavar='RUN', help='undo one completed run from hollow-country-install-backups '
                         '(dry run unless --apply; refuses when files changed since that run)')
     parser.add_argument('--check', action='store_true', help='only verify an existing install; changes nothing')
+    parser.add_argument('--rebase-stock', metavar='MISSION', help='rebase onto a fresh stock mission; preserve storage_1 and retain the old mission')
     parser.add_argument('--plan-only', action='store_true', help='dry run without offering to apply')
     parser.add_argument('--skip', default='', help='comma list of steps to skip: ' + ', '.join(SKIPPABLE))
     parser.add_argument('--adopt-profile', action='append', default=[], metavar='profiles/<file>',
@@ -3628,6 +3809,12 @@ def main(argv=None, out=None, input_fn=None):
         ctx.manifest = load_bundle(ctx.bundle)
         ctx.server = resolve_server(ctx)
         runs = pending_runs(ctx)
+        if args.rebase_stock and runs:
+            raise Refused('install_interrupted', 'recover the interrupted install before rebasing stock')
+        if not args.check and not args.rollback:
+            stock_preflight(ctx)
+            if args.rebase_stock and (not args.apply or args.plan_only):
+                return 0
         if runs:
             resumable = [root for root, data in runs if args.rollback == root.name
                          and data['state'] in ('rolling-back', 'rollback_pending')]
