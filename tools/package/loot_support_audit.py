@@ -38,6 +38,109 @@ FOOTPRINT = ((0, 0), (.12, 0), (-.12, 0), (0, .12), (0, -.12),
              (.085, .085), (.085, -.085), (-.085, .085), (-.085, -.085))
 METHOD = 'collision-support-v3: Geometry/Roadway/View-Geometry support; near-horizontal Geometry/Roadway slopes use local footprint heights, not whole-triangle height span; 0..0.08m below; 12cm footprint; 50cm vertical clearance against Geometry/Roadway only (View-Geometry occluder boxes never block); building roof and eight wall rays; stock proxy tables only; proxy marker faces excluded; no visual fallback'
 
+# Exact stock-group delta against the pre-164423 prototype, not a name-prefix
+# approximation (the TK wreck is part of this delta, the firetrucks are not).
+REDESIGNED_164423 = (
+    'Land_Train_Wagon_Box_DE', 'Land_Container_1Aoh_DE', 'Land_Container_1Bo_DE',
+    'Land_Container_1Mo_DE', 'Land_Container_1Moh_DE',
+    'Land_wreck_truck01_aban1_green_DE', 'Land_wreck_truck01_aban2_green_DE',
+    'StaticObj_Wreck_BMP1_NoPlacement_DE', 'Land_Wreck_Ikarus_DE',
+    'Land_Wreck_truck01_aban1_blue_DE', 'Land_Wreck_truck01_aban1_orange_DE',
+    'Land_Wreck_truck01_aban2_blue_DE', 'Land_Wreck_truck01_aban2_orange_DE',
+    'Land_Wreck_offroad02_aban1_DE', 'Land_Wreck_offroad02_aban2_TK_DE',
+)
+
+
+def receiver_survey(addons, stock_proto, repo):
+    """Measure native relocation candidates; never moves or authors a point.
+
+    Refusals are sufficient to retain a group. A passing candidate still needs
+    independent reach and shelf-fit admission before any receiver is restored.
+    Empty containers also get a whole collision-surface height census so their
+    floor-only result is not inferred merely from the native point heights.
+    """
+    from tools.package.loot_reach_audit import Audit as ReachAudit
+    audit = Audit(addons, None, stock_proto, repo)
+    reach = ReachAudit(addons, None, stock_proto, repo)
+    # ReachAudit's legacy exact-case lookup must see the same config identities.
+    reach.assets.classes = dict(audit.assets.classes)
+    for name in REDESIGNED_164423:
+        if name.lower() in reach.assets.classes:
+            reach.assets.classes[name] = reach.assets.classes[name.lower()]
+    rows = {}
+    for name in sorted(REDESIGNED_164423):
+        group = audit.stock[name]
+        spec = {'stock_sha256': loot.group_pin(group)}
+        path = pbo.normalize_path(pbo.resolve_field(audit.assets.classes, name.lower(), 'model') or '')
+        points = [(c.get('name'), p.get('pos')) for c in group.findall('container')
+                  for p in c.findall('point')]
+        floor = min(float(pos.split()[1]) for _, pos in points)
+        row = {'stock_sha256': spec['stock_sha256'], 'model': path,
+               'floor_y_m': floor, 'points': [], 'outcome': 'kept stock'}
+        context = audit.context(name, spec)
+        if context is None:
+            row.update(outcome='blocked', reason='missing_collision_model',
+                       paths_tried=[path])
+        else:
+            row['model_sha256'] = context[-1]
+            # Height census of the actual horizontal collision faces, including
+            # proxy support. Non-flat occluders cannot supply a shelf.
+            indices = sorted({i for cell in context[0].support_cells.values() for i in cell})
+            spans = [(min(v[1] for v in context[0].triangles[i])-floor,
+                      max(v[1] for v in context[0].triangles[i])-floor) for i in indices]
+            row['collision_surface_heights'] = {}
+            for label, selected in (
+                    ('below_band', [(lo, hi) for lo, hi in spans if hi < .30]),
+                    ('in_band', [(lo, hi) for lo, hi in spans if hi >= .30 and lo <= 1.65]),
+                    ('above_band', [(lo, hi) for lo, hi in spans if lo > 1.65])):
+                row['collision_surface_heights'][label] = {
+                    'faces': len(selected), 'rise_range_m':
+                    [round(min(lo for lo, _ in selected), 5),
+                     round(max(hi for _, hi in selected), 5)] if selected else None}
+            reach_context = None
+            for cname, pos in points:
+                point = [float(v) for v in pos.split()]
+                rise = point[1]-floor
+                entry = {'container': cname, 'pos': pos, 'rise_m': round(rise, 6)}
+                if not .30 <= rise <= 1.65:
+                    entry['reason'] = 'outside_receiver_band'
+                else:
+                    reason, _ = audit.check(name, point, context)
+                    if reason:
+                        entry['reason'] = reason
+                    else:
+                        if reach_context is None:
+                            reach_context = reach.scene(name, spec)
+                        source = {'local_point': model_point(point),
+                                  'surface': 'baked-interior-ledge', 'model_center': [0, 0, 0]}
+                        failures, proof = reach.check(point, source, reach_context,
+                                                      reach.templates.get(name, []))
+                        entry['reason'] = ','.join(failures) if failures else 'needs_shelf_fit'
+                        if proof:
+                            entry['reach'] = proof
+                row['points'].append(entry)
+            reasons = Counter(p['reason'] for p in row['points'])
+            row['refusals'] = dict(sorted(reasons.items()))
+            row['reason'] = ('no_native_surface_in_band' if set(reasons) == {'outside_receiver_band'}
+                             else 'native_receiver_audit_refused')
+            # This survey never silently treats a potentially usable point as a
+            # refusal. Finish its admission before committing a complete survey.
+            if reasons['needs_shelf_fit']:
+                raise ValueError('receiver needs shelf-fit and policy admission: ' + name)
+        rows[name] = row
+        audit.context_cache = None
+        audit.props.clear()
+        audit.assets.cache.clear()
+        reach.props.clear()
+        reach.meshes.clear()
+        reach.assets.cache.clear()
+    return {'build': '1.30.164423', 'band_m': [.30, 1.65],
+            'method': 'Exact native receiver coordinates; rise above lowest native point; '
+                      'whole collision-surface height census; collision-support-v3 then '
+                      'loot_reach_audit including optional props. Existing receivers unchanged. '
+                      'No native gameplay acceptance.',
+            'groups': rows}
+
 
 class SupportScene(Scene):
     def __init__(self):
@@ -82,6 +185,12 @@ class Audit:
         self.repo = Path(repo)
         self.reader = gen.Reader()
         self.assets = gen.Assets(addons)
+        # CE class spelling is not canonical config spelling (164423 blue/orange
+        # trucks use Land_Wreck in the prototype, Land_wreck in config).
+        self.assets.classes = {name.lower(): {
+            key: value.lower() if key == 'parent' and value else value
+            for key, value in fields.items()}
+            for name, fields in self.assets.classes.items()}
         self.stock_bytes = Path(stock_proto).read_bytes()
         self.stock = {g.get('name'): g for g in ET.fromstring(self.stock_bytes).findall('group')}
         self.policy_bytes = (self.repo / loot.POINTS_DIR / 'floor-policy.json').read_bytes()
@@ -99,7 +208,7 @@ class Audit:
         stock = self.stock.get(name)
         if stock is None or loot.group_pin(stock) != spec['stock_sha256']:
             raise ValueError('stock group pin mismatch: ' + name)
-        path = pbo.normalize_path(pbo.resolve_field(self.assets.classes, name, 'model') or '')
+        path = pbo.normalize_path(pbo.resolve_field(self.assets.classes, name.lower(), 'model') or '')
         if path not in self.assets.members:
             return None
         data = self.assets.read(path)
@@ -313,7 +422,24 @@ def main():
     parser.add_argument('--repo', type=Path, default=ROOT)
     parser.add_argument('--report', type=Path)
     parser.add_argument('--fix', action='store_true')
+    parser.add_argument('--survey-164423', choices=('write', 'check'),
+                        help='refresh/check the 15-group receiver survey only; never edit overlays')
     args = parser.parse_args()
+    if args.survey_164423:
+        if args.fix:
+            parser.error('--survey-164423 cannot be combined with --fix')
+        survey = receiver_survey(args.addons, args.stock_proto, args.repo)
+        path = args.repo / loot.POINTS_DIR / 'floor-policy.json'
+        doc = json.loads(path.read_bytes())
+        if args.survey_164423 == 'write':
+            doc['receiver_survey'] = survey
+            path.write_text(json.dumps(doc, indent=2) + '\n')
+        elif doc.get('receiver_survey') != json.loads(json.dumps(survey)):
+            raise SystemExit('receiver survey: FAIL stale measurements')
+        print('receiver survey: PASS groups=15 restored=0 kept_stock=%d blocked=%d' % (
+            sum(r['outcome'] == 'kept stock' for r in survey['groups'].values()),
+            sum(r['outcome'] == 'blocked' for r in survey['groups'].values())))
+        return
     audit = Audit(args.addons, None, args.stock_proto, args.repo)
     report = {'method': METHOD, 'native_acceptance': 'pending', 'files': {}}
     for path in sorted((args.repo / loot.POINTS_DIR).glob('additions*.json')):

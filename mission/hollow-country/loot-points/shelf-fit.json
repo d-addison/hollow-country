@@ -2,19 +2,19 @@
   "authored_candidates_sha256": "c345eb1e81b902fb803ec76d681e8a190b7b74ca44e863de8900a6a29fe42a6e",
   "classes": {
     "ACOGOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.829,
+      "candidate_points": 2001,
+      "fit_share": 0.827,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "ACOGOptic_6x": {
-      "candidate_points": 2013,
-      "fit_share": 0.684,
+      "candidate_points": 2001,
+      "fit_share": 0.677,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "AK101": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.89,
       "reason": "below_threshold"
@@ -32,7 +32,7 @@
       "reason": "below_threshold"
     },
     "AK74": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.89,
       "reason": "below_threshold"
@@ -50,31 +50,31 @@
       "reason": "below_threshold"
     },
     "AK74_Hndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.795,
+      "candidate_points": 2001,
+      "fit_share": 0.791,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "AK74_WoodBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.66,
+      "candidate_points": 2001,
+      "fit_share": 0.654,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "AKM": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.86,
       "reason": "below_threshold"
     },
     "AKM_Gold": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "AKS74U": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.73,
       "reason": "below_threshold"
@@ -86,8 +86,8 @@
       "reason": "below_threshold"
     },
     "AKS74U_Bttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.684,
+      "candidate_points": 2001,
+      "fit_share": 0.677,
       "longest_m": 0.23,
       "reason": "fits"
     },
@@ -98,92 +98,92 @@
       "reason": "below_threshold"
     },
     "AK_Bayonet": {
-      "candidate_points": 1108,
-      "fit_share": 0.452,
+      "candidate_points": 1113,
+      "fit_share": 0.451,
       "longest_m": 0.34,
       "reason": "fits"
     },
     "AK_FoldingBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.66,
+      "candidate_points": 2001,
+      "fit_share": 0.654,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "AK_FoldingBttstck_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.684,
+      "fit_share": 0.68,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "AK_FoldingBttstck_Green": {
       "candidate_points": 2215,
-      "fit_share": 0.684,
+      "fit_share": 0.68,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "AK_PlasticBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.662,
+      "candidate_points": 2001,
+      "fit_share": 0.655,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "AK_PlasticBttstck_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.686,
+      "fit_share": 0.682,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "AK_PlasticBttstck_Green": {
       "candidate_points": 2215,
-      "fit_share": 0.686,
+      "fit_share": 0.682,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "AK_PlasticHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.832,
+      "candidate_points": 2001,
+      "fit_share": 0.83,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "AK_RailHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.84,
+      "candidate_points": 2001,
+      "fit_share": 0.838,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "AK_RailHndgrd_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.852,
+      "fit_share": 0.851,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "AK_RailHndgrd_Green": {
       "candidate_points": 2215,
-      "fit_share": 0.852,
+      "fit_share": 0.851,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "AK_Suppressor": {
-      "candidate_points": 2013,
-      "fit_share": 0.694,
+      "candidate_points": 2001,
+      "fit_share": 0.688,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "AK_WoodBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.66,
+      "candidate_points": 2001,
+      "fit_share": 0.654,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "AK_WoodBttstck_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.684,
+      "fit_share": 0.68,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "AK_WoodBttstck_Camo": {
       "candidate_points": 2215,
-      "fit_share": 0.684,
+      "fit_share": 0.68,
       "longest_m": 0.24,
       "reason": "fits"
     },
@@ -194,20 +194,20 @@
       "reason": "bounds_unknown"
     },
     "AK_WoodHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.795,
+      "candidate_points": 2001,
+      "fit_share": 0.791,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "AK_WoodHndgrd_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.809,
+      "fit_share": 0.807,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "AK_WoodHndgrd_Camo": {
       "candidate_points": 2215,
-      "fit_share": 0.809,
+      "fit_share": 0.807,
       "longest_m": 0.17,
       "reason": "fits"
     },
@@ -218,356 +218,356 @@
       "reason": "bounds_unknown"
     },
     "ASVAL": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.88,
       "reason": "below_threshold"
     },
     "Achar": {
-      "candidate_points": 2518,
+      "candidate_points": 2514,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "AgaricusMushroom": {
-      "candidate_points": 3904,
-      "fit_share": 0.773,
+      "candidate_points": 3906,
+      "fit_share": 0.772,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "Akinaka": {
-      "candidate_points": 920,
+      "candidate_points": 918,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "AmmoBox": {
-      "candidate_points": 1764,
-      "fit_share": 0.671,
+      "candidate_points": 1770,
+      "fit_share": 0.668,
       "longest_m": 0.26,
       "reason": "fits"
     },
     "AmmoBox_00buck_10rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.921,
+      "candidate_points": 2001,
+      "fit_share": 0.92,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "AmmoBox_12gaRubberSlug_10Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.921,
+      "candidate_points": 2001,
+      "fit_share": 0.92,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "AmmoBox_12gaSlug_10Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.921,
+      "candidate_points": 2001,
+      "fit_share": 0.92,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "AmmoBox_22_50Rnd": {
-      "candidate_points": 2018,
+      "candidate_points": 2006,
       "fit_share": 0.996,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "AmmoBox_308WinTracer_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.855,
+      "candidate_points": 2001,
+      "fit_share": 0.853,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "AmmoBox_308Win_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.855,
+      "candidate_points": 2001,
+      "fit_share": 0.853,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "AmmoBox_357_20Rnd": {
-      "candidate_points": 2018,
+      "candidate_points": 2006,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "AmmoBox_380_35rnd": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "AmmoBox_45ACP_25rnd": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "AmmoBox_545x39Tracer_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.922,
+      "candidate_points": 2001,
+      "fit_share": 0.921,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "AmmoBox_545x39_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.922,
+      "candidate_points": 2001,
+      "fit_share": 0.921,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "AmmoBox_556x45Tracer_20Rnd": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "AmmoBox_556x45_20Rnd": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "AmmoBox_762x39Tracer_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.918,
+      "candidate_points": 2001,
+      "fit_share": 0.917,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "AmmoBox_762x39_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.918,
+      "candidate_points": 2001,
+      "fit_share": 0.917,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "AmmoBox_762x54Tracer_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.855,
+      "candidate_points": 2001,
+      "fit_share": 0.853,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "AmmoBox_762x54_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.855,
+      "candidate_points": 2001,
+      "fit_share": 0.853,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "AmmoBox_9x19_25rnd": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.996,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "AmmoBox_9x39AP_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.918,
+      "candidate_points": 2001,
+      "fit_share": 0.917,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "AmmoBox_9x39_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.918,
+      "candidate_points": 2001,
+      "fit_share": 0.917,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Ammo_12gaPellets": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 0.996,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "Ammo_12gaRubberSlug": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 0.998,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Ammo_12gaSlug": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 0.998,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Ammo_22": {
-      "candidate_points": 2018,
+      "candidate_points": 2006,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "Ammo_308Win": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_308WinTracer": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_357": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "Ammo_380": {
-      "candidate_points": 2082,
+      "candidate_points": 2070,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
     },
     "Ammo_40mm_Chemgas": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.996,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "Ammo_40mm_Explosive": {
-      "candidate_points": 2013,
-      "fit_share": 0.995,
+      "candidate_points": 2001,
+      "fit_share": 0.994,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Ammo_40mm_Smoke_Black": {
-      "candidate_points": 2013,
-      "fit_share": 0.995,
+      "candidate_points": 2001,
+      "fit_share": 0.994,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Ammo_40mm_Smoke_Green": {
-      "candidate_points": 2013,
-      "fit_share": 0.995,
+      "candidate_points": 2001,
+      "fit_share": 0.994,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Ammo_40mm_Smoke_Red": {
-      "candidate_points": 2013,
-      "fit_share": 0.995,
+      "candidate_points": 2001,
+      "fit_share": 0.994,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Ammo_40mm_Smoke_White": {
-      "candidate_points": 2013,
-      "fit_share": 0.995,
+      "candidate_points": 2001,
+      "fit_share": 0.994,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Ammo_45ACP": {
-      "candidate_points": 2082,
+      "candidate_points": 2070,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_545x39": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
     },
     "Ammo_545x39Tracer": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
     },
     "Ammo_556x45": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "Ammo_556x45Tracer": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "Ammo_762x39": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_762x39Tracer": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_762x54": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_762x54Tracer": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_9x19": {
-      "candidate_points": 2082,
+      "candidate_points": 2070,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "Ammo_9x39": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 1.0,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Ammo_9x39AP": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 1.0,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Ammo_CupidsBolt": {
       "candidate_points": 2215,
-      "fit_share": 0.241,
+      "fit_share": 0.24,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Ammo_Flare": {
-      "candidate_points": 1302,
+      "candidate_points": 1298,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_FlareBlue": {
-      "candidate_points": 1302,
+      "candidate_points": 1298,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_FlareGreen": {
-      "candidate_points": 1302,
+      "candidate_points": 1298,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_FlareRed": {
-      "candidate_points": 1302,
+      "candidate_points": 1298,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Ammo_HuntingBolt": {
-      "candidate_points": 2049,
-      "fit_share": 0.244,
+      "candidate_points": 2037,
+      "fit_share": 0.24,
       "longest_m": 0.5,
       "reason": "below_threshold"
     },
     "Ammo_ImprovisedBolt_1": {
       "candidate_points": 2215,
-      "fit_share": 0.241,
+      "fit_share": 0.24,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Ammo_ImprovisedBolt_2": {
       "candidate_points": 2215,
-      "fit_share": 0.241,
+      "fit_share": 0.24,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
@@ -578,26 +578,26 @@
       "reason": "below_threshold"
     },
     "Anniversary_FireworksLauncher": {
-      "candidate_points": 6431,
-      "fit_share": 0.271,
+      "candidate_points": 6403,
+      "fit_share": 0.274,
       "longest_m": 0.3,
       "reason": "below_threshold"
     },
     "AntiPestsSpray": {
-      "candidate_points": 6431,
-      "fit_share": 0.464,
+      "candidate_points": 6403,
+      "fit_share": 0.461,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "Apple": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.997,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Armband_Sakhal": {
-      "candidate_points": 6283,
-      "fit_share": 0.724,
+      "candidate_points": 6275,
+      "fit_share": 0.723,
       "longest_m": 0.16,
       "reason": "fits"
     },
@@ -608,13 +608,13 @@
       "reason": "fits"
     },
     "ArmyPouch_Black": {
-      "candidate_points": 1764,
+      "candidate_points": 1770,
       "fit_share": 0.416,
       "longest_m": 0.34,
       "reason": "fits"
     },
     "ArmyPouch_Camo": {
-      "candidate_points": 1764,
+      "candidate_points": 1770,
       "fit_share": 0.416,
       "longest_m": 0.34,
       "reason": "fits"
@@ -626,1165 +626,1171 @@
       "reason": "fits"
     },
     "AssaultBag_Desert": {
-      "candidate_points": 1764,
+      "candidate_points": 1770,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Aug": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.8,
       "reason": "below_threshold"
     },
     "AugShort": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.8,
       "reason": "below_threshold"
     },
     "AuriculariaMushroom": {
-      "candidate_points": 3904,
-      "fit_share": 0.554,
+      "candidate_points": 3906,
+      "fit_share": 0.551,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "Ayran": {
-      "candidate_points": 2606,
+      "candidate_points": 2602,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "AyranBottle": {
-      "candidate_points": 2606,
+      "candidate_points": 2602,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "B95": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "B95_Black": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "B95_Green": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "BDUPants": {
-      "candidate_points": 1904,
-      "fit_share": 0.206,
+      "candidate_points": 1912,
+      "fit_share": 0.208,
       "longest_m": 0.64,
       "reason": "below_threshold"
     },
     "BUISOptic": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
     },
     "Bait": {
-      "candidate_points": 6431,
-      "fit_share": 0.503,
+      "candidate_points": 6403,
+      "fit_share": 0.5,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "BakedBeansCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.895,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "BalaclavaMask_Chain": {
-      "candidate_points": 4068,
+      "candidate_points": 4055,
       "fit_share": 0.149,
       "longest_m": 0.34,
       "reason": "below_threshold"
     },
     "BalaclavaMask_Pig": {
-      "candidate_points": 3629,
-      "fit_share": 0.158,
+      "candidate_points": 3631,
+      "fit_share": 0.159,
       "longest_m": 0.34,
       "reason": "below_threshold"
     },
     "Ballerinas_Blue": {
-      "candidate_points": 3023,
-      "fit_share": 0.385,
+      "candidate_points": 3025,
+      "fit_share": 0.384,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "Ballerinas_Red": {
-      "candidate_points": 3023,
-      "fit_share": 0.385,
+      "candidate_points": 3025,
+      "fit_share": 0.384,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "Ballerinas_White": {
-      "candidate_points": 3023,
-      "fit_share": 0.385,
+      "candidate_points": 3025,
+      "fit_share": 0.384,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "Ballerinas_Yellow": {
-      "candidate_points": 3023,
-      "fit_share": 0.385,
+      "candidate_points": 3025,
+      "fit_share": 0.384,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "BallisticHelmet_Desert": {
-      "candidate_points": 1697,
+      "candidate_points": 1705,
       "fit_share": 0.475,
       "longest_m": 0.3,
       "reason": "fits"
     },
     "BallisticHelmet_Navy": {
-      "candidate_points": 1697,
+      "candidate_points": 1705,
       "fit_share": 0.475,
       "longest_m": 0.3,
       "reason": "fits"
     },
     "BallisticHelmet_Winter": {
-      "candidate_points": 1697,
+      "candidate_points": 1705,
       "fit_share": 0.475,
       "longest_m": 0.3,
       "reason": "fits"
     },
     "BarbedBaseballBat": {
-      "candidate_points": 6431,
-      "fit_share": 0.062,
+      "candidate_points": 6403,
+      "fit_share": 0.063,
       "longest_m": 0.9,
       "reason": "below_threshold"
     },
     "BarbedWire": {
-      "candidate_points": 1829,
-      "fit_share": 0.195,
+      "candidate_points": 1820,
+      "fit_share": 0.194,
       "longest_m": 0.5,
       "reason": "below_threshold"
     },
     "Bark_Birch": {
-      "candidate_points": 6431,
-      "fit_share": 0.172,
+      "candidate_points": 6403,
+      "fit_share": 0.174,
       "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "Bark_Oak": {
-      "candidate_points": 6431,
-      "fit_share": 0.16,
+      "candidate_points": 6403,
+      "fit_share": 0.162,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
+    "Bark_Palm": {
+      "candidate_points": 6403,
+      "fit_share": 0.0,
+      "longest_m": null,
+      "reason": "bounds_unknown"
+    },
     "BarrelHoles_Blue": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.82,
       "reason": "below_threshold"
     },
     "BarrelHoles_Green": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.82,
       "reason": "below_threshold"
     },
     "BarrelHoles_Red": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.82,
       "reason": "below_threshold"
     },
     "BarrelHoles_Yellow": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.82,
       "reason": "below_threshold"
     },
     "BearPelt": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.63,
       "reason": "below_threshold"
     },
     "BearSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "Bitterlings": {
-      "candidate_points": 3904,
-      "fit_share": 0.655,
+      "candidate_points": 3906,
+      "fit_share": 0.654,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "BloodBagFull": {
-      "candidate_points": 6431,
-      "fit_share": 0.747,
+      "candidate_points": 6403,
+      "fit_share": 0.746,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "BloodBagIV": {
-      "candidate_points": 6431,
-      "fit_share": 0.763,
+      "candidate_points": 6403,
+      "fit_share": 0.762,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "Blowtorch": {
-      "candidate_points": 1568,
-      "fit_share": 0.452,
+      "candidate_points": 1559,
+      "fit_share": 0.449,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "BoarSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "BoletusMushroom": {
-      "candidate_points": 3904,
-      "fit_share": 0.743,
+      "candidate_points": 3906,
+      "fit_share": 0.742,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "Bone": {
-      "candidate_points": 6431,
-      "fit_share": 0.506,
-      "longest_m": 0.24,
+      "candidate_points": 6403,
+      "fit_share": 0.549,
+      "longest_m": 0.23,
       "reason": "fits"
     },
     "BoneBait": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
     },
     "BoneHook": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.999,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "BoneKnife": {
-      "candidate_points": 6431,
-      "fit_share": 0.565,
+      "candidate_points": 6403,
+      "fit_share": 0.562,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "Book20000LieuesSousLesMers": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookADollsHouse": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAPrincessOfMars": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookATexasMatchmaker": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookATravelerInTime": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAVoyageToArcturus": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAfterLondon": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAliceInWonderland": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAndersen": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAndersensFairyTales": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAnnaKarenina": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookAroundTheWorldIn80Days": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBettyZane": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBilaNemoc": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBlackBeauty": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBlackJack": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookBuddenbrooks": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCandide": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCassidysRustlerRoundUp": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCinqSemainesEnBallon": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookCrimeAndPunishment": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDasNibelungenlied": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDeLaTerreLaLune": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDeLorigineDesEspces": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDeadSouls": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDonQuichotte": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDonQuixote": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookDracula": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookErewhon": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFatherGoriot": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFaust": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFaustErsterTeil": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFlyingURanch": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookFrankenstein": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGilgameshEpic": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGreatExpectations": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGulliversTravels": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookGunmansReckoning": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHeartOfDarkness": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHerland": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHinduLiterature": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookHunger": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookIvanhoe": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookJapaneseLiterature": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookKidnapped": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookKingLear": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookKingSolomonsMines": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLaChartreuseDeParme": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLaComdieHumaine": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLaDbcle": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLeRougeEtLeNoir": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLenfer1Of2": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLesCorneilles": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLesTroisMousquetaires": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLleMystrieuse": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLonesomeLand": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookLordJim": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMadameBovary": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMiddlemarch": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMobyDick": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookMrchenFrKinder": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookNaturalSelection": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookNjalsSaga": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookNostromo": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookPhilosophiaeNaturalis": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookPrideAndPrejudice": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRasselas": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRobinsonCrusoe": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRobinsonCrusoeAdventures": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRomeoUndJulia": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRonickyDoone": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookRussian": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookScaramouche": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSelectedStories": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookShe": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSkyrider": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSonsAndLovers": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSpinifexAndSand": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookSunsetPass": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheAeneid": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheArtOfWar": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheBarrier": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheBrothersKaramazov": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCallOfCthulhu": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCallOfTheWild": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCanterburyTales": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheComingRace": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCosmicComputer": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheCountryOfTheBlind": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheDayOfTheBeast": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheDecameron": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheDesertOfWheat": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheGiacomoLeopardi": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHeritageOfTheSioux": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHiddenChildren": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHoundOfTheBaskervilles": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheHouseOfTheSevenGables": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheIslandOfDoctorMoreau": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheJungleBook": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheJustifiedSinner": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheLastMan": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheLastOfThePlainsmen": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheLastTrail": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMahabharataOfKrishna": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheManWhoWasThursday": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMetamorphosesOfOvid": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMetamorphosis": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheMonkARomance": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheOutlet": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePictureOfDorianGray": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePitAndThePendulum": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePossessed": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThePrisonerOfZenda": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheQuirt": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheRaven": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheRedBadgeOfCourage": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheRightsOfWoman": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheScarletPimpernel": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheShunnedHouse": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheThreeMusketeers": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheThunderBird": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheTimeMachine": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheTrial": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheTurnOfTheScrew": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheVariableMan": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTheWarOfTheWorlds": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookThreeMenInABoat": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookToTheInteriorOfTheEarth": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTonyAndTheBeetles": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTrailin": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTranslationsOfShakuntala": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookTreasureIsland": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookUlysses": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookUncleSilas": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
+      "candidate_points": 2432,
+      "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookVerwandlung": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookVoyageAuCentreDeLaTerre": {
-      "candidate_points": 2649,
-      "fit_share": 0.391,
+      "candidate_points": 2638,
+      "fit_share": 0.387,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookWarAndPeace": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BookWealthOfNations": {
-      "candidate_points": 2441,
-      "fit_share": 0.395,
-      "longest_m": 0.28,
-      "reason": "fits"
-    },
-    "BookWielandOrTheTransformation": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
-      "longest_m": 0.28,
-      "reason": "fits"
-    },
-    "BookWutheringHeights": {
-      "candidate_points": 2649,
+      "candidate_points": 2432,
       "fit_share": 0.391,
       "longest_m": 0.28,
       "reason": "fits"
     },
+    "BookWielandOrTheTransformation": {
+      "candidate_points": 1820,
+      "fit_share": 0.448,
+      "longest_m": 0.28,
+      "reason": "fits"
+    },
+    "BookWutheringHeights": {
+      "candidate_points": 2638,
+      "fit_share": 0.387,
+      "longest_m": 0.28,
+      "reason": "fits"
+    },
     "BookYouth": {
-      "candidate_points": 1836,
-      "fit_share": 0.455,
+      "candidate_points": 1820,
+      "fit_share": 0.448,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "BoonieHat_Desert": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "BrakeFluid": {
-      "candidate_points": 3851,
-      "fit_share": 0.428,
+      "candidate_points": 3828,
+      "fit_share": 0.424,
       "longest_m": 0.26,
       "reason": "fits"
     },
     "BrassKnuckles_Dull": {
-      "candidate_points": 3186,
+      "candidate_points": 3164,
       "fit_share": 0.999,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "BrassKnuckles_MenAtArms": {
-      "candidate_points": 3230,
+      "candidate_points": 3220,
       "fit_share": 0.861,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "BrassKnuckles_Shiny": {
-      "candidate_points": 3186,
+      "candidate_points": 3164,
       "fit_share": 0.999,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "BrickTrowel": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "BrisketSpread_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "BurlapSack": {
-      "candidate_points": 1829,
+      "candidate_points": 1820,
       "fit_share": 0.185,
       "longest_m": 0.54,
       "reason": "below_threshold"
     },
     "BurlapSackCover": {
-      "candidate_points": 6431,
-      "fit_share": 0.199,
+      "candidate_points": 6403,
+      "fit_share": 0.202,
       "longest_m": 0.36,
       "reason": "below_threshold"
     },
     "BurlapStrip": {
-      "candidate_points": 6431,
-      "fit_share": 0.878,
+      "candidate_points": 6403,
+      "fit_share": 0.877,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "CZ527": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 0.95,
       "reason": "below_threshold"
@@ -1796,230 +1802,230 @@
       "reason": "below_threshold"
     },
     "CZ527_Camo": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Desert": {
-      "candidate_points": 915,
+      "candidate_points": 913,
       "fit_share": 0.0,
       "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Green": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Winter": {
-      "candidate_points": 915,
+      "candidate_points": 913,
       "fit_share": 0.0,
       "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ527_Woodland": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 0.95,
       "reason": "below_threshold"
     },
     "CZ550": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "CZ61": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "CZ75": {
-      "candidate_points": 1977,
-      "fit_share": 0.693,
+      "candidate_points": 1965,
+      "fit_share": 0.687,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "CableReel": {
-      "candidate_points": 1568,
-      "fit_share": 0.265,
+      "candidate_points": 1559,
+      "fit_share": 0.263,
       "longest_m": 0.35,
       "reason": "below_threshold"
     },
     "Candycane_Green": {
-      "candidate_points": 2489,
-      "fit_share": 0.612,
+      "candidate_points": 2485,
+      "fit_share": 0.611,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "Candycane_Red": {
-      "candidate_points": 2043,
-      "fit_share": 0.587,
+      "candidate_points": 2051,
+      "fit_share": 0.588,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "Candycane_RedGreen": {
-      "candidate_points": 2489,
-      "fit_share": 0.612,
+      "candidate_points": 2485,
+      "fit_share": 0.611,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "Candycane_Yellow": {
-      "candidate_points": 2489,
-      "fit_share": 0.612,
+      "candidate_points": 2485,
+      "fit_share": 0.611,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "CaninaBerry": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.999,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "CanisterGasoline": {
-      "candidate_points": 2980,
-      "fit_share": 0.145,
+      "candidate_points": 2970,
+      "fit_share": 0.143,
       "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "Cannabis": {
-      "candidate_points": 3904,
-      "fit_share": 0.654,
+      "candidate_points": 3906,
+      "fit_share": 0.653,
       "longest_m": 0.19,
       "reason": "fits"
     },
     "Canteen": {
-      "candidate_points": 1227,
+      "candidate_points": 1242,
       "fit_share": 0.593,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "CarBattery": {
-      "candidate_points": 2980,
-      "fit_share": 0.452,
+      "candidate_points": 2970,
+      "fit_share": 0.449,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "CarRadiator": {
-      "candidate_points": 2980,
+      "candidate_points": 2970,
       "fit_share": 0.109,
       "longest_m": 0.65,
       "reason": "below_threshold"
     },
     "Carp": {
-      "candidate_points": 3904,
-      "fit_share": 0.124,
+      "candidate_points": 3906,
+      "fit_share": 0.126,
       "longest_m": 0.44,
       "reason": "below_threshold"
     },
     "CarpFilletMeat": {
-      "candidate_points": 3904,
-      "fit_share": 0.441,
+      "candidate_points": 3906,
+      "fit_share": 0.438,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "CatFoodCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.897,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "CeramicPot_Black": {
-      "candidate_points": 3116,
+      "candidate_points": 3100,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "CeramicPot_Gray": {
-      "candidate_points": 3116,
+      "candidate_points": 3100,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "CeramicPot_Natural": {
-      "candidate_points": 3116,
+      "candidate_points": 3100,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "CeramicPot_White": {
-      "candidate_points": 3116,
+      "candidate_points": 3100,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ChelatingTablets": {
-      "candidate_points": 231,
-      "fit_share": 0.852,
+      "candidate_points": 221,
+      "fit_share": 0.846,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Chemlight_Blue": {
-      "candidate_points": 3851,
-      "fit_share": 0.631,
+      "candidate_points": 3828,
+      "fit_share": 0.628,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "Chemlight_Green": {
-      "candidate_points": 3851,
-      "fit_share": 0.631,
+      "candidate_points": 3828,
+      "fit_share": 0.628,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "Chemlight_Red": {
-      "candidate_points": 3851,
-      "fit_share": 0.631,
+      "candidate_points": 3828,
+      "fit_share": 0.628,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "Chemlight_White": {
-      "candidate_points": 3851,
-      "fit_share": 0.631,
+      "candidate_points": 3828,
+      "fit_share": 0.628,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "Chemlight_Yellow": {
-      "candidate_points": 3851,
-      "fit_share": 0.631,
+      "candidate_points": 3828,
+      "fit_share": 0.628,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "ChernarusMap_Open": {
-      "candidate_points": 6431,
-      "fit_share": 0.759,
+      "candidate_points": 6403,
+      "fit_share": 0.758,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "ChickenBreastMeat": {
-      "candidate_points": 3904,
-      "fit_share": 0.674,
+      "candidate_points": 3906,
+      "fit_share": 0.673,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "ChickenFeather": {
-      "candidate_points": 6431,
-      "fit_share": 0.563,
+      "candidate_points": 6403,
+      "fit_share": 0.56,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "ChildBag_Blue": {
-      "candidate_points": 1640,
-      "fit_share": 0.143,
+      "candidate_points": 1630,
+      "fit_share": 0.144,
       "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "ChildBag_Green": {
-      "candidate_points": 1640,
-      "fit_share": 0.143,
+      "candidate_points": 1630,
+      "fit_share": 0.144,
       "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "ChildBag_Red": {
-      "candidate_points": 1640,
-      "fit_share": 0.143,
+      "candidate_points": 1630,
+      "fit_share": 0.144,
       "longest_m": 0.39,
       "reason": "below_threshold"
     },
@@ -2132,7 +2138,7 @@
       "reason": "no_shelf_points"
     },
     "CivSedanWheel": {
-      "candidate_points": 2980,
+      "candidate_points": 2970,
       "fit_share": 0.099,
       "longest_m": 0.7,
       "reason": "below_threshold"
@@ -2144,91 +2150,91 @@
       "reason": "no_shelf_points"
     },
     "ClaymoreMine": {
-      "candidate_points": 832,
-      "fit_share": 0.855,
+      "candidate_points": 827,
+      "fit_share": 0.854,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "Cleaver": {
-      "candidate_points": 3186,
-      "fit_share": 0.389,
+      "candidate_points": 3164,
+      "fit_share": 0.384,
       "longest_m": 0.3,
       "reason": "fits"
     },
     "Colt1911": {
-      "candidate_points": 1977,
-      "fit_share": 0.693,
+      "candidate_points": 1965,
+      "fit_share": 0.687,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "CombinationLock": {
-      "candidate_points": 1829,
-      "fit_share": 0.225,
+      "candidate_points": 1820,
+      "fit_share": 0.224,
       "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "CombinationLock4": {
-      "candidate_points": 1829,
-      "fit_share": 0.225,
+      "candidate_points": 1820,
+      "fit_share": 0.224,
       "longest_m": 0.39,
       "reason": "below_threshold"
     },
     "CommonBrick": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "CookingStand": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.39,
       "reason": "below_threshold"
     },
     "CourierBag": {
-      "candidate_points": 6283,
+      "candidate_points": 6275,
       "fit_share": 0.123,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "CowPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.068,
+      "candidate_points": 6403,
+      "fit_share": 0.069,
       "longest_m": 0.84,
       "reason": "below_threshold"
     },
     "CowSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "CoyoteBag_Desert": {
-      "candidate_points": 1764,
+      "candidate_points": 1770,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "CrabCan": {
-      "candidate_points": 3904,
-      "fit_share": 0.998,
+      "candidate_points": 3906,
+      "fit_share": 0.997,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "CrabCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.897,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Crossbow_Autumn": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 0.0,
       "longest_m": 0.93,
       "reason": "below_threshold"
     },
     "Crossbow_Black": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 0.0,
       "longest_m": 0.93,
       "reason": "below_threshold"
@@ -2240,73 +2246,73 @@
       "reason": "below_threshold"
     },
     "Crossbow_Wood": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 0.0,
       "longest_m": 0.93,
       "reason": "below_threshold"
     },
     "Crowbar": {
-      "candidate_points": 1568,
-      "fit_share": 0.158,
+      "candidate_points": 1559,
+      "fit_share": 0.159,
       "longest_m": 0.69,
       "reason": "below_threshold"
     },
     "CrudeMachete": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.19,
       "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "DeadChicken_Brown": {
-      "candidate_points": 3904,
-      "fit_share": 0.126,
+      "candidate_points": 3906,
+      "fit_share": 0.128,
       "longest_m": 0.43,
       "reason": "below_threshold"
     },
     "DeadChicken_Spotted": {
-      "candidate_points": 3904,
-      "fit_share": 0.126,
+      "candidate_points": 3906,
+      "fit_share": 0.128,
       "longest_m": 0.43,
       "reason": "below_threshold"
     },
     "DeadChicken_White": {
-      "candidate_points": 3904,
-      "fit_share": 0.126,
+      "candidate_points": 3906,
+      "fit_share": 0.128,
       "longest_m": 0.43,
       "reason": "below_threshold"
     },
     "DeadRabbit": {
-      "candidate_points": 3904,
-      "fit_share": 0.078,
+      "candidate_points": 3906,
+      "fit_share": 0.079,
       "longest_m": 0.71,
       "reason": "below_threshold"
     },
     "DeadRooster": {
-      "candidate_points": 3904,
-      "fit_share": 0.088,
+      "candidate_points": 3906,
+      "fit_share": 0.09,
       "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "Deagle": {
-      "candidate_points": 1977,
-      "fit_share": 0.655,
+      "candidate_points": 1965,
+      "fit_share": 0.648,
       "longest_m": 0.26,
       "reason": "fits"
     },
     "Deagle_Gold": {
-      "candidate_points": 1977,
-      "fit_share": 0.655,
+      "candidate_points": 1965,
+      "fit_share": 0.648,
       "longest_m": 0.26,
       "reason": "fits"
     },
     "DeerPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.068,
+      "candidate_points": 6403,
+      "fit_share": 0.069,
       "longest_m": 0.85,
       "reason": "below_threshold"
     },
     "DeerSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
@@ -2318,8 +2324,8 @@
       "reason": "fits"
     },
     "Derringer_Grey": {
-      "candidate_points": 1977,
-      "fit_share": 0.901,
+      "candidate_points": 1965,
+      "fit_share": 0.9,
       "longest_m": 0.13,
       "reason": "fits"
     },
@@ -2330,38 +2336,38 @@
       "reason": "fits"
     },
     "DigitalCodeLock": {
-      "candidate_points": 1829,
+      "candidate_points": 1820,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "DogFoodCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.897,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "DonerKnife": {
-      "candidate_points": 3186,
+      "candidate_points": 3164,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "DuctTape": {
-      "candidate_points": 3922,
+      "candidate_points": 3899,
       "fit_share": 0.863,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "EngineOil": {
-      "candidate_points": 3851,
-      "fit_share": 0.174,
+      "candidate_points": 3828,
+      "fit_share": 0.173,
       "longest_m": 0.34,
       "reason": "below_threshold"
     },
     "Engraved1911": {
-      "candidate_points": 1977,
-      "fit_share": 0.693,
+      "candidate_points": 1965,
+      "fit_share": 0.687,
       "longest_m": 0.22,
       "reason": "fits"
     },
@@ -2378,13 +2384,13 @@
       "reason": "no_shelf_points"
     },
     "ExpansionBusWheel": {
-      "candidate_points": 1568,
-      "fit_share": 0.116,
+      "candidate_points": 1559,
+      "fit_share": 0.117,
       "longest_m": 0.97,
       "reason": "below_threshold"
     },
     "ExpansionBusWheelDouble": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.116,
       "longest_m": 0.99,
       "reason": "below_threshold"
@@ -2414,44 +2420,44 @@
       "reason": "no_shelf_points"
     },
     "ExpansionHatchBirdDoors_CoDriver": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.096,
       "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "ExpansionHatchBirdDoors_Driver": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.095,
       "longest_m": 1.15,
       "reason": "below_threshold"
     },
     "ExpansionHatchBirdHood": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": 1.61,
       "reason": "below_threshold"
     },
     "ExpansionHatchBirdTrunk": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": 1.36,
       "reason": "below_threshold"
     },
     "ExpansionHelicopterBattery": {
-      "candidate_points": 1568,
-      "fit_share": 0.288,
+      "candidate_points": 1559,
+      "fit_share": 0.287,
       "longest_m": 0.34,
       "reason": "below_threshold"
     },
     "ExpansionHydraulicHoses": {
-      "candidate_points": 1568,
-      "fit_share": 0.211,
+      "candidate_points": 1559,
+      "fit_share": 0.209,
       "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "ExpansionIgniterPlug": {
-      "candidate_points": 1568,
-      "fit_share": 0.842,
+      "candidate_points": 1559,
+      "fit_share": 0.841,
       "longest_m": 0.13,
       "reason": "fits"
     },
@@ -2462,13 +2468,13 @@
       "reason": "no_shelf_points"
     },
     "ExpansionMerlinBackWheel": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ExpansionMerlinFrontWheel": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
@@ -2486,25 +2492,25 @@
       "reason": "no_shelf_points"
     },
     "ExpansionTractorBackWheel": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ExpansionTractorDoorsCodriver": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ExpansionTractorDoorsDriver": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ExpansionTractorFrontWheel": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
@@ -2540,31 +2546,31 @@
       "reason": "no_shelf_points"
     },
     "ExpansionUAZDoorCargo1": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": 1.32,
       "reason": "below_threshold"
     },
     "ExpansionUAZDoorCargo2": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": 1.32,
       "reason": "below_threshold"
     },
     "ExpansionUAZDoorCoDriver": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": 1.32,
       "reason": "below_threshold"
     },
     "ExpansionUAZDoorDriver": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": 1.32,
       "reason": "below_threshold"
     },
     "ExpansionUAZDoorHood": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": 1.6,
       "reason": "below_threshold"
@@ -2576,7 +2582,7 @@
       "reason": "no_shelf_points"
     },
     "ExpansionUAZWheel": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.138,
       "longest_m": 0.77,
       "reason": "below_threshold"
@@ -2594,25 +2600,25 @@
       "reason": "no_shelf_points"
     },
     "ExpansionUh1hDoor_1_1": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ExpansionUh1hDoor_1_2": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ExpansionUh1hDoor_2_1": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "ExpansionUh1hDoor_2_2": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
@@ -2636,110 +2642,110 @@
       "reason": "no_shelf_points"
     },
     "Expansion_Mh6_Door_1_1": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Expansion_Mh6_Door_1_2": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Expansion_Mh6_Door_2_1": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Expansion_Mh6_Door_2_2": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "FAL": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.1,
       "reason": "below_threshold"
     },
     "FAMAS": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.81,
       "reason": "below_threshold"
     },
     "FNP45_MRDSOptic": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
     },
     "FNX45": {
-      "candidate_points": 1977,
-      "fit_share": 0.693,
+      "candidate_points": 1965,
+      "fit_share": 0.687,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "Fabric": {
-      "candidate_points": 1829,
+      "candidate_points": 1820,
       "fit_share": 0.152,
       "longest_m": 0.69,
       "reason": "below_threshold"
     },
     "Fal_FoldingBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.651,
+      "candidate_points": 2001,
+      "fit_share": 0.644,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "Fal_OeBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.634,
+      "candidate_points": 2001,
+      "fit_share": 0.627,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "FieldShovel": {
-      "candidate_points": 1545,
-      "fit_share": 0.203,
+      "candidate_points": 1546,
+      "fit_share": 0.207,
       "longest_m": 0.65,
       "reason": "below_threshold"
     },
     "Figs": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "FirefighterAxe_Black": {
-      "candidate_points": 6431,
-      "fit_share": 0.058,
+      "candidate_points": 6403,
+      "fit_share": 0.059,
       "longest_m": 0.94,
       "reason": "below_threshold"
     },
     "FirefighterAxe_Green": {
-      "candidate_points": 6431,
-      "fit_share": 0.058,
+      "candidate_points": 6403,
+      "fit_share": 0.059,
       "longest_m": 0.94,
       "reason": "below_threshold"
     },
     "Fireplace": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.63,
       "reason": "below_threshold"
     },
     "FireplaceIndoor": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.35,
       "reason": "below_threshold"
     },
     "Firewood": {
-      "candidate_points": 6431,
-      "fit_share": 0.091,
+      "candidate_points": 6403,
+      "fit_share": 0.093,
       "longest_m": 0.64,
       "reason": "below_threshold"
     },
@@ -2750,254 +2756,254 @@
       "reason": "fits"
     },
     "FishNetTrap": {
-      "candidate_points": 6431,
-      "fit_share": 0.079,
+      "candidate_points": 6403,
+      "fit_share": 0.081,
       "longest_m": 0.72,
       "reason": "below_threshold"
     },
     "FishingRod": {
-      "candidate_points": 247,
-      "fit_share": 0.748,
+      "candidate_points": 253,
+      "fit_share": 0.754,
       "longest_m": 0.36,
       "reason": "fits"
     },
     "Flag_APA": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Altis": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_BabyDeer": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Bear": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Bohemia": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_BrainZ": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_CDF": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_CHEL": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_CMC": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Cannibals": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Chedaki": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Chernarus": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Crook": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_DayZ": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_HunterZ": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Livonia": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_LivoniaArmy": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_LivoniaPolice": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_NAPA": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_NSahrani": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Pirates": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_RSTA": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Refuge": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Rex": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Rooster": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_SSahrani": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Sakhal": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Snake": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_TEC": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_UEC": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_White": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Wolf": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Zagorky": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flag_Zenit": {
-      "candidate_points": 679,
+      "candidate_points": 672,
       "fit_share": 0.041,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "Flaregun": {
-      "candidate_points": 1302,
-      "fit_share": 0.897,
+      "candidate_points": 1298,
+      "fit_share": 0.894,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "FlashGrenade": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 0.939,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "Flashlight": {
-      "candidate_points": 4024,
-      "fit_share": 0.599,
+      "candidate_points": 4001,
+      "fit_share": 0.597,
       "longest_m": 0.2,
       "reason": "fits"
     },
     "FryingPan": {
-      "candidate_points": 3186,
-      "fit_share": 0.076,
+      "candidate_points": 3164,
+      "fit_share": 0.075,
       "longest_m": 0.54,
       "reason": "below_threshold"
     },
     "FurCourierBag": {
-      "candidate_points": 6283,
+      "candidate_points": 6275,
       "fit_share": 0.123,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "FurImprovisedBag": {
-      "candidate_points": 6283,
-      "fit_share": 0.099,
+      "candidate_points": 6275,
+      "fit_share": 0.101,
       "longest_m": 0.63,
       "reason": "below_threshold"
     },
@@ -3014,32 +3020,32 @@
       "reason": "below_threshold"
     },
     "GardenPlot": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 4.06,
       "reason": "below_threshold"
     },
     "GardenPlotGreenhouse": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 3.91,
       "reason": "below_threshold"
     },
     "GardenPlotPolytunnel": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 6.92,
       "reason": "below_threshold"
     },
     "GhillieSuit_Tan": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.27,
       "reason": "below_threshold"
     },
     "GiftWrapPaper": {
-      "candidate_points": 6431,
-      "fit_share": 0.159,
+      "candidate_points": 6403,
+      "fit_share": 0.161,
       "longest_m": 0.42,
       "reason": "below_threshold"
     },
@@ -3050,122 +3056,128 @@
       "reason": "no_shelf_points"
     },
     "Glock19": {
-      "candidate_points": 1977,
-      "fit_share": 0.769,
+      "candidate_points": 1965,
+      "fit_share": 0.765,
       "longest_m": 0.19,
       "reason": "fits"
     },
-    "Glock_Tan": {
-      "candidate_points": 152,
-      "fit_share": 0.0,
-      "longest_m": null,
-      "reason": "bounds_unknown"
+    "Glock19_Tan": {
+      "candidate_points": 137,
+      "fit_share": 0.948,
+      "longest_m": 0.19,
+      "reason": "fits"
     },
     "GlowPlug": {
-      "candidate_points": 1568,
-      "fit_share": 0.684,
+      "candidate_points": 1559,
+      "fit_share": 0.682,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "GoatPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.061,
+      "candidate_points": 6403,
+      "fit_share": 0.062,
       "longest_m": 0.91,
       "reason": "below_threshold"
     },
     "GoatSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "Grenade_ChemGas": {
-      "candidate_points": 1050,
+      "candidate_points": 1057,
       "fit_share": 1.0,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "GunCaseKeys_Blue": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "GunCaseKeys_Orange": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "GunCaseKeys_Red": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "GunCase_Black": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "GunCase_Orange": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "GunCase_White": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Guts": {
-      "candidate_points": 6431,
-      "fit_share": 0.558,
+      "candidate_points": 6403,
+      "fit_share": 0.556,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "Hacksaw": {
-      "candidate_points": 1829,
-      "fit_share": 0.217,
+      "candidate_points": 1820,
+      "fit_share": 0.215,
       "longest_m": 0.43,
       "reason": "below_threshold"
     },
     "HalvaCan": {
-      "candidate_points": 2606,
+      "candidate_points": 2602,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "HalvaCan_Opened": {
-      "candidate_points": 2606,
+      "candidate_points": 2602,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Hammer": {
-      "candidate_points": 1829,
-      "fit_share": 0.447,
+      "candidate_points": 1820,
+      "fit_share": 0.444,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "HandDrillKit": {
-      "candidate_points": 6431,
-      "fit_share": 0.159,
+      "candidate_points": 6403,
+      "fit_share": 0.161,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
+    "HandDrillKitPalm": {
+      "candidate_points": 6403,
+      "fit_share": 0.0,
+      "longest_m": null,
+      "reason": "bounds_unknown"
+    },
     "HandSaw": {
-      "candidate_points": 1829,
+      "candidate_points": 1820,
       "fit_share": 0.185,
       "longest_m": 0.54,
       "reason": "below_threshold"
     },
     "HandcuffsLocked": {
-      "candidate_points": 6431,
-      "fit_share": 0.465,
+      "candidate_points": 6403,
+      "fit_share": 0.462,
       "longest_m": 0.27,
       "reason": "fits"
     },
@@ -3242,7 +3254,7 @@
       "reason": "no_shelf_points"
     },
     "HatchbackWheel": {
-      "candidate_points": 2980,
+      "candidate_points": 2970,
       "fit_share": 0.093,
       "longest_m": 0.73,
       "reason": "below_threshold"
@@ -3362,8 +3374,8 @@
       "reason": "no_shelf_points"
     },
     "Hatchback_02_Wheel": {
-      "candidate_points": 2980,
-      "fit_share": 0.126,
+      "candidate_points": 2970,
+      "fit_share": 0.125,
       "longest_m": 0.54,
       "reason": "below_threshold"
     },
@@ -3374,44 +3386,44 @@
       "reason": "no_shelf_points"
     },
     "Hatchet": {
-      "candidate_points": 2315,
-      "fit_share": 0.16,
+      "candidate_points": 2306,
+      "fit_share": 0.158,
       "longest_m": 0.38,
       "reason": "below_threshold"
     },
     "HeadlightH7": {
-      "candidate_points": 2980,
+      "candidate_points": 2970,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Headtorch_Black": {
-      "candidate_points": 4024,
-      "fit_share": 0.718,
+      "candidate_points": 4001,
+      "fit_share": 0.716,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "Headtorch_Grey": {
-      "candidate_points": 4024,
-      "fit_share": 0.718,
+      "candidate_points": 4001,
+      "fit_share": 0.716,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "HipPack_Black": {
-      "candidate_points": 1574,
-      "fit_share": 0.198,
+      "candidate_points": 1564,
+      "fit_share": 0.199,
       "longest_m": 0.33,
       "reason": "below_threshold"
     },
     "HipPack_Green": {
-      "candidate_points": 2099,
-      "fit_share": 0.202,
+      "candidate_points": 2088,
+      "fit_share": 0.201,
       "longest_m": 0.33,
       "reason": "below_threshold"
     },
     "HipPack_Medical": {
-      "candidate_points": 201,
-      "fit_share": 0.159,
+      "candidate_points": 200,
+      "fit_share": 0.16,
       "longest_m": 0.33,
       "reason": "below_threshold"
     },
@@ -3422,20 +3434,26 @@
       "reason": "fits"
     },
     "HoloOptic": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.996,
       "longest_m": 0.09,
       "reason": "fits"
     },
+    "HoloOptic_Black": {
+      "candidate_points": 1113,
+      "fit_share": 0.992,
+      "longest_m": 0.09,
+      "reason": "fits"
+    },
     "HumanSteakMeat": {
-      "candidate_points": 3904,
-      "fit_share": 0.439,
+      "candidate_points": 3906,
+      "fit_share": 0.437,
       "longest_m": 0.29,
       "reason": "fits"
     },
     "HuntingOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.352,
+      "candidate_points": 2001,
+      "fit_share": 0.348,
       "longest_m": 0.31,
       "reason": "fits"
     },
@@ -3446,43 +3464,43 @@
       "reason": "below_threshold"
     },
     "ImprovisedBag": {
-      "candidate_points": 6283,
-      "fit_share": 0.099,
+      "candidate_points": 6275,
+      "fit_share": 0.101,
       "longest_m": 0.63,
       "reason": "below_threshold"
     },
     "ImprovisedExplosive": {
-      "candidate_points": 1050,
-      "fit_share": 0.89,
+      "candidate_points": 1057,
+      "fit_share": 0.891,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "ImprovisedFishingRod": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.35,
       "reason": "below_threshold"
     },
     "ImprovisedSuppressor": {
       "candidate_points": 2215,
-      "fit_share": 0.686,
+      "fit_share": 0.682,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "Izh18": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.01,
       "reason": "below_threshold"
     },
     "Izh18Shotgun": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.0,
       "reason": "below_threshold"
     },
     "Izh43Shotgun": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.09,
       "reason": "below_threshold"
@@ -3494,50 +3512,50 @@
       "reason": "bounds_unknown"
     },
     "Jig": {
-      "candidate_points": 247,
+      "candidate_points": 253,
       "fit_share": 1.0,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "JungleBoots_Green": {
-      "candidate_points": 2017,
-      "fit_share": 0.428,
+      "candidate_points": 2025,
+      "fit_share": 0.427,
       "longest_m": 0.32,
       "reason": "fits"
     },
     "KashtanOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.351,
+      "candidate_points": 2001,
+      "fit_share": 0.347,
       "longest_m": 0.32,
       "reason": "fits"
     },
     "KazuarOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.348,
+      "candidate_points": 2001,
+      "fit_share": 0.344,
       "longest_m": 0.32,
       "reason": "fits"
     },
     "KobraOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.829,
+      "candidate_points": 2001,
+      "fit_share": 0.827,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "LactariusMushroom": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.77,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "LandMineTrap": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 1.0,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "Lard": {
-      "candidate_points": 3904,
-      "fit_share": 0.655,
+      "candidate_points": 3906,
+      "fit_share": 0.654,
       "longest_m": 0.18,
       "reason": "fits"
     },
@@ -3548,139 +3566,139 @@
       "reason": "fits"
     },
     "Lassi_Mango": {
-      "candidate_points": 2631,
+      "candidate_points": 2627,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Lassi_Masala": {
-      "candidate_points": 2631,
+      "candidate_points": 2627,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Lassi_Mint": {
-      "candidate_points": 2631,
+      "candidate_points": 2627,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "LeatherSack_Beige": {
-      "candidate_points": 6283,
-      "fit_share": 0.179,
+      "candidate_points": 6275,
+      "fit_share": 0.18,
       "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeatherSack_Black": {
-      "candidate_points": 6283,
-      "fit_share": 0.179,
+      "candidate_points": 6275,
+      "fit_share": 0.18,
       "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeatherSack_Brown": {
-      "candidate_points": 6283,
-      "fit_share": 0.179,
+      "candidate_points": 6275,
+      "fit_share": 0.18,
       "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeatherSack_Natural": {
-      "candidate_points": 6283,
-      "fit_share": 0.179,
+      "candidate_points": 6275,
+      "fit_share": 0.18,
       "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "LeeEnfield": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Lockpick": {
-      "candidate_points": 1829,
-      "fit_share": 0.851,
+      "candidate_points": 1820,
+      "fit_share": 0.85,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "LongTorch": {
-      "candidate_points": 6431,
-      "fit_share": 0.064,
+      "candidate_points": 6403,
+      "fit_share": 0.065,
       "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "LongWoodenStick": {
-      "candidate_points": 6431,
-      "fit_share": 0.064,
+      "candidate_points": 6403,
+      "fit_share": 0.065,
       "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "Longhorn": {
-      "candidate_points": 1977,
-      "fit_share": 0.25,
+      "candidate_points": 1965,
+      "fit_share": 0.245,
       "longest_m": 0.46,
       "reason": "below_threshold"
     },
     "LugWrench": {
-      "candidate_points": 2980,
-      "fit_share": 0.132,
+      "candidate_points": 2970,
+      "fit_share": 0.131,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Luger": {
-      "candidate_points": 1977,
+      "candidate_points": 1965,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Lunchmeat_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.897,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "M14": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.98,
       "reason": "below_threshold"
     },
     "M16A2": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.03,
       "reason": "below_threshold"
     },
     "M18SmokeGrenade_Green": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 0.939,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "M18SmokeGrenade_Purple": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 0.939,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "M18SmokeGrenade_Red": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 0.939,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "M18SmokeGrenade_White": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 0.939,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "M18SmokeGrenade_Yellow": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 0.939,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "M4A1": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.85,
       "reason": "below_threshold"
@@ -3698,152 +3716,152 @@
       "reason": "below_threshold"
     },
     "M4_CQBBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.825,
+      "candidate_points": 2001,
+      "fit_share": 0.823,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "M4_CarryHandleOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.776,
+      "candidate_points": 2001,
+      "fit_share": 0.772,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "M4_MPBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.793,
+      "candidate_points": 2001,
+      "fit_share": 0.79,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "M4_MPHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.782,
+      "candidate_points": 2001,
+      "fit_share": 0.778,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "M4_OEBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.825,
+      "candidate_points": 2001,
+      "fit_share": 0.823,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "M4_PlasticHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.825,
+      "candidate_points": 2001,
+      "fit_share": 0.823,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "M4_RISHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.825,
+      "candidate_points": 2001,
+      "fit_share": 0.823,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "M4_RISHndgrd_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.838,
+      "fit_share": 0.837,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "M4_RISHndgrd_Green": {
       "candidate_points": 2215,
-      "fit_share": 0.838,
+      "fit_share": 0.837,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "M4_Suppressor": {
-      "candidate_points": 2013,
-      "fit_share": 0.855,
+      "candidate_points": 2001,
+      "fit_share": 0.853,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "M4_T3NRDSOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.903,
+      "candidate_points": 2001,
+      "fit_share": 0.902,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "M67Grenade": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "M68Optic": {
-      "candidate_points": 2013,
-      "fit_share": 0.899,
+      "candidate_points": 2001,
+      "fit_share": 0.898,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "M79": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": 0.73,
       "reason": "below_threshold"
     },
     "M9A1_Bayonet": {
-      "candidate_points": 1108,
-      "fit_share": 0.797,
+      "candidate_points": 1113,
+      "fit_share": 0.793,
       "longest_m": 0.29,
       "reason": "fits"
     },
     "MK4Optic_Black": {
-      "candidate_points": 2013,
-      "fit_share": 0.313,
+      "candidate_points": 2001,
+      "fit_share": 0.31,
       "longest_m": 0.35,
       "reason": "fits"
     },
     "MK4Optic_Green": {
-      "candidate_points": 2013,
-      "fit_share": 0.313,
+      "candidate_points": 2001,
+      "fit_share": 0.31,
       "longest_m": 0.35,
       "reason": "fits"
     },
     "MK4Optic_Tan": {
-      "candidate_points": 2013,
-      "fit_share": 0.313,
+      "candidate_points": 2001,
+      "fit_share": 0.31,
       "longest_m": 0.35,
       "reason": "fits"
     },
     "MKII": {
-      "candidate_points": 1977,
-      "fit_share": 0.337,
+      "candidate_points": 1965,
+      "fit_share": 0.333,
       "longest_m": 0.33,
       "reason": "fits"
     },
     "MP18": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "MP5K": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 0.31,
       "reason": "below_threshold"
     },
     "MP5_Compensator": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "MP5_PlasticHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.915,
+      "candidate_points": 2001,
+      "fit_share": 0.914,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "MP5_RailHndgrd": {
-      "candidate_points": 2013,
-      "fit_share": 0.862,
+      "candidate_points": 2001,
+      "fit_share": 0.86,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "MP5k_StockBttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.657,
+      "candidate_points": 2001,
+      "fit_share": 0.65,
       "longest_m": 0.26,
       "reason": "fits"
     },
@@ -3854,248 +3872,248 @@
       "reason": "below_threshold"
     },
     "Mackerel": {
-      "candidate_points": 3904,
-      "fit_share": 0.14,
+      "candidate_points": 3906,
+      "fit_share": 0.142,
       "longest_m": 0.41,
       "reason": "below_threshold"
     },
     "MackerelFilletMeat": {
-      "candidate_points": 3904,
-      "fit_share": 0.48,
+      "candidate_points": 3906,
+      "fit_share": 0.478,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "MacrolepiotaMushroom": {
-      "candidate_points": 3904,
-      "fit_share": 0.544,
+      "candidate_points": 3906,
+      "fit_share": 0.542,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "Mag_1911_7Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.915,
+      "candidate_points": 2006,
+      "fit_share": 0.914,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Mag_AK101_30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.705,
+      "candidate_points": 2001,
+      "fit_share": 0.699,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "Mag_AK74_30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.705,
+      "candidate_points": 2001,
+      "fit_share": 0.699,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "Mag_AK74_45Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.625,
+      "candidate_points": 2001,
+      "fit_share": 0.618,
       "longest_m": 0.29,
       "reason": "fits"
     },
     "Mag_AKM_30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.705,
+      "candidate_points": 2001,
+      "fit_share": 0.699,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "Mag_AKM_30Rnd_Gold": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Mag_AKM_Drum75Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.705,
+      "candidate_points": 2001,
+      "fit_share": 0.699,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "Mag_AKM_Drum75Rnd_Gold": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Mag_AKM_Palm30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.705,
+      "candidate_points": 2001,
+      "fit_share": 0.699,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "Mag_Aug_30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.825,
+      "candidate_points": 2001,
+      "fit_share": 0.823,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "Mag_CMAG_10Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.918,
+      "candidate_points": 2001,
+      "fit_share": 0.917,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Mag_CMAG_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.863,
+      "candidate_points": 2001,
+      "fit_share": 0.861,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "Mag_CMAG_30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.775,
+      "candidate_points": 2001,
+      "fit_share": 0.772,
       "longest_m": 0.19,
       "reason": "fits"
     },
     "Mag_CMAG_40Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.68,
+      "candidate_points": 2001,
+      "fit_share": 0.673,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "Mag_CZ527_5rnd": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "Mag_CZ550_10Rnd": {
-      "candidate_points": 2049,
-      "fit_share": 0.922,
-      "longest_m": 0.11,
-      "reason": "fits"
-    },
-    "Mag_CZ61_20Rnd": {
-      "candidate_points": 2077,
-      "fit_share": 0.917,
-      "longest_m": 0.12,
-      "reason": "fits"
-    },
-    "Mag_CZ75_15Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.918,
-      "longest_m": 0.11,
-      "reason": "fits"
-    },
-    "Mag_Deagle_9rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.909,
-      "longest_m": 0.12,
-      "reason": "fits"
-    },
-    "Mag_FAL_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.833,
-      "longest_m": 0.16,
-      "reason": "fits"
-    },
-    "Mag_FAMAS_25Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.795,
-      "longest_m": 0.17,
-      "reason": "fits"
-    },
-    "Mag_FNX45_15Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.909,
-      "longest_m": 0.12,
-      "reason": "fits"
-    },
-    "Mag_Glock_15Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.903,
-      "longest_m": 0.13,
-      "reason": "fits"
-    },
-    "Mag_IJ70_8Rnd": {
-      "candidate_points": 2018,
+      "candidate_points": 2037,
       "fit_share": 0.921,
       "longest_m": 0.11,
       "reason": "fits"
     },
+    "Mag_CZ61_20Rnd": {
+      "candidate_points": 2065,
+      "fit_share": 0.916,
+      "longest_m": 0.12,
+      "reason": "fits"
+    },
+    "Mag_CZ75_15Rnd": {
+      "candidate_points": 2006,
+      "fit_share": 0.917,
+      "longest_m": 0.11,
+      "reason": "fits"
+    },
+    "Mag_Deagle_9rnd": {
+      "candidate_points": 2006,
+      "fit_share": 0.908,
+      "longest_m": 0.12,
+      "reason": "fits"
+    },
+    "Mag_FAL_20Rnd": {
+      "candidate_points": 2001,
+      "fit_share": 0.831,
+      "longest_m": 0.16,
+      "reason": "fits"
+    },
+    "Mag_FAMAS_25Rnd": {
+      "candidate_points": 2001,
+      "fit_share": 0.791,
+      "longest_m": 0.17,
+      "reason": "fits"
+    },
+    "Mag_FNX45_15Rnd": {
+      "candidate_points": 2006,
+      "fit_share": 0.908,
+      "longest_m": 0.12,
+      "reason": "fits"
+    },
+    "Mag_Glock_15Rnd": {
+      "candidate_points": 2006,
+      "fit_share": 0.902,
+      "longest_m": 0.13,
+      "reason": "fits"
+    },
+    "Mag_IJ70_8Rnd": {
+      "candidate_points": 2006,
+      "fit_share": 0.92,
+      "longest_m": 0.11,
+      "reason": "fits"
+    },
     "Mag_LeeEnfield_10Rnd": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Mag_Luger_8Rnd": {
-      "candidate_points": 2018,
+      "candidate_points": 2006,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Mag_M14_10Rnd": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.996,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "Mag_M14_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.849,
+      "candidate_points": 2001,
+      "fit_share": 0.847,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "Mag_MKII_10Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.903,
+      "candidate_points": 2006,
+      "fit_share": 0.902,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "Mag_MP18_Drum32Rnd": {
-      "candidate_points": 2113,
+      "candidate_points": 2101,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Mag_MP5_15Rnd": {
-      "candidate_points": 2077,
-      "fit_share": 0.905,
+      "candidate_points": 2065,
+      "fit_share": 0.904,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "Mag_MP5_30Rnd": {
-      "candidate_points": 2077,
-      "fit_share": 0.773,
+      "candidate_points": 2065,
+      "fit_share": 0.769,
       "longest_m": 0.2,
       "reason": "fits"
     },
     "Mag_P1_8Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.915,
+      "candidate_points": 2006,
+      "fit_share": 0.914,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Mag_PM73_15Rnd": {
-      "candidate_points": 2077,
-      "fit_share": 0.92,
+      "candidate_points": 2065,
+      "fit_share": 0.919,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Mag_PM73_25Rnd": {
-      "candidate_points": 2077,
-      "fit_share": 0.782,
+      "candidate_points": 2065,
+      "fit_share": 0.779,
       "longest_m": 0.19,
       "reason": "fits"
     },
     "Mag_PP19_64Rnd": {
-      "candidate_points": 2077,
-      "fit_share": 0.704,
+      "candidate_points": 2065,
+      "fit_share": 0.698,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "Mag_Ruger1022_15Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.909,
+      "candidate_points": 2006,
+      "fit_share": 0.908,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Mag_Ruger1022_30Rnd": {
-      "candidate_points": 2018,
-      "fit_share": 0.776,
+      "candidate_points": 2006,
+      "fit_share": 0.772,
       "longest_m": 0.19,
       "reason": "fits"
     },
@@ -4107,108 +4125,108 @@
     },
     "Mag_SCARH_20Rnd_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.852,
+      "fit_share": 0.851,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "Mag_SSG82_5rnd": {
-      "candidate_points": 2049,
+      "candidate_points": 2037,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "Mag_STANAG_30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.775,
+      "candidate_points": 2001,
+      "fit_share": 0.772,
       "longest_m": 0.19,
       "reason": "fits"
     },
     "Mag_STANAG_60Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.68,
+      "candidate_points": 2001,
+      "fit_share": 0.673,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "Mag_SV98_10Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.921,
+      "candidate_points": 2001,
+      "fit_share": 0.92,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Mag_SVD_10Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.915,
+      "candidate_points": 2001,
+      "fit_share": 0.914,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Mag_Saiga_5Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.84,
+      "candidate_points": 2001,
+      "fit_share": 0.838,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "Mag_Saiga_8Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.701,
+      "candidate_points": 2001,
+      "fit_share": 0.695,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "Mag_Saiga_Drum20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.782,
+      "candidate_points": 2001,
+      "fit_share": 0.778,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "Mag_Scout_5Rnd": {
-      "candidate_points": 2077,
+      "candidate_points": 2065,
       "fit_share": 0.996,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "Mag_UMP_25Rnd": {
-      "candidate_points": 2077,
-      "fit_share": 0.689,
+      "candidate_points": 2065,
+      "fit_share": 0.683,
       "longest_m": 0.24,
       "reason": "fits"
     },
     "Mag_VAL_20Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.793,
+      "candidate_points": 2001,
+      "fit_share": 0.79,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "Mag_VSS_10Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.918,
+      "candidate_points": 2001,
+      "fit_share": 0.917,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Mag_Vikhr_30Rnd": {
-      "candidate_points": 2013,
-      "fit_share": 0.683,
+      "candidate_points": 2001,
+      "fit_share": 0.677,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "Magnum": {
-      "candidate_points": 1977,
-      "fit_share": 0.626,
+      "candidate_points": 1965,
+      "fit_share": 0.619,
       "longest_m": 0.29,
       "reason": "fits"
     },
     "Magnum_Gold": {
-      "candidate_points": 1977,
+      "candidate_points": 1965,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "MakarovIJ70": {
-      "candidate_points": 1977,
-      "fit_share": 0.793,
+      "candidate_points": 1965,
+      "fit_share": 0.789,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "MeatTenderizer": {
-      "candidate_points": 3186,
+      "candidate_points": 3164,
       "fit_share": 0.133,
       "longest_m": 0.36,
       "reason": "below_threshold"
@@ -4220,73 +4238,73 @@
       "reason": "fits"
     },
     "Megaphone": {
-      "candidate_points": 4967,
-      "fit_share": 0.179,
+      "candidate_points": 4938,
+      "fit_share": 0.181,
       "longest_m": 0.34,
       "reason": "below_threshold"
     },
     "MetalWire": {
-      "candidate_points": 1829,
-      "fit_share": 0.278,
+      "candidate_points": 1820,
+      "fit_share": 0.276,
       "longest_m": 0.33,
       "reason": "below_threshold"
     },
     "MilitaryBeret_TK": {
-      "candidate_points": 1764,
+      "candidate_points": 1770,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "MilitarySweater_Livonia": {
-      "candidate_points": 1697,
-      "fit_share": 0.223,
+      "candidate_points": 1705,
+      "fit_share": 0.226,
       "longest_m": 0.57,
       "reason": "below_threshold"
     },
     "MilitarySweater_NoPatch": {
-      "candidate_points": 1697,
-      "fit_share": 0.223,
+      "candidate_points": 1705,
+      "fit_share": 0.226,
       "longest_m": 0.57,
       "reason": "below_threshold"
     },
     "MorsecodeLeaflet_blood": {
-      "candidate_points": 1545,
+      "candidate_points": 1546,
       "fit_share": 0.616,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "MorsecodeLeaflet_coffee": {
-      "candidate_points": 1545,
+      "candidate_points": 1546,
       "fit_share": 0.616,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "MorsecodeLeaflet_fire": {
-      "candidate_points": 1545,
+      "candidate_points": 1546,
       "fit_share": 0.616,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "MortarMix": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "MortarMix_Opened": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Mosin9130": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Black": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.24,
       "reason": "below_threshold"
@@ -4310,20 +4328,20 @@
       "reason": "below_threshold"
     },
     "Mosin9130_Winter": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin9130_Woodland": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.24,
       "reason": "below_threshold"
     },
     "Mosin_Bayonet": {
-      "candidate_points": 1263,
-      "fit_share": 0.336,
+      "candidate_points": 1268,
+      "fit_share": 0.334,
       "longest_m": 0.47,
       "reason": "fits"
     },
@@ -4345,10 +4363,40 @@
       "longest_m": 0.57,
       "reason": "no_shelf_points"
     },
+    "Motorbike_02_ShieldFront_Blue": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.37,
+      "reason": "no_shelf_points"
+    },
+    "Motorbike_02_ShieldFront_Green": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.37,
+      "reason": "no_shelf_points"
+    },
     "Motorbike_02_ShieldFront_Red": {
       "candidate_points": 0,
       "fit_share": 0.0,
       "longest_m": 0.37,
+      "reason": "no_shelf_points"
+    },
+    "Motorbike_02_ShieldFront_Yellow": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.37,
+      "reason": "no_shelf_points"
+    },
+    "Motorbike_02_ShieldLeft_Blue": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.54,
+      "reason": "no_shelf_points"
+    },
+    "Motorbike_02_ShieldLeft_Green": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.54,
       "reason": "no_shelf_points"
     },
     "Motorbike_02_ShieldLeft_Red": {
@@ -4357,7 +4405,31 @@
       "longest_m": 0.54,
       "reason": "no_shelf_points"
     },
+    "Motorbike_02_ShieldLeft_Yellow": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.54,
+      "reason": "no_shelf_points"
+    },
+    "Motorbike_02_ShieldRight_Blue": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.57,
+      "reason": "no_shelf_points"
+    },
+    "Motorbike_02_ShieldRight_Green": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.57,
+      "reason": "no_shelf_points"
+    },
     "Motorbike_02_ShieldRight_Red": {
+      "candidate_points": 0,
+      "fit_share": 0.0,
+      "longest_m": 0.57,
+      "reason": "no_shelf_points"
+    },
+    "Motorbike_02_ShieldRight_Yellow": {
       "candidate_points": 0,
       "fit_share": 0.0,
       "longest_m": 0.57,
@@ -4375,33 +4447,45 @@
       "longest_m": 0.6,
       "reason": "no_shelf_points"
     },
+    "MouflonPelt": {
+      "candidate_points": 6403,
+      "fit_share": 0.1,
+      "longest_m": 0.59,
+      "reason": "below_threshold"
+    },
+    "MouflonSteakMeat": {
+      "candidate_points": 3906,
+      "fit_share": 0.733,
+      "longest_m": 0.16,
+      "reason": "fits"
+    },
     "MouthRag": {
-      "candidate_points": 6431,
-      "fit_share": 0.492,
+      "candidate_points": 6403,
+      "fit_share": 0.489,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "Mp133Shotgun": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.05,
       "reason": "below_threshold"
     },
     "NBCBootsWhite": {
-      "candidate_points": 1914,
-      "fit_share": 0.332,
+      "candidate_points": 1913,
+      "fit_share": 0.334,
       "longest_m": 0.36,
       "reason": "fits"
     },
     "NBCHoodWhite": {
-      "candidate_points": 1914,
+      "candidate_points": 1913,
       "fit_share": 0.268,
       "longest_m": 0.43,
       "reason": "below_threshold"
     },
     "NBCJacketWhite": {
-      "candidate_points": 1914,
-      "fit_share": 0.175,
+      "candidate_points": 1913,
+      "fit_share": 0.179,
       "longest_m": 0.69,
       "reason": "below_threshold"
     },
@@ -4418,50 +4502,50 @@
       "reason": "no_shelf_points"
     },
     "NBCPantsWhite": {
-      "candidate_points": 1914,
-      "fit_share": 0.206,
+      "candidate_points": 1913,
+      "fit_share": 0.209,
       "longest_m": 0.53,
       "reason": "below_threshold"
     },
     "NVGHeadstrap": {
-      "candidate_points": 1545,
-      "fit_share": 0.43,
+      "candidate_points": 1546,
+      "fit_share": 0.434,
       "longest_m": 0.34,
       "reason": "fits"
     },
     "NVGoggles": {
-      "candidate_points": 1108,
-      "fit_share": 0.969,
+      "candidate_points": 1113,
+      "fit_share": 0.968,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Nail": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.999,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "NailedBaseballBat": {
-      "candidate_points": 6431,
-      "fit_share": 0.062,
+      "candidate_points": 6403,
+      "fit_share": 0.063,
       "longest_m": 0.9,
       "reason": "below_threshold"
     },
     "NavyUniformJacket": {
-      "candidate_points": 1697,
-      "fit_share": 0.19,
+      "candidate_points": 1705,
+      "fit_share": 0.194,
       "longest_m": 0.74,
       "reason": "below_threshold"
     },
     "NavyUniformPants": {
-      "candidate_points": 1697,
-      "fit_share": 0.209,
+      "candidate_points": 1705,
+      "fit_share": 0.211,
       "longest_m": 0.64,
       "reason": "below_threshold"
     },
     "Netting": {
-      "candidate_points": 1618,
-      "fit_share": 0.464,
+      "candidate_points": 1615,
+      "fit_share": 0.463,
       "longest_m": 0.25,
       "reason": "fits"
     },
@@ -4472,20 +4556,20 @@
       "reason": "fits"
     },
     "OKZKCap_Beige": {
-      "candidate_points": 1904,
-      "fit_share": 0.591,
+      "candidate_points": 1912,
+      "fit_share": 0.589,
       "longest_m": 0.3,
       "reason": "fits"
     },
     "OMKJacket_Navy": {
-      "candidate_points": 1697,
-      "fit_share": 0.18,
+      "candidate_points": 1705,
+      "fit_share": 0.182,
       "longest_m": 0.8,
       "reason": "below_threshold"
     },
     "OMKPants_Navy": {
-      "candidate_points": 1697,
-      "fit_share": 0.21,
+      "candidate_points": 1705,
+      "fit_share": 0.212,
       "longest_m": 0.62,
       "reason": "below_threshold"
     },
@@ -4592,121 +4676,121 @@
       "reason": "no_shelf_points"
     },
     "OrientalMachete": {
-      "candidate_points": 3186,
+      "candidate_points": 3164,
       "fit_share": 0.072,
       "longest_m": 0.55,
       "reason": "below_threshold"
     },
     "OvenIndoor": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.83,
       "reason": "below_threshold"
     },
     "P1": {
-      "candidate_points": 1977,
-      "fit_share": 0.335,
+      "candidate_points": 1965,
+      "fit_share": 0.331,
       "longest_m": 0.33,
       "reason": "fits"
     },
     "P1907_Bayonet": {
-      "candidate_points": 1827,
+      "candidate_points": 1830,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "PM73Rak": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 0.56,
       "reason": "below_threshold"
     },
     "PP19": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 0.62,
       "reason": "below_threshold"
     },
     "PP19_Bttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.687,
+      "candidate_points": 2001,
+      "fit_share": 0.68,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "PSO11Optic": {
-      "candidate_points": 2013,
-      "fit_share": 0.651,
+      "candidate_points": 2001,
+      "fit_share": 0.644,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "PSO1Optic": {
-      "candidate_points": 2013,
-      "fit_share": 0.651,
+      "candidate_points": 2001,
+      "fit_share": 0.644,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "PSO6Optic": {
-      "candidate_points": 2013,
-      "fit_share": 0.343,
+      "candidate_points": 2001,
+      "fit_share": 0.339,
       "longest_m": 0.32,
       "reason": "fits"
     },
     "PUScopeOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.792,
+      "candidate_points": 2001,
+      "fit_share": 0.788,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "Pajka_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Pate_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "PeachesCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.895,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Pear": {
-      "candidate_points": 3904,
-      "fit_share": 0.882,
+      "candidate_points": 3906,
+      "fit_share": 0.881,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "Pen_Black": {
-      "candidate_points": 3186,
-      "fit_share": 0.872,
+      "candidate_points": 3164,
+      "fit_share": 0.871,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Pen_Blue": {
-      "candidate_points": 3186,
-      "fit_share": 0.872,
+      "candidate_points": 3164,
+      "fit_share": 0.871,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Pen_Green": {
-      "candidate_points": 3186,
-      "fit_share": 0.872,
+      "candidate_points": 3164,
+      "fit_share": 0.871,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Pen_Red": {
-      "candidate_points": 3186,
-      "fit_share": 0.872,
+      "candidate_points": 3164,
+      "fit_share": 0.871,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "PepperSeeds": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.999,
       "longest_m": 0.06,
       "reason": "fits"
@@ -4718,80 +4802,80 @@
       "reason": "fits"
     },
     "Pickaxe": {
-      "candidate_points": 1829,
-      "fit_share": 0.116,
+      "candidate_points": 1820,
+      "fit_share": 0.117,
       "longest_m": 0.94,
       "reason": "below_threshold"
     },
     "PigPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.116,
+      "candidate_points": 6403,
+      "fit_share": 0.117,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "PigSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "PileOfBricks": {
-      "candidate_points": 1568,
+      "candidate_points": 1559,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Pipe": {
-      "candidate_points": 1568,
-      "fit_share": 0.158,
+      "candidate_points": 1559,
+      "fit_share": 0.159,
       "longest_m": 0.7,
       "reason": "below_threshold"
     },
     "PistolOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.693,
+      "candidate_points": 2001,
+      "fit_share": 0.687,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "PistolSuppressor": {
-      "candidate_points": 2013,
-      "fit_share": 0.776,
+      "candidate_points": 2001,
+      "fit_share": 0.772,
       "longest_m": 0.18,
       "reason": "fits"
     },
     "PlantMaterial": {
-      "candidate_points": 6431,
-      "fit_share": 0.12,
+      "candidate_points": 6403,
+      "fit_share": 0.122,
       "longest_m": 0.49,
       "reason": "below_threshold"
     },
     "Plant_Pepper": {
-      "candidate_points": 6431,
-      "fit_share": 0.074,
+      "candidate_points": 6403,
+      "fit_share": 0.076,
       "longest_m": 0.78,
       "reason": "below_threshold"
     },
     "Plant_Potato": {
-      "candidate_points": 6431,
-      "fit_share": 0.074,
+      "candidate_points": 6403,
+      "fit_share": 0.076,
       "longest_m": 0.78,
       "reason": "below_threshold"
     },
     "Plant_Pumpkin": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.4,
       "reason": "below_threshold"
     },
     "Plant_Tomato": {
-      "candidate_points": 6431,
-      "fit_share": 0.074,
+      "candidate_points": 6403,
+      "fit_share": 0.076,
       "longest_m": 0.78,
       "reason": "below_threshold"
     },
     "Plant_Zucchini": {
-      "candidate_points": 6431,
-      "fit_share": 0.171,
+      "candidate_points": 6403,
+      "fit_share": 0.173,
       "longest_m": 0.4,
       "reason": "below_threshold"
     },
@@ -4802,110 +4886,110 @@
       "reason": "fits"
     },
     "PlateCarrierHolster_Black": {
-      "candidate_points": 1697,
-      "fit_share": 0.713,
+      "candidate_points": 1705,
+      "fit_share": 0.711,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierHolster_Desert": {
-      "candidate_points": 1697,
-      "fit_share": 0.713,
+      "candidate_points": 1705,
+      "fit_share": 0.711,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierHolster_Green": {
-      "candidate_points": 1697,
-      "fit_share": 0.713,
+      "candidate_points": 1705,
+      "fit_share": 0.711,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierHolster_Winter": {
-      "candidate_points": 1697,
-      "fit_share": 0.713,
+      "candidate_points": 1705,
+      "fit_share": 0.711,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "PlateCarrierPouches_Black": {
-      "candidate_points": 1697,
-      "fit_share": 0.627,
+      "candidate_points": 1705,
+      "fit_share": 0.625,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "PlateCarrierPouches_Desert": {
-      "candidate_points": 1697,
-      "fit_share": 0.627,
+      "candidate_points": 1705,
+      "fit_share": 0.625,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "PlateCarrierPouches_Green": {
-      "candidate_points": 1697,
-      "fit_share": 0.627,
+      "candidate_points": 1705,
+      "fit_share": 0.625,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "PlateCarrierPouches_Winter": {
-      "candidate_points": 1697,
-      "fit_share": 0.627,
+      "candidate_points": 1705,
+      "fit_share": 0.625,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "PlateCarrierVest_Black": {
-      "candidate_points": 1697,
-      "fit_share": 0.213,
+      "candidate_points": 1705,
+      "fit_share": 0.216,
       "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PlateCarrierVest_Desert": {
-      "candidate_points": 1697,
-      "fit_share": 0.213,
+      "candidate_points": 1705,
+      "fit_share": 0.216,
       "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PlateCarrierVest_Green": {
-      "candidate_points": 1697,
-      "fit_share": 0.213,
+      "candidate_points": 1705,
+      "fit_share": 0.216,
       "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PlateCarrierVest_Winter": {
-      "candidate_points": 1697,
-      "fit_share": 0.213,
+      "candidate_points": 1705,
+      "fit_share": 0.216,
       "longest_m": 0.6,
       "reason": "below_threshold"
     },
     "PleurotusMushroom": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Pliers": {
-      "candidate_points": 2980,
-      "fit_share": 0.534,
+      "candidate_points": 2970,
+      "fit_share": 0.531,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "Plum": {
-      "candidate_points": 3904,
-      "fit_share": 0.998,
+      "candidate_points": 3906,
+      "fit_share": 0.997,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "PoliceBaton": {
-      "candidate_points": 152,
-      "fit_share": 0.065,
+      "candidate_points": 137,
+      "fit_share": 0.043,
       "longest_m": 0.5,
       "reason": "below_threshold"
     },
     "PorkCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.897,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "PortableGasLamp": {
-      "candidate_points": 1803,
-      "fit_share": 0.58,
+      "candidate_points": 1794,
+      "fit_share": 0.578,
       "longest_m": 0.19,
       "reason": "fits"
     },
@@ -4916,19 +5000,19 @@
       "reason": "fits"
     },
     "Potato": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.891,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "Pumpkin": {
-      "candidate_points": 3904,
-      "fit_share": 0.483,
+      "candidate_points": 3906,
+      "fit_share": 0.481,
       "longest_m": 0.25,
       "reason": "fits"
     },
     "PumpkinSeeds": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
@@ -4940,97 +5024,103 @@
       "reason": "fits"
     },
     "R12": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "RDG2SmokeGrenade_Black": {
-      "candidate_points": 833,
+      "candidate_points": 828,
       "fit_share": 0.939,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "RDG2SmokeGrenade_White": {
-      "candidate_points": 833,
+      "candidate_points": 828,
       "fit_share": 0.939,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "RGD5Grenade": {
-      "candidate_points": 832,
+      "candidate_points": 827,
       "fit_share": 1.0,
       "longest_m": 0.06,
       "reason": "fits"
     },
     "RabbitLegMeat": {
-      "candidate_points": 3904,
-      "fit_share": 0.77,
+      "candidate_points": 3906,
+      "fit_share": 0.769,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "RabbitPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.199,
+      "candidate_points": 6403,
+      "fit_share": 0.202,
       "longest_m": 0.36,
       "reason": "below_threshold"
     },
     "RabbitSnareTrap": {
-      "candidate_points": 6431,
-      "fit_share": 0.2,
+      "candidate_points": 6403,
+      "fit_share": 0.203,
       "longest_m": 0.36,
       "reason": "below_threshold"
     },
     "Rag": {
-      "candidate_points": 6431,
-      "fit_share": 0.492,
+      "candidate_points": 6403,
+      "fit_share": 0.489,
       "longest_m": 0.27,
       "reason": "fits"
     },
     "ReflexOptic": {
-      "candidate_points": 2013,
+      "candidate_points": 2001,
       "fit_share": 0.996,
       "longest_m": 0.09,
       "reason": "fits"
     },
     "RemoteDetonator": {
-      "candidate_points": 1568,
-      "fit_share": 0.841,
+      "candidate_points": 1559,
+      "fit_share": 0.84,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "RemoteDetonatorReceiver": {
-      "candidate_points": 6431,
-      "fit_share": 0.882,
+      "candidate_points": 6403,
+      "fit_share": 0.881,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "RemoteDetonatorTrigger": {
-      "candidate_points": 6431,
-      "fit_share": 0.891,
+      "candidate_points": 6403,
+      "fit_share": 0.89,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "Repeater": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 0.96,
       "reason": "below_threshold"
     },
     "Roadflare": {
-      "candidate_points": 1978,
-      "fit_share": 0.578,
+      "candidate_points": 1971,
+      "fit_share": 0.577,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "Rope": {
-      "candidate_points": 1829,
-      "fit_share": 0.445,
+      "candidate_points": 1820,
+      "fit_share": 0.442,
       "longest_m": 0.26,
       "reason": "fits"
     },
+    "RoundGoby": {
+      "candidate_points": 3906,
+      "fit_share": 0.0,
+      "longest_m": null,
+      "reason": "bounds_unknown"
+    },
     "Ruger1022": {
-      "candidate_points": 1977,
+      "candidate_points": 1965,
       "fit_share": 0.0,
       "longest_m": 0.93,
       "reason": "below_threshold"
@@ -5048,13 +5138,13 @@
       "reason": "below_threshold"
     },
     "SCARL": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SCARL_Black": {
-      "candidate_points": 1108,
+      "candidate_points": 1113,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
@@ -5067,7 +5157,7 @@
     },
     "SCAR_PrecisionBttstck_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.674,
+      "fit_share": 0.67,
       "longest_m": 0.26,
       "reason": "fits"
     },
@@ -5079,126 +5169,126 @@
     },
     "SCAR_StockBttstck_Black": {
       "candidate_points": 2215,
-      "fit_share": 0.677,
+      "fit_share": 0.673,
       "longest_m": 0.26,
       "reason": "fits"
     },
     "SKS": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Bayonet": {
-      "candidate_points": 1108,
-      "fit_share": 0.447,
+      "candidate_points": 1113,
+      "fit_share": 0.446,
       "longest_m": 0.37,
       "reason": "fits"
     },
     "SKS_Black": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Desert": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Green": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Winter": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SKS_Woodland": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.13,
       "reason": "below_threshold"
     },
     "SSG82": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.07,
       "reason": "below_threshold"
     },
     "SV98": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.22,
       "reason": "below_threshold"
     },
     "SVD": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.19,
       "reason": "below_threshold"
     },
     "SVD_Wooden": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 1.19,
       "reason": "below_threshold"
     },
     "Saiga": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.65,
       "reason": "below_threshold"
     },
     "Saiga_Bttstck": {
-      "candidate_points": 2013,
-      "fit_share": 0.634,
+      "candidate_points": 2001,
+      "fit_share": 0.628,
       "longest_m": 0.28,
       "reason": "fits"
     },
     "SalineBagIV": {
-      "candidate_points": 6431,
-      "fit_share": 0.238,
+      "candidate_points": 6403,
+      "fit_share": 0.241,
       "longest_m": 0.32,
       "reason": "below_threshold"
     },
     "SaltyMix": {
-      "candidate_points": 2518,
+      "candidate_points": 2514,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SambucusBerry": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "Sardines": {
-      "candidate_points": 3904,
-      "fit_share": 0.762,
+      "candidate_points": 3906,
+      "fit_share": 0.761,
       "longest_m": 0.15,
       "reason": "fits"
     },
     "SardinesCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.897,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "SarmaCan": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SarmaCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
@@ -5235,7 +5325,7 @@
     },
     "SawedoffMagnum": {
       "candidate_points": 2215,
-      "fit_share": 0.729,
+      "fit_share": 0.725,
       "longest_m": 0.2,
       "reason": "fits"
     },
@@ -5288,32 +5378,32 @@
       "reason": "below_threshold"
     },
     "Scimitar": {
-      "candidate_points": 3186,
+      "candidate_points": 3164,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "Scout": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "Scout_Chernarus": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "Scout_Livonia": {
-      "candidate_points": 152,
+      "candidate_points": 137,
       "fit_share": 0.0,
       "longest_m": 1.02,
       "reason": "below_threshold"
     },
     "Screwdriver": {
-      "candidate_points": 2980,
-      "fit_share": 0.456,
+      "candidate_points": 2970,
+      "fit_share": 0.453,
       "longest_m": 0.24,
       "reason": "fits"
     },
@@ -5426,8 +5516,8 @@
       "reason": "no_shelf_points"
     },
     "Sedan_02_Wheel": {
-      "candidate_points": 2980,
-      "fit_share": 0.1,
+      "candidate_points": 2970,
+      "fit_share": 0.099,
       "longest_m": 0.69,
       "reason": "below_threshold"
     },
@@ -5438,76 +5528,82 @@
       "reason": "no_shelf_points"
     },
     "SharpWoodenStick": {
-      "candidate_points": 6431,
-      "fit_share": 0.064,
+      "candidate_points": 6403,
+      "fit_share": 0.065,
       "longest_m": 0.89,
       "reason": "below_threshold"
     },
     "SheepPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.071,
+      "candidate_points": 6403,
+      "fit_share": 0.073,
       "longest_m": 0.81,
       "reason": "below_threshold"
     },
     "SheepSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "ShelterFabric": {
-      "candidate_points": 6283,
+      "candidate_points": 6275,
       "fit_share": 0.0,
       "longest_m": 2.0,
       "reason": "below_threshold"
     },
     "ShelterLeather": {
-      "candidate_points": 6283,
+      "candidate_points": 6275,
       "fit_share": 0.0,
       "longest_m": 2.0,
       "reason": "below_threshold"
     },
     "ShelterSite": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 2.98,
       "reason": "below_threshold"
     },
     "ShelterStick": {
-      "candidate_points": 6283,
+      "candidate_points": 6275,
       "fit_share": 0.0,
       "longest_m": 2.0,
       "reason": "below_threshold"
     },
     "Shemag_Brown": {
-      "candidate_points": 3023,
-      "fit_share": 0.119,
+      "candidate_points": 3025,
+      "fit_share": 0.12,
       "longest_m": 0.38,
       "reason": "below_threshold"
     },
     "Shemag_Green": {
-      "candidate_points": 3023,
-      "fit_share": 0.119,
+      "candidate_points": 3025,
+      "fit_share": 0.12,
       "longest_m": 0.38,
       "reason": "below_threshold"
     },
     "Shemag_Red": {
-      "candidate_points": 3023,
-      "fit_share": 0.119,
+      "candidate_points": 3025,
+      "fit_share": 0.12,
       "longest_m": 0.38,
       "reason": "below_threshold"
     },
     "Shemag_White": {
-      "candidate_points": 3023,
-      "fit_share": 0.119,
+      "candidate_points": 3025,
+      "fit_share": 0.12,
       "longest_m": 0.38,
       "reason": "below_threshold"
     },
     "ShippingContainerKeys_Green": {
-      "candidate_points": 1545,
+      "candidate_points": 1546,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
+    },
+    "ShippingContainerKeys_Red": {
+      "candidate_points": 1546,
+      "fit_share": 1.0,
+      "longest_m": 0.06,
+      "reason": "fits"
     },
     "Sickle": {
       "candidate_points": 268,
@@ -5516,229 +5612,229 @@
       "reason": "below_threshold"
     },
     "SlicedPumpkin": {
-      "candidate_points": 3904,
-      "fit_share": 0.206,
+      "candidate_points": 3906,
+      "fit_share": 0.209,
       "longest_m": 0.32,
       "reason": "below_threshold"
     },
     "Slingbag_Black": {
-      "candidate_points": 1574,
+      "candidate_points": 1564,
       "fit_share": 0.113,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Slingbag_Brown": {
-      "candidate_points": 1574,
+      "candidate_points": 1564,
       "fit_share": 0.113,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "Slingbag_Gray": {
-      "candidate_points": 1574,
+      "candidate_points": 1564,
       "fit_share": 0.113,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "SmallFishTrap": {
-      "candidate_points": 6431,
-      "fit_share": 0.73,
+      "candidate_points": 6403,
+      "fit_share": 0.729,
       "longest_m": 0.17,
       "reason": "fits"
     },
     "SmallGasCanister": {
-      "candidate_points": 1829,
-      "fit_share": 0.851,
+      "candidate_points": 1820,
+      "fit_share": 0.85,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "SmallGlassBottle_Afza": {
-      "candidate_points": 2631,
+      "candidate_points": 2627,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SmallGlassBottle_Jallab": {
-      "candidate_points": 2631,
+      "candidate_points": 2627,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SmallGuts": {
-      "candidate_points": 6431,
-      "fit_share": 0.765,
+      "candidate_points": 6403,
+      "fit_share": 0.764,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "SmallProtectorCase": {
-      "candidate_points": 2786,
-      "fit_share": 0.459,
+      "candidate_points": 2775,
+      "fit_share": 0.457,
       "longest_m": 0.23,
       "reason": "fits"
     },
     "SmallStone": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.999,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "SmershBag": {
-      "candidate_points": 1764,
-      "fit_share": 0.631,
+      "candidate_points": 1770,
+      "fit_share": 0.628,
       "longest_m": 0.29,
       "reason": "fits"
     },
     "SnowstormUshanka_Brown": {
-      "candidate_points": 3119,
-      "fit_share": 0.15,
+      "candidate_points": 3121,
+      "fit_share": 0.151,
       "longest_m": 0.37,
       "reason": "below_threshold"
     },
     "SnowstormUshanka_Navy": {
-      "candidate_points": 3119,
-      "fit_share": 0.15,
+      "candidate_points": 3121,
+      "fit_share": 0.151,
       "longest_m": 0.37,
       "reason": "below_threshold"
     },
     "SnowstormUshanka_Olive": {
-      "candidate_points": 3119,
-      "fit_share": 0.15,
+      "candidate_points": 3121,
+      "fit_share": 0.151,
       "longest_m": 0.37,
       "reason": "below_threshold"
     },
     "SnowstormUshanka_White": {
-      "candidate_points": 3119,
-      "fit_share": 0.15,
+      "candidate_points": 3121,
+      "fit_share": 0.151,
       "longest_m": 0.37,
       "reason": "below_threshold"
     },
     "SodaCan_Cola": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.859,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "SodaCan_Fronta": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.859,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "SodaCan_Kvass": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.859,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "SodaCan_Pipsi": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.859,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "SodaCan_Spite": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.859,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "SodaCan_Takola": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SodaCan_ZumZam": {
-      "candidate_points": 2489,
+      "candidate_points": 2485,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SpaghettiCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.895,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "SparkPlug": {
-      "candidate_points": 2980,
+      "candidate_points": 2970,
       "fit_share": 0.999,
       "longest_m": 0.08,
       "reason": "fits"
     },
     "SpearBone": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.57,
       "reason": "below_threshold"
     },
     "SpearStone": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.57,
       "reason": "below_threshold"
     },
     "SpicyCrackers": {
-      "candidate_points": 2518,
+      "candidate_points": 2514,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "SportingOptic": {
-      "candidate_points": 2044,
-      "fit_share": 0.704,
+      "candidate_points": 2032,
+      "fit_share": 0.698,
       "longest_m": 0.22,
       "reason": "fits"
     },
     "StarlightOptic": {
-      "candidate_points": 2013,
-      "fit_share": 0.343,
+      "candidate_points": 2001,
+      "fit_share": 0.339,
       "longest_m": 0.32,
       "reason": "fits"
     },
     "Stone": {
-      "candidate_points": 6431,
-      "fit_share": 0.659,
+      "candidate_points": 6403,
+      "fit_share": 0.657,
       "longest_m": 0.2,
       "reason": "fits"
     },
     "StoneKnife": {
-      "candidate_points": 6431,
-      "fit_share": 0.878,
+      "candidate_points": 6403,
+      "fit_share": 0.877,
       "longest_m": 0.13,
       "reason": "fits"
     },
     "TLRLight": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 1.0,
       "longest_m": 0.07,
       "reason": "fits"
     },
     "TacticalBaconCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.895,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "TannedLeather": {
-      "candidate_points": 6431,
-      "fit_share": 0.092,
+      "candidate_points": 6403,
+      "fit_share": 0.093,
       "longest_m": 0.63,
       "reason": "below_threshold"
     },
     "TerritoryFlag": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 11.3,
       "reason": "below_threshold"
     },
     "Thermometer": {
-      "candidate_points": 3410,
-      "fit_share": 0.509,
+      "candidate_points": 3378,
+      "fit_share": 0.503,
       "longest_m": 0.21,
       "reason": "fits"
     },
     "TomatoSeeds": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
@@ -5750,14 +5846,14 @@
       "reason": "fits"
     },
     "Torch": {
-      "candidate_points": 6431,
-      "fit_share": 0.102,
+      "candidate_points": 6403,
+      "fit_share": 0.103,
       "longest_m": 0.58,
       "reason": "below_threshold"
     },
     "TortillaBag_Desert": {
-      "candidate_points": 1108,
-      "fit_share": 0.322,
+      "candidate_points": 1113,
+      "fit_share": 0.323,
       "longest_m": 0.57,
       "reason": "fits"
     },
@@ -5768,7 +5864,7 @@
       "reason": "below_threshold"
     },
     "TripwireTrap": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.55,
       "reason": "below_threshold"
@@ -5840,67 +5936,67 @@
       "reason": "no_shelf_points"
     },
     "TunaCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.891,
       "longest_m": 0.12,
       "reason": "fits"
     },
     "UKAssVest_Desert": {
-      "candidate_points": 1764,
+      "candidate_points": 1770,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "UKAssVest_Winter": {
-      "candidate_points": 1697,
-      "fit_share": 0.24,
+      "candidate_points": 1705,
+      "fit_share": 0.239,
       "longest_m": 0.51,
       "reason": "below_threshold"
     },
     "UMP45": {
-      "candidate_points": 216,
+      "candidate_points": 201,
       "fit_share": 0.0,
       "longest_m": 0.63,
       "reason": "below_threshold"
     },
     "USMCJacket_Desert": {
-      "candidate_points": 1697,
-      "fit_share": 0.18,
+      "candidate_points": 1705,
+      "fit_share": 0.182,
       "longest_m": 0.8,
       "reason": "below_threshold"
     },
     "USMCPants_Desert": {
-      "candidate_points": 1697,
-      "fit_share": 0.21,
+      "candidate_points": 1705,
+      "fit_share": 0.212,
       "longest_m": 0.62,
       "reason": "below_threshold"
     },
     "UndergroundStash": {
-      "candidate_points": 6283,
-      "fit_share": 0.077,
+      "candidate_points": 6275,
+      "fit_share": 0.078,
       "longest_m": 0.85,
       "reason": "below_threshold"
     },
     "UniversalLight": {
-      "candidate_points": 1253,
-      "fit_share": 0.932,
+      "candidate_points": 1243,
+      "fit_share": 0.929,
       "longest_m": 0.14,
       "reason": "fits"
     },
     "UnknownFoodCan_Opened": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.895,
       "longest_m": 0.11,
       "reason": "fits"
     },
     "VSS": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.91,
       "reason": "below_threshold"
     },
     "Vikhr": {
-      "candidate_points": 1253,
+      "candidate_points": 1243,
       "fit_share": 0.0,
       "longest_m": 0.68,
       "reason": "below_threshold"
@@ -5912,103 +6008,103 @@
       "reason": "no_shelf_points"
     },
     "Waterskin_Natural": {
-      "candidate_points": 6283,
-      "fit_share": 0.25,
+      "candidate_points": 6275,
+      "fit_share": 0.251,
       "longest_m": 0.32,
       "reason": "below_threshold"
     },
     "WeaponCleaningKit": {
-      "candidate_points": 2213,
-      "fit_share": 0.557,
+      "candidate_points": 2206,
+      "fit_share": 0.555,
       "longest_m": 0.3,
       "reason": "fits"
     },
     "WildboarPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.087,
+      "candidate_points": 6403,
+      "fit_share": 0.089,
       "longest_m": 0.68,
       "reason": "below_threshold"
     },
     "Winchester70": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "Winchester70_Black": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "Winchester70_Green": {
-      "candidate_points": 951,
+      "candidate_points": 949,
       "fit_share": 0.0,
       "longest_m": 1.16,
       "reason": "below_threshold"
     },
     "WineBottle": {
-      "candidate_points": 3015,
+      "candidate_points": 2999,
       "fit_share": 0.0,
       "longest_m": null,
       "reason": "bounds_unknown"
     },
     "WolfPelt": {
-      "candidate_points": 6431,
-      "fit_share": 0.069,
+      "candidate_points": 6403,
+      "fit_share": 0.07,
       "longest_m": 0.84,
       "reason": "below_threshold"
     },
     "WolfSteakMeat": {
-      "candidate_points": 3904,
+      "candidate_points": 3906,
       "fit_share": 0.733,
       "longest_m": 0.16,
       "reason": "fits"
     },
     "WoodAxe": {
-      "candidate_points": 2980,
-      "fit_share": 0.086,
+      "candidate_points": 2970,
+      "fit_share": 0.085,
       "longest_m": 0.8,
       "reason": "below_threshold"
     },
     "WoodenCrate": {
-      "candidate_points": 6283,
-      "fit_share": 0.081,
+      "candidate_points": 6275,
+      "fit_share": 0.082,
       "longest_m": 0.79,
       "reason": "below_threshold"
     },
     "WoodenHook": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.893,
       "longest_m": 0.1,
       "reason": "fits"
     },
     "WoodenLog": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.55,
       "reason": "below_threshold"
     },
     "WoodenPlank": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 0.0,
       "longest_m": 1.25,
       "reason": "below_threshold"
     },
     "WoodenStick": {
-      "candidate_points": 6431,
-      "fit_share": 0.1,
+      "candidate_points": 6403,
+      "fit_share": 0.101,
       "longest_m": 0.58,
       "reason": "below_threshold"
     },
     "Wrench": {
-      "candidate_points": 2980,
-      "fit_share": 0.606,
+      "candidate_points": 2970,
+      "fit_share": 0.604,
       "longest_m": 0.2,
       "reason": "fits"
     },
     "ZucchiniSeeds": {
-      "candidate_points": 6431,
+      "candidate_points": 6403,
       "fit_share": 1.0,
       "longest_m": 0.05,
       "reason": "fits"
@@ -6025,17 +6121,17 @@
     "mission": {
       "cfgeconomycore.xml": "b5a88d6d5a79e8c1e272d63a608eb02107d444169aa993348430dd6c9f4dd503",
       "cfglimitsdefinition.xml": "07f4dedfb53e97b6150eb2374c539604b5800b8ec4c4ae243e26419aa77d4d26",
-      "db/types.xml": "d477597418530c3e226fa18b296290eb9669210d9a37a301eaf7e3426e5e1040",
+      "db/types.xml": "c0244db0d5437dc653a261a92f67bf31ea0b21feb301d9e6ba125d39ea903e6e",
       "mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-      "mapgroupproto.xml": "44e70165da1b13de1ab2451aea43413955a7e81acd2d7016ba957787632585a6"
+      "mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
     },
-    "pbo_names_sizes_sha256": "a8dbe357ae6b13a69b323b26930ed05f0dee7304161dbcaf4906b9f69c7bad50",
+    "pbo_names_sizes_sha256": "989bd99c3a9d0697f7003a25cb0ad107747cf3563eaa5016ce86a94c5f62086a",
     "repo": {
       "config/variety-packs.json": "48e030f33f74bde88caf569177ee27b5babc67c3856b6bfa5715fb697792b268",
-      "mission/hollow-country/loot-points/additions-interiors.json": "9c4dfe22e0405f97b805eea31e8ea2a1378e83c82cbfbd45f43c468ef876111e",
+      "mission/hollow-country/loot-points/additions-interiors.json": "36efeb07055dc9a097da1900582f244bd697d910f1e91430337f2888cb6ad113",
       "mission/hollow-country/loot-points/additions.json": "082770f6ee2354840d2908ce92b49cb1dca90b5be1426a78d2efee1950587aae",
-      "mission/hollow-country/loot-points/floor-policy.json": "903cd95c90afc2bdec441ccc25a4e89b02d83fa8b6d41af15687f29d66d7770b",
-      "mission/hollow-country/loot-points/new-buildings.json": "e7e0e88034a7b5bf2cfbe623c80d29c99f53f4a61d56ff3d220b07c62d5864f6",
+      "mission/hollow-country/loot-points/floor-policy.json": "bebbe8ac5c8175a2c2cbd94f60ea7ff93b90429bfe63c9cc20deab181052ff14",
+      "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45",
       "tools/setup/workshop_mods.json": "1d08f9af1bddeea0cb6a70fb5e06e1e200d573baa3581ff4bec8e3108f21ab98"
     }
   },
@@ -6561,6 +6657,10 @@
       "decision": "below_threshold",
       "source": "visual"
     },
+    "Bark_Palm": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
     "BarrelHoles_Blue": {
       "decision": "too_long",
       "source": "visual"
@@ -8077,9 +8177,9 @@
       "decision": "fits",
       "source": "geometry"
     },
-    "Glock_Tan": {
-      "decision": "unmeasured",
-      "source": "none"
+    "Glock19_Tan": {
+      "decision": "fits",
+      "source": "geometry"
     },
     "GlowPlug": {
       "decision": "fits",
@@ -8144,6 +8244,10 @@
     "HandDrillKit": {
       "decision": "below_threshold",
       "source": "geometry"
+    },
+    "HandDrillKitPalm": {
+      "decision": "unmeasured",
+      "source": "none"
     },
     "HandSaw": {
       "decision": "below_threshold",
@@ -8322,6 +8426,10 @@
       "source": "visual"
     },
     "HoloOptic": {
+      "decision": "fits",
+      "source": "visual"
+    },
+    "HoloOptic_Black": {
       "decision": "fits",
       "source": "visual"
     },
@@ -8937,7 +9045,27 @@
       "decision": "no_shelf_points",
       "source": "geometry"
     },
+    "Motorbike_02_ShieldFront_Blue": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_02_ShieldFront_Green": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
     "Motorbike_02_ShieldFront_Red": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_02_ShieldFront_Yellow": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_02_ShieldLeft_Blue": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_02_ShieldLeft_Green": {
       "decision": "no_shelf_points",
       "source": "visual"
     },
@@ -8945,7 +9073,23 @@
       "decision": "no_shelf_points",
       "source": "visual"
     },
+    "Motorbike_02_ShieldLeft_Yellow": {
+      "decision": "no_shelf_points",
+      "source": "visual"
+    },
+    "Motorbike_02_ShieldRight_Blue": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Motorbike_02_ShieldRight_Green": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
     "Motorbike_02_ShieldRight_Red": {
+      "decision": "no_shelf_points",
+      "source": "geometry"
+    },
+    "Motorbike_02_ShieldRight_Yellow": {
       "decision": "no_shelf_points",
       "source": "geometry"
     },
@@ -8956,6 +9100,14 @@
     "Motorbike_02_Wheel_2": {
       "decision": "no_shelf_points",
       "source": "geometry"
+    },
+    "MouflonPelt": {
+      "decision": "below_threshold",
+      "source": "visual"
+    },
+    "MouflonSteakMeat": {
+      "decision": "fits",
+      "source": "visual"
     },
     "MouthRag": {
       "decision": "fits",
@@ -9393,6 +9545,10 @@
       "decision": "fits",
       "source": "visual"
     },
+    "RoundGoby": {
+      "decision": "unmeasured",
+      "source": "none"
+    },
     "Ruger1022": {
       "decision": "long_gun_rule",
       "source": "geometry"
@@ -9712,6 +9868,10 @@
     "ShippingContainerKeys_Green": {
       "decision": "unmeasured",
       "source": "none"
+    },
+    "ShippingContainerKeys_Red": {
+      "decision": "fits",
+      "source": "visual"
     },
     "Sickle": {
       "decision": "below_threshold",
