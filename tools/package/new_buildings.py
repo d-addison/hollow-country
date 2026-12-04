@@ -60,13 +60,13 @@ MAX_INSTANCES = 1000
 MAX_COORDINATE = 200.0
 POINT_SHAPE = {'floor': ('0.500000', '1.200000'), 'surface': ('0.300000', '0.500000')}  # range, height
 
-# Pinned installed world (DayZ 1.30.164289): ChernarusPlus.wrp member of worlds_chernarusplus.pbo.
+# Pinned installed world (DayZ 1.30.164423; table offsets revalidated): ChernarusPlus.wrp member of worlds_chernarusplus.pbo.
 WORLD_PBO = 'worlds_chernarusplus.pbo'
 WORLD_MEMBER = 'ChernarusPlus.wrp'
-WORLD_SHA256 = 'a0abe0c1dcadcad1aca90611b3edb505100e023a57d7e52d8caa3cd2cf14cc7a'
+WORLD_SHA256 = 'f1620f507bbd79fe98ed2f7cc7619b1a4bd2654b9fdc95f0f25eb1ebdc57a9de'
 STOCK_POS_SHA256 = '3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4'
 MODELS_AT, CLASSED_AT, CLASSED_END = 18089648, 18203226, 19896284
-OBJECTS_AT, OBJECT_SIZE, OBJECT_COUNT = 27151045, 64, 2971251
+OBJECTS_AT, OBJECT_SIZE, OBJECT_COUNT = 27151071, 64, 2971251
 WORLD_MAX_BYTES = 256 * 1024 * 1024
 
 # Selected classes -> how their group is made. ``copy`` names the stock group on the same p3d;
