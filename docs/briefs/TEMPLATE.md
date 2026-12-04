@@ -67,6 +67,15 @@ or `[HC Ready] ...`. Tooling and docs briefs may write `none: <reason>` instead.
 Commands the worker runs before reporting, with memory caps. Enforce changes need the lint and perf checks;
 Python changes need the unit tests of the changed files and the hygiene check.
 
+Worker sandbox and shared receipts:
+
+- The worker sandbox has a private `/tmp` that is discarded when the worker exits. Keep every scratch file,
+  patch and report under `.scratch/` in the worktree; it is git-ignored and never committed.
+- `config/generated-digests.json` is refreshed once per wave by the lead on the integration branch. A worker
+  refreshes receipts only when its brief lists that file as owned; otherwise it reports which receipts are stale.
+- Long data checks (`regenerate_all`, `generated_digests`, `preland`) run once each, in the foreground, never two
+  at the same time. A memory-allocation failure is rerun alone once and both result lines are reported.
+
 ```
 agent-run --memory 2G -- python3 -B -m tools.validate.enforce_lint --native-scripts <native scripts cache>
 agent-run --memory 2G -- python3 -B -m tools.validate.enforce_perf --strict-baseline
