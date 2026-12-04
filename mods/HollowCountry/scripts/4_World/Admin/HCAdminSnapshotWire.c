@@ -137,21 +137,6 @@ class HCAdminSnapshotWire
         }
     }
 
-    // Marks a layer would send inside `room`: points first, then whole routes only.
-    protected static int HCFitted(HCDebugDocument document, string layer, int pointCount, int room)
-    {
-        int fitted = pointCount;
-        if (fitted > room) { fitted = room; }
-        for (int fitRoute = 0; fitRoute < document.routes.Count(); fitRoute++)
-        {
-            HCDebugRoute candidate = document.routes[fitRoute];
-            if (candidate.layer != layer) { continue; }
-            if (fitted + candidate.points.Count() > room) { continue; }
-            fitted += candidate.points.Count();
-        }
-        return fitted;
-    }
-
     // Retained build cursors. Each step is one layer/route/mark; the final
     // notice is bounded by 24 wire layers and 16 layer stats, as before.
     protected ref HCAdminReply reply;
@@ -164,6 +149,12 @@ class HCAdminSnapshotWire
     protected ref array<int> allowance = new array<int>;
     protected ref array<int> wanted = new array<int>;
     protected ref array<int> sentCount = new array<int>;
+    // Original document indices, grouped without reordering. Both fitting and
+    // emission visit only this layer's routes, once each, retaining wire Route ids.
+    protected ref array<ref array<int>> m_LayerRoutes = new array<ref array<int>>;
+    protected int m_FitRoute;
+    protected int m_Fitted;
+    protected bool m_FitStarted;
     protected ref HCWorkBudget m_Budget = new HCWorkBudget;
     protected int total;
     protected int leftover = 512;
@@ -187,10 +178,14 @@ class HCAdminSnapshotWire
 
     bool HCBuildNext()
     {
-        // 16 marks per tick limits allocations/string copies; route vertices
-        // also yield individually. Leave headroom for dispatch and lootmap.
+        // <=16 layer/route/vertex rows per tick. The fixed-cap notice (24
+        // layers/16 stats/64 operational lines) gets a separate owner tick.
         m_Budget.HCReset(16, HCPerfConfig.HCGet().SliceMs);
-        while (m_Phase < 5 && m_Budget.HCContinue()) { HCBuildStep(); }
+        while (m_Phase < 5 && m_Budget.HCContinue())
+        {
+            HCBuildStep();
+            if (m_Phase >= 4) { break; }
+        }
         return m_Phase == 5;
     }
 
@@ -204,7 +199,12 @@ class HCAdminSnapshotWire
             m_Index++;
             total += pointCount;
             int layerSlot = HCSlot(layers, demand, layer);
-            while (pointDemand.Count() < demand.Count()) { pointDemand.Insert(0); }
+            if (pointDemand.Count() < demand.Count())
+            {
+                pointDemand.Insert(0);
+                array<int> layerRoutes = new array<int>;
+                m_LayerRoutes.Insert(layerRoutes);
+            }
             if (layerSlot < 0)
             {
                 if (!unsentSeen.Contains(layer)) { unsentSeen.Insert(layer, true); unsent.Insert(layer); }
@@ -223,15 +223,22 @@ class HCAdminSnapshotWire
             }
             HCDebugRoute counted = document.routes[m_Index];
             m_Index++;
+            if (!counted) { return; }
             int vertexCount = counted.points.Count();
             total += vertexCount;
             int routeSlot = HCSlot(layers, demand, counted.layer);
-            while (pointDemand.Count() < demand.Count()) { pointDemand.Insert(0); }
+            if (pointDemand.Count() < demand.Count())
+            {
+                pointDemand.Insert(0);
+                array<int> routeIndices = new array<int>;
+                m_LayerRoutes.Insert(routeIndices);
+            }
             if (routeSlot < 0)
             {
                 if (!unsentSeen.Contains(counted.layer)) { unsentSeen.Insert(counted.layer, true); unsent.Insert(counted.layer); }
                 return;
             }
+            m_LayerRoutes[routeSlot].Insert(m_Index - 1);
             demand[routeSlot] = demand[routeSlot] + vertexCount;
             return;
         }
@@ -239,9 +246,25 @@ class HCAdminSnapshotWire
         {
             if (m_Index < layers.Count())
             {
-                leftover = leftover - HCFitted(document, layers[m_Index], pointDemand[m_Index], allowance[m_Index]);
+                if (!m_FitStarted)
+                {
+                    m_Fitted = Math.Min(pointDemand[m_Index], allowance[m_Index]);
+                    m_FitStarted = true;
+                    return;
+                }
+                array<int> fitIndices = m_LayerRoutes[m_Index];
+                if (m_FitRoute < fitIndices.Count())
+                {
+                    HCDebugRoute candidate = document.routes[fitIndices[m_FitRoute]];
+                    m_FitRoute++;
+                    if (candidate && m_Fitted + candidate.points.Count() <= allowance[m_Index]) { m_Fitted += candidate.points.Count(); }
+                    return;
+                }
+                leftover = leftover - m_Fitted;
                 wanted.Insert(Math.Max(0, pointDemand[m_Index] - allowance[m_Index]));
                 m_Index++;
+                m_FitRoute = 0;
+                m_FitStarted = false;
                 return;
             }
             if (leftover > 0)
@@ -262,20 +285,27 @@ class HCAdminSnapshotWire
             if (points && m_Point < Math.Min(points.Count(), room))
             {
                 HCDebugPoint point = points[m_Point];
+                m_Point++;
+                if (!point) { return; }
                 HCMark(reply, layers, emitLayer, Vector(point.x, 0, point.z), point.label, point.detail, 0);
-                m_Point++; m_Sent++;
+                m_Sent++;
                 return;
             }
-            if (m_Route < document.routes.Count())
+            array<int> emitIndices = m_LayerRoutes[m_Slot];
+            if (m_Route < emitIndices.Count())
             {
-                HCDebugRoute route = document.routes[m_Route];
+                int routeIndex = emitIndices[m_Route];
+                HCDebugRoute route = document.routes[routeIndex];
+                if (!route) { m_Route++; m_Vertex = 0; return; }
                 // Test room once, before emitting the first vertex of a route.
-                if (route.layer != emitLayer || (m_Vertex == 0 && m_Sent + route.points.Count() > room)) { m_Route++; return; }
+                if (m_Vertex == 0 && m_Sent + route.points.Count() > room) { m_Route++; return; }
                 if (m_Vertex < route.points.Count())
                 {
                     array<float> pair = route.points[m_Vertex];
-                    HCMark(reply, layers, emitLayer, Vector(pair[0], 0, pair[1]), route.label, "Contributor route; not a surveyed path", m_Route + 1);
-                    m_Vertex++; m_Sent++;
+                    m_Vertex++;
+                    if (!pair || pair.Count() < 2) { return; }
+                    HCMark(reply, layers, emitLayer, Vector(pair[0], 0, pair[1]), route.label, "Contributor route; not a surveyed path", routeIndex + 1);
+                    m_Sent++;
                     return;
                 }
                 m_Route++; m_Vertex = 0;
