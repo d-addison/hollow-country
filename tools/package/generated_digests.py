@@ -276,21 +276,33 @@ def targeted_preservation(prior, candidate, audited):
     scan does not replace the original generation/selection provenance. Refuse
     unexpected changes to any unselected building rather than shipping them.
     """
-    refreshed = []
+    refreshed, refused = [], []
     rows = audited['sources']['point_preservation'].get('groups', {})
-    evidence = ('building_model_sha256', 'collision_support')
+    evidence = ('building_model_sha256', 'collision_support', 'surface_sources', 'containers')
     for name, group in prior['groups'].items():
         after = audited['groups'].get(name)
         if name in candidate['groups'] or after == group:
             continue
-        # A DayZ update can rebuild a building model (1.30.164423: Land_Airfield_Small_Control).
-        # Accept only a model-evidence refresh: every prior point re-passed the audit against
-        # the new model, nothing else in the group moved, and the receipt records the pin change.
+        # A DayZ update can rebuild a building model (1.30.164423: Land_Airfield_Small_Control,
+        # Land_City_FireStation). Accept only a model refresh: the receipt records the pin change,
+        # no point is added, and every prior point that is gone has a recorded physical refusal
+        # against the new model. Nothing else in the group may move.
         row = rows.get(name, {})
-        if (after is None or not row.get('model_pin_changes') or row.get('prior_refusals') or
+        before_points = (group.get('containers') or {}).get('lootHCSurface', {}).get('points', [])
+        after_points = ((after or {}).get('containers') or {}).get('lootHCSurface', {}).get('points', [])
+        refusals = [r.get('point') for r in row.get('prior_refusals', [])]
+        removed = [p for p in before_points if p not in after_points]
+        if (after is None or not row.get('model_pin_changes') or
+                any(p not in before_points for p in after_points) or
+                {k: v for k, v in (group.get('containers') or {}).items() if k != 'lootHCSurface'} !=
+                {k: v for k, v in (after.get('containers') or {}).items() if k != 'lootHCSurface'} or
+                sorted(map(tuple, removed)) != sorted(map(tuple, refusals)) or
                 any(after.get(k) != group.get(k) for k in set(group) | set(after) if k not in evidence)):
-            raise ValueError('preservation changed untargeted group: ' + name)
-        refreshed.append(name)
+            refused.append(name)
+        else:
+            refreshed.append(name)
+    if refused:
+        raise ValueError('preservation changed untargeted group: ' + ', '.join(refused))
     result = dict(prior, groups=dict(prior['groups']), sources=dict(prior['sources']))
     for name in [*candidate['groups'], *refreshed]:
         result['groups'][name] = audited['groups'][name]
