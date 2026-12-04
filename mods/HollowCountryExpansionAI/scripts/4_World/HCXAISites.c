@@ -645,6 +645,9 @@ class HCXAISiteBase : Managed
     {
         // A refusal runs nothing: m_WaitStage and m_WaitAdmission stay as they are, so the same stage
         // runs on a later core tick (force-admitted after HeavyMaxWaitTicks). Never gates HCFlush.
+        // rc audit P2: stage 0 asks for admission only once Expansion settings, patrols and loadouts are
+        // ready, so a waiter that cannot progress never holds the single heavy reservation.
+        if (m_WaitStage == 0 && !this.HCWaitObserveReady()) { return; }
         if (!HCWorkBudget.HCHeavyAdmit("hcx_site_admit", HCX_ADMIT_HEAVY_MS)) { return; }
         int began = TickCount(0);
         if (m_WaitStage == 0)
@@ -662,6 +665,18 @@ class HCXAISiteBase : Managed
             this.HCWaitFinish();
             this.HCSiteStageCost("admit_finish", began);
         }
+    }
+    // Readiness probe for StepWait stage 0: the same checks HCWaitObserve makes, without Observe.
+    // ProvisionLoadouts builds its name list once, then only pumps the loadout job's fallback step
+    // (a no-op while shared saves run it), so the job keeps progressing while the stage waits ungated.
+    protected bool HCWaitObserveReady()
+    {
+        ExpansionAISettings readySettings = HCXExpansionBridge.HCSettings();
+        if (!readySettings) { return false; }
+        ExpansionAIPatrolSettings readyPatrols = HCXExpansionBridge.HCPatrolSettings();
+        if (!readyPatrols) { return false; }
+        HCXAIDefaults.ProvisionLoadouts(m_Policy);
+        return HCXAIDefaults.HCLoadoutsReady();
     }
     protected void HCWaitObserve()
     {
