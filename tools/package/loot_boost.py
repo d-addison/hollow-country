@@ -752,11 +752,12 @@ _HOARDER_ROSTER = {'weapon': 'guns', 'magazine': 'mags', 'ammo': 'ammo'}
 # Every stock weapons-category row must be selected by hoarder_kind or listed in NOT_HOARDED: `loot_boost
 # check --source <stock mission>` (regenerate_all) fails on a row in neither, so a new vanilla variant cannot
 # silently miss the flag.
+# DayZ 1.30.164423: Glock19_Tan reaches Pistol_Base; HoloOptic_Black is an attachment.
 # Glock_Tan and Crossbow_Summer have vanilla nominal 0: event/non-CE sources only.
 # Deliberately non-roster (#363), they keep only the hoarder flag, with no added CE budget.
 FIREARM_VARIANTS = frozenset((
     'ak101_black', 'ak101_green', 'ak74_black', 'ak74_green', 'akm_gold', 'aks74u_black', 'aks74u_green',
-    'crossbow_summer', 'cz527_black', 'glock_tan', 'derringer_black', 'derringer_pink', 'flaregun', 'm4a1_black', 'm4a1_green', 'mosin9130_desert',
+    'crossbow_summer', 'cz527_black', 'glock19_tan', 'glock_tan', 'derringer_black', 'derringer_pink', 'flaregun', 'm4a1_black', 'm4a1_green', 'mosin9130_desert',
     'mosin9130_camo', 'mosin9130_green', 'scarh', 'scarh_black', 'scarl', 'scarl_black', 'sawedoffb95',
     'sawedofffamas', 'sawedoffizh18', 'sawedoffizh18shotgun', 'sawedoffizh43shotgun', 'sawedoffmagnum',
     'sawedoffmagnum_gold', 'sawedoffmosin9130', 'sawedoffmosin9130_black', 'sawedoffmosin9130_camo',
@@ -772,7 +773,7 @@ NOT_HOARDED = frozenset((
     'ak_suppressor', 'ak_woodbttstck', 'ak_woodbttstck_black', 'ak_woodbttstck_camo', 'ak_woodbttstck_gold',
     'ak_woodhndgrd', 'ak_woodhndgrd_black', 'ak_woodhndgrd_camo', 'ak_woodhndgrd_gold', 'akinaka', 'buisoptic',
     'booniehat_desert', 'fnp45_mrdsoptic', 'fal_foldingbttstck', 'fal_oebttstck', 'guncasekeys_blue',
-    'guncasekeys_orange', 'guncasekeys_red', 'guncase_black', 'guncase_orange', 'guncase_white', 'holooptic',
+    'guncasekeys_orange', 'guncasekeys_red', 'guncase_black', 'guncase_orange', 'guncase_white', 'holooptic', 'holooptic_black',
     'huntingoptic', 'iceaxe', 'improvisedsuppressor', 'jambiya', 'kashtanoptic', 'kazuaroptic', 'kobraoptic',
     'm4_cqbbttstck', 'm4_carryhandleoptic', 'm4_mpbttstck', 'm4_mphndgrd', 'm4_oebttstck', 'm4_plastichndgrd',
     'm4_rishndgrd', 'm4_rishndgrd_black', 'm4_rishndgrd_green', 'm4_suppressor', 'm4_t3nrdsoptic', 'm68optic',
