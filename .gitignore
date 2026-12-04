@@ -55,6 +55,7 @@ Thumbs.db
 /.banso-writer/
 /.banso-brief.md
 /scratchpad-review/
+.scratch/
 /AGENTS.md
 /NEXT_SESSION_PROMPT.md
 /spec.md
