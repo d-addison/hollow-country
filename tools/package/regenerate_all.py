@@ -67,6 +67,10 @@ GENERATORS = (
               'committed bytes match fresh generation'),
     Generator('loot_point_preserve', ('--check', '--prior', '{prior}', '--candidate', '{candidate}',
                                      '--out', LOOT_OUTPUT)),
+    Generator('loot_support_audit', ('--survey-164423', 'check', '--addons', '{addons}',
+                                     '--stock-proto', '{source}/mapgroupproto.xml'),
+              ('geometry_addons', 'source'), '164423 receiver survey matches installed stock collision and reach',
+              digest=False, timeout=180),
     Generator('snafu_optional', ('generate', '--check', '--source', '{source}', '--report', '{snafu_report}'),
               ('source', 'snafu_report'), 'committed bytes match fresh generation'),
     Generator('tactical_flava_optional', ('generate', '--check', '--source', '{source}', '--report', '{tactical_flava_report}'),
@@ -164,6 +168,8 @@ def check_generator(generator, values, timeout):
     # Historical inputs and regenerated outputs stay in disposable directories.
     with tempfile.TemporaryDirectory(prefix='hc-regenerate-check-') as scratch:
         arguments = dict(values)
+        if generator.name == 'loot_support_audit' and values.get('geometry_addons'):
+            arguments['addons'] = values['geometry_addons']
         if generator.name == 'loot_point_preserve':
             for name, revision in LOOT_REVISIONS:
                 try:
