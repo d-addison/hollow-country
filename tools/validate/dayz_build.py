@@ -29,6 +29,15 @@ def pinned():
     return build_value(os.environ.get('HC_DAYZ_BUILD') or pin_record()['build'])
 
 
+def engine_build():
+    """Full engine identity, deliberately without a guessed revision fallback."""
+    record = pin_record()
+    value = record.get('engine_build')
+    if not isinstance(value, str) or not re.fullmatch(re.escape(record['build']) + r'\.\d+', value):
+        raise ValueError('DayZ pin engine_build must be build.revision matching build')
+    return value
+
+
 def native_scripts_dir(build=None):
     return cache_root() / 'native-scripts' / ('scripts-' + build_value(build or pinned()))
 

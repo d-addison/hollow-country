@@ -62,7 +62,7 @@ MAX_JSON_BYTES = 65536
 PHENOMENA = ('overcast', 'fog', 'rain', 'windMagnitude', 'windDirection', 'snowfall')
 WORLDS = ('chernarusplus', 'enoch', 'sakhal', 'nasdara')
 BUILD = dayz_build.pinned()
-BUILDS = (BUILD, BUILD + '.70')
+BUILDS = (BUILD, dayz_build.engine_build())
 FILES = {'cfgweather.xml', 'atmosphere-report.json', 'atmosphere-manifest.json'}
 SECTIONS = {'current': {'actual', 'time', 'duration'}, 'limits': {'min', 'max'},
             'timelimits': {'min', 'max'}, 'changelimits': {'min', 'max'}}
