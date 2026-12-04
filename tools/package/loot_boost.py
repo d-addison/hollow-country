@@ -1866,6 +1866,8 @@ def plan(mission, multiplier=None, points=None, floor_policy=SHIPPED, _limit_she
         for group in economy.xml(pos_after, 'map').findall('group'):
             placed[group.get('name')] = placed.get(group.get('name'), 0) + 1
     proto_after, counts['capacity'] = scale_capacity_proto(proto_after, capacity, placed, knobs['group_cap'])
+    if policy is not None:
+        proto_after = loot_floor_policy.finalize_proto(proto_after, proto_before, policy, floor, baseline=proto_base)
     spread_outputs = []
     counts['spread_types'] = {}
     for name, before, after in outputs:

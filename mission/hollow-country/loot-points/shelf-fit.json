@@ -6125,12 +6125,12 @@
       "mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
       "mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
     },
-    "pbo_names_sizes_sha256": "989bd99c3a9d0697f7003a25cb0ad107747cf3563eaa5016ce86a94c5f62086a",
+    "pbo_names_sizes_sha256": "373da6f5ad005e385310eac3199e92acee81ad960ad1e665a0b58464f9baa589",
     "repo": {
       "config/variety-packs.json": "48e030f33f74bde88caf569177ee27b5babc67c3856b6bfa5715fb697792b268",
       "mission/hollow-country/loot-points/additions-interiors.json": "36efeb07055dc9a097da1900582f244bd697d910f1e91430337f2888cb6ad113",
       "mission/hollow-country/loot-points/additions.json": "082770f6ee2354840d2908ce92b49cb1dca90b5be1426a78d2efee1950587aae",
-      "mission/hollow-country/loot-points/floor-policy.json": "bebbe8ac5c8175a2c2cbd94f60ea7ff93b90429bfe63c9cc20deab181052ff14",
+      "mission/hollow-country/loot-points/floor-policy.json": "ae28af6dc1508bdf4d620d576e3e0505e9a114a18fb9eec94066ffa7014a8e4b",
       "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45",
       "tools/setup/workshop_mods.json": "1d08f9af1bddeea0cb6a70fb5e06e1e200d573baa3581ff4bec8e3108f21ab98"
     }

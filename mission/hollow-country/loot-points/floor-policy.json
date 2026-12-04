@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "hollow-country-loot-floor-policy",
   "enabled": true,
-  "note": "Owner 2026-11-20: avoid floors while keeping guns findable. Evidence-indexed receivers relocate exact native raised, shelf, platform, bed and wreck-interior points without duplicating coordinates. Receivers inherit their native sources' explicit or default container capacity, bounded by relocated points and the policy cap, with at least one slot; added clothing floors retain at least one slot. Native group maxima still apply. Contextual native shelf containers admit equipment including firearms. Bounded explicit Military-only weapon exceptions below preserve at most two slots where no raised receiver is evidenced, pending model survey; they are reported separately as floor equipment, never called shelves. All capacity is CE-owned and point-bounded; no nominal/min edits. Unplaced demand remains traceable. runtime=PENDING. Owner 2026-11-20: big items can use the floor. floor_classes also keeps bulky equipment (barrels, tents, large bags, vehicle doors/hoods/trunks/wheels, generators, spotlights, long tools, base kits) on its native tags: vanilla itemSize area >= 20 or a side >= 7, or CE-reported hard to place on shelf points in fresh-CE boots 133/134. Shelf points cannot hold them, so retagging silently zeroed them and CE retried forever. owner 2026-11-20, full coverage: no place stays vanilla-only. Every removed item point needs an explicit, reasoned refusal reported by a check.",
+  "note": "Owner 2026-11-20: avoid floors while keeping guns findable. Evidence-indexed receivers relocate exact native raised, shelf, platform, bed and wreck-interior points without duplicating coordinates. Receivers inherit their native sources' explicit or default container capacity, bounded by relocated points and the policy cap, with at least one slot; added clothing floors retain at least one slot. Native group maxima still apply. Contextual native shelf containers admit equipment including firearms. Bounded explicit Military-only weapon exceptions below preserve at most two slots where no raised receiver is evidenced, pending model survey; they are reported separately as floor equipment, never called shelves. All capacity is CE-owned and point-bounded; no nominal/min edits. Unplaced demand remains traceable. runtime=PENDING. Owner 2026-11-20: big items can use the floor. floor_classes also keeps bulky equipment (barrels, tents, large bags, vehicle doors/hoods/trunks/wheels, generators, spotlights, long tools, base kits) on its native tags: vanilla itemSize area >= 20 or a side >= 7, or CE-reported hard to place on shelf points in fresh-CE boots 133/134. Shelf points cannot hold them, so retagging silently zeroed them and CE retried forever. owner 2026-11-20, full coverage: no place stays vanilla-only. Every removed item point needs an explicit, reasoned refusal reported by a check. Owner 2026-12-04: explicit wreck_floor_groups retain stock floor containers for all loot. Other groups with no positive evidenced raised equipment receiver retain exactly one native floor equipment slot, bounded at two; categories and usage follow the native source. Five existing building Military weapon exceptions remain unchanged. No stock-positive group may be zeroed.",
   "floor_categories": [
     "clothes"
   ],
@@ -1842,29 +1842,13 @@
       "evidence": "Installed mapgroupproto.xml Land_Container_1Mo: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "-0.416001 -1.088013 -0.023456",
-          "1.865466 -1.088013 0.021198"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Land_Container_1Moh": {
       "evidence": "Installed mapgroupproto.xml Land_Container_1Moh: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "2.265909 -1.087845 -0.196146",
-          "-1.883994 -1.087845 0.166863"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Land_Ship_Big_FrontA": {
       "evidence": "Installed mapgroupproto.xml Land_Ship_Big_FrontA: native elevated tower/hunting platform, wreck deck/interior or military wagon-bed points; exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
@@ -2068,29 +2052,13 @@
       "evidence": "Installed mapgroupproto.xml Wreck_UH1Y: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "1.357636 -1.856922 2.039550",
-          "3.630615 -1.856922 0.478027"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Wreck_Mi8": {
       "evidence": "Installed mapgroupproto.xml Wreck_Mi8: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "-1.927728 -1.697937 -0.790661",
-          "-1.416298 -1.697937 -0.339270"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Wreck_Mi8_Crashed": {
       "evidence": "Installed mapgroupproto.xml Wreck_Mi8_Crashed: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
@@ -2518,15 +2486,7 @@
       "evidence": "Installed mapgroupproto.xml StaticObj_Wreck_Train_Wagon_Tanker_Mil_DE: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "0.318604 1.616232 0.030029",
-          "-4.747559 -0.771843 0.516357"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "StaticObj_Wreck_Train_742_Blue_Mil_DE": {
       "evidence": "Installed mapgroupproto.xml StaticObj_Wreck_Train_742_Blue_Mil_DE: native elevated tower/hunting platform, wreck deck/interior or military wagon-bed points; exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
@@ -2582,29 +2542,13 @@
       "evidence": "Installed mapgroupproto.xml Land_Container_1Mo_DE: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "-2.233888 -1.078072 0.001275",
-          "-0.416001 -1.088013 -0.023456"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Land_Container_1Moh_DE": {
       "evidence": "Installed mapgroupproto.xml Land_Container_1Moh_DE: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "-1.883994 -1.087845 0.166863",
-          "0.381926 -1.087845 0.069467"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Land_Wreck_V3S_DE": {
       "evidence": "Installed mapgroupproto.xml Land_Wreck_V3S_DE: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
@@ -2879,15 +2823,7 @@
       "evidence": "Installed mapgroupproto.xml StaticObj_Wreck_Stryker: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "0.393002 0.006653 -2.649083",
-          "-2.174281 -0.035909 -2.175787"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Land_Wreck_offroad02_aban1_TK": {
       "evidence": "Installed mapgroupproto.xml Land_Wreck_offroad02_aban1_TK: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
@@ -2950,15 +2886,7 @@
       "evidence": "Installed mapgroupproto.xml StaticObj_Wreck_Stryker_DE: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
       "sources": {},
       "widen": [],
-      "floor_exception": {
-        "source": "lootFloor",
-        "points": [
-          "0.393002 0.006653 -2.649083",
-          "-2.174281 -0.035909 -2.175787"
-        ],
-        "max_slots": 2,
-        "reason": "No raised receiver evidenced in the installed native prototype; retain at most two weapon slots at exact native positions. Physical survey required before replacing this exception with model-surface points."
-      }
+      "floor_exception": null
     },
     "Land_Wreck_offroad02_aban1_TK_DE": {
       "evidence": "Installed mapgroupproto.xml Land_Wreck_offroad02_aban1_TK_DE: native shelf-tag-only containers and unique native points 0.30\u20131.65 m above the nearest lower explicit floor plane (lowest plane for mixed-tag containers); exact coordinates retained. Sources below identify every relocated point; widening reuses existing shelves. Surface identity/clearance and CE matching require native visual inspection; no invented height offsets.",
@@ -3029,6 +2957,1278 @@
       },
       "widen": [],
       "floor_exception": null
+    },
+    "Land_Shed_M1": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.504883 -1.174019 0.807373"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_M3": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.299217 -1.048233 0.636453"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_M4": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.876667 -1.211807 1.021349"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_W1": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.223142 -1.146324 -1.269616"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_W2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.699416 -0.021996 0.985949"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_W3": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.952282 -0.885551 -1.611025"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_W4": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.110607 -1.329193 -0.761492"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_W5": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.097940 -1.326691 1.196910"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_Shed_W6": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.919720 -1.320877 -1.997921"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers"
+        ]
+      }
+    },
+    "Land_BusStop_City": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.050297 -0.814950 0.746482"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books"
+        ]
+      }
+    },
+    "Land_Misc_Well_Pump_Blue": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.197451 0.161392 -0.196373"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Misc_Well_Pump_Yellow": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.212863 -0.199158 0.309016"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Workshop2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.388231 -1.188318 -1.272660"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Tower_TC1": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.662598 13.937592 -0.680176"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Tower_TC2_Base": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-7.625049 -2.444519 2.568959"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Garage_Big": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "4.292608 -2.568088 13.710764"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Factory_Small": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootGround",
+        "points": [
+          "-7.740479 -5.814240 3.469726"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Mine_Building": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootGround",
+        "points": [
+          "4.743653 -6.398117 6.037354"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_CementWorks_ExpeditionB": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.687778 1.364494 2.067378"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books",
+          "explosives"
+        ]
+      }
+    },
+    "Land_CementWorks_ExpeditionC": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "7.302239 -0.773104 -1.287850"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books",
+          "explosives"
+        ]
+      }
+    },
+    "Land_CementWorks_RotFurnace": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootGround",
+        "points": [
+          "-14.020213 -18.953934 0.980399"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Lighthouse": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.141053 2.303240 1.387480"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "books"
+        ]
+      }
+    },
+    "Land_Power_Transformer_Build": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.272371 -3.359869 -0.454370"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Water_Station": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.382337 -0.812973 -0.697744"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Sawmill_Illuminanttower": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.519775 10.306648 -1.204590"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Smokestack_Brick": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.034912 12.455635 1.185791"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Smokestack_Medium": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.738525 -3.597801 -1.536865"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Smokestack_Big": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "5.584469 10.755699 0.165783"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Construction_Crane": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.366511 5.738510 7.273761"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "books"
+        ]
+      }
+    },
+    "Land_Construction_House1": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootGround",
+        "points": [
+          "3.395508 -1.972275 1.286377"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Tisy_Base_cooler": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "2.120739 -2.641357 3.013565"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Boathouse": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.871938 3.400490 5.051061"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Airfield_Hangar_Green": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.556982 -5.873707 -2.182739"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food"
+        ]
+      }
+    },
+    "Land_Misc_Scaffolding": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "4.052360 3.408271 -0.770679"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Medical_Tent_Shower": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.895633 -1.529320 -1.835329"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Misc_FeedShack": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.010065 -0.264908 -2.976687"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons"
+        ]
+      }
+    },
+    "Land_Boat_Small1": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.793789 -0.916977 0.463328"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons"
+        ]
+      }
+    },
+    "Land_Boat_Small2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.255975 -0.372841 1.160202"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons"
+        ]
+      }
+    },
+    "Land_Boat_Small3": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.405557 0.180870 0.257555"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons"
+        ]
+      }
+    },
+    "Land_Misc_Greenhouse": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.035645 -1.227242 -0.473145"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "food"
+        ]
+      }
+    },
+    "Land_Misc_Polytunnel": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.005738 -1.198172 2.579468"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "food"
+        ]
+      }
+    },
+    "Land_Barn_Brick2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-3.674581 -4.087738 -2.626487"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Barn_Wood2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.592405 -2.320038 4.909038"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Chapel2_White": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "2.300049 -1.614748 0.497559"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_BusStop_Village2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.935669 -0.361628 0.797119"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food"
+        ]
+      }
+    },
+    "Land_Slum_House2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.503662 -1.157734 -1.166748"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Slum_House4": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "2.056153 -1.231964 1.632080"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Slum_House5": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.541870 -0.931513 -0.256836"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Tower_TC5": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.731323 2.941486 0.652832"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Tower_TC6": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "1.062622 0.666672 0.844726"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_DieselPowerPlant_Building": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "8.851807 -0.284460 -7.380616"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_DieselPowerPlant_Tank_Big": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "5.194458 3.507839 -0.667969"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "food",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_DieselPowerPlant_Tank_Small": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.233887 5.306547 1.234131"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Barn_Metal_Big_Grey": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.889648 -5.435535 1.686035"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Garage_Tall": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "2.150756 -3.597795 -4.109375"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Shed_Closed_Small1": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.434573 -1.344437 3.911987"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Shed_Closed_Small2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-1.395020 -1.394053 -3.715943"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Ruin_HouseSmall1": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-3.120484 1.512075 1.869140"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Ruin_HouseSmall1_NoIvy": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-3.120484 1.512075 1.869140"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Ruin_Church2": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "8.688843 -2.072174 1.159179"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Ruin_Church2_NoIvy": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "8.688843 -2.072174 1.159179"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Lunapark_Carousel_Swan": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-0.053711 -3.755795 -1.877930"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes"
+        ]
+      }
+    },
+    "Land_Lunapark_Autodrome": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-5.870483 0.330002 -4.079590"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "ChristmasTree": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "2.621 1 -3.694"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "containers"
+        ]
+      }
+    },
+    "StaticObj_Misc_SupplyBox3_DE": {
+      "evidence": "Stock 1.30.164423 native floor; no positive equipment receiver after floor policy.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.002854 0.438721 0.542980"
+        ],
+        "max_slots": 1,
+        "reason": "One native floor slot where no evidenced raised equipment receiver remains; categories and usage inherited from stock source.",
+        "categories": [
+          "clothes",
+          "tools"
+        ]
+      }
+    },
+    "Land_Mil_Tower_Small": {
+      "evidence": "Committed new-buildings.json native census supports one floor point in this generated group; no raised receiver is evidenced. Retain its pre-policy lootmax 1. Entry reach remains pending as recorded in that source.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "0.750000 -3.696940 0.250000"
+        ],
+        "max_slots": 1,
+        "reason": "One evidenced native-census floor slot from new-buildings.json; avoid zeroing the generated stock-analog group.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "food",
+          "weapons",
+          "explosives"
+        ]
+      }
+    },
+    "Land_Farm_WaterTower_Small": {
+      "evidence": "Committed new-buildings.json native census supports one floor point in this generated group; no raised receiver is evidenced. Keep one equipment floor slot under both stock and custom type mixes.",
+      "sources": {},
+      "widen": [],
+      "floor_exception": {
+        "source": "lootFloor",
+        "points": [
+          "-2.250000 1.706470 -0.750000"
+        ],
+        "max_slots": 1,
+        "reason": "One evidenced native-census floor slot from new-buildings.json; avoid zeroing the generated stock-analog group.",
+        "categories": [
+          "tools",
+          "containers",
+          "clothes",
+          "weapons",
+          "books",
+          "explosives"
+        ]
+      }
     }
   },
   "collision_support": {
@@ -4309,5 +5509,146 @@
         "reason": "native_receiver_audit_refused"
       }
     }
+  },
+  "wreck_floor_groups": {
+    "Land_Container_1Aoh": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Container_1Aoh_DE": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Container_1Bo": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Container_1Bo_DE": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Container_1Mo": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Container_1Mo_DE": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Container_1Moh": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Container_1Moh_DE": "Stock shipping container; native floor is the cargo bed.",
+    "Land_Train_742_Blue": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "Land_Train_742_Red": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "Land_Train_Wagon_Box": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "Land_Train_Wagon_Box_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "Land_Train_Wagon_Box_Mil_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "Land_Wreck_C130J": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_C130J_Cargo": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Caravan_MGreen": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Caravan_MRust": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Caravan_WBrown": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Caravan_WGreen": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Ikarus": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Ikarus_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Lada_Green": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Lada_Red": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_S1023_Beige": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_S1023_Blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_S1023_Medic_Beige_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_S1023_Red": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Tractor_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Trailer_Closed_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_V3S_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Volha_Blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Volha_Grey": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_Volha_Police": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban1_blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban1_blue_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban1_green": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban1_green_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban1_police_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban1_white": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban1_white_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban2_blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban2_blue_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban2_green": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban2_green_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban2_police_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban2_white": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb01_aban2_white_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban1_black": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban1_black_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban1_blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban1_blue_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban1_red": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban1_red_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban2_black": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban2_black_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban2_blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban2_blue_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban2_red": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_hb02_aban2_red_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_Medic_TK": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_Medic_TK_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban1": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban1_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban1_TK": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban1_TK_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban2": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban2_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban2_TK": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_offroad02_aban2_TK_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_black": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_black_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_police": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_police_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_white": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_white_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_wine": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban1_wine_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_black": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_black_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_police": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_police_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_white": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_white_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_wine": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed01_aban2_wine_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban1_grey": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban1_grey_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban1_red": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban1_red_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban1_yellow": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban1_yellow_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban2_grey": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban2_grey_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban2_red": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban2_red_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban2_yellow": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_sed02_aban2_yellow_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban1_blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban1_blue_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban1_green": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban1_orange": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban1_orange_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban2_blue": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban2_blue_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban2_green": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban2_orange": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_Wreck_truck01_aban2_orange_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_wreck_truck01_aban1_firetruck": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_wreck_truck01_aban1_firetruck_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_wreck_truck01_aban1_green_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_wreck_truck01_aban2_firetruck": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_wreck_truck01_aban2_firetruck_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Land_wreck_truck01_aban2_green_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Train_Wagon_Flat_Industrial_Barrels_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Train_Wagon_Flat_Industrial_Planks_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_BMP1_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_BMP1_NoPlacement_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_BMP2_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_BRDM_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_HMMWV_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_MTVR_Cargo": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_MTVR_Cargo_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_Stryker": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_Stryker_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_T72_Chassis_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_Train_742_Blue_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Train_742_Blue_Mil_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Train_742_Red_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Train_742_Red_Mil_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Train_Wagon_Flat_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Train_Wagon_Flat_Mil_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Train_Wagon_Tanker_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Train_Wagon_Tanker_Mil_DE": "Stock rail vehicle; native floor is the wagon bed or locomotive interior.",
+    "StaticObj_Wreck_Uaz_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "StaticObj_Wreck_Ural_DE": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Wreck_Mi8": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Wreck_Mi8_Crashed": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Wreck_SantasSleigh": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior.",
+    "Wreck_UH1Y": "Stock vehicle wreck; native floor is the vehicle bed or wreck interior."
   }
 }

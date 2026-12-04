@@ -2,10 +2,11 @@
 
 Equipment uses evidence-indexed native shelf and raised/platform points. Native
 coordinates are relocated rather than duplicated. Displaced capacity transfers to
-compatible receivers locally, then across native usage-compatible groups. Exact
-Military group exceptions admit at most two weapon slots where no raised route is
-evidenced. Nominal/min and coordinates are never invented; group maxima are clamped
-to physical capacity. Bulky Motorbike lootdispatch wheels retain native routes. Unmatched
+compatible receivers locally, then across native usage-compatible groups. Explicit
+wreck floors retain stock capacity, categories and tags. Other groups without
+evidenced raised routes retain bounded native floor equipment exceptions; the legacy
+Military weapon containers are preserved. Nominal/min and coordinates are never
+invented; group maxima are clamped to physical capacity. Bulky Motorbike lootdispatch wheels retain native routes. Unmatched
 finite demand and exceptions remain explicit in the install receipt. Counts are offline CE estimates, runtime=PENDING.
 The policy is enabled by default with floor-policy.json enabled=false opt-out.
 """
@@ -28,7 +29,7 @@ MAX_POLICY_BYTES = 256 * 1024
 NAME = re.compile(r'[A-Za-z0-9_]{1,80}')
 KEYS = {'schema', 'kind', 'enabled', 'note', 'floor_categories', 'floor_classes', 'floor_class_patterns',
         'shelf_categories', 'floor_tag', 'shelf_tag', 'floor_container_names', 'floor_container_tags', 'height_checked_container_names', 'extra_floor_container_names',
-        'floor_band_m', 'capacity', 'receivers', 'collision_support', 'receiver_survey'}
+        'floor_band_m', 'capacity', 'receivers', 'collision_support', 'receiver_survey', 'wreck_floor_groups'}
 CAPACITY_KEYS = {'enabled', 'max_container_lootmax', 'preserve_tolerance'}
 SHELF_CATEGORY_CHOICES = frozenset({'tools', 'containers', 'food', 'books', 'weapons', 'explosives', 'lootdispatch'})
 FLOOR_BAND_RANGE = (0.1, 3.0)
@@ -63,7 +64,7 @@ def parse_policy(data):
     if (not isinstance(doc, dict) or not set(doc) <= KEYS or doc.get('schema') != 1 or doc.get('kind') != KIND
             or type(doc.get('enabled')) is not bool):
         raise ValueError('not a loot floor policy')
-    if not KEYS - {'note', 'receivers', 'collision_support', 'receiver_survey'} <= set(doc):
+    if not KEYS - {'note', 'receivers', 'collision_support', 'receiver_survey', 'wreck_floor_groups'} <= set(doc):
         raise ValueError('floor policy is missing a named field')
     if 'collision_support' in doc:
         validate_collision_support(doc['collision_support'])
@@ -79,6 +80,11 @@ def parse_policy(data):
                     or not isinstance(row.get('reason'), str)
                     or not re.fullmatch('[0-9a-f]{64}', str(row.get('stock_sha256')))):
                 raise ValueError('receiver survey group shape')
+    wrecks = doc.setdefault('wreck_floor_groups', {})
+    if (not isinstance(wrecks, dict) or len(wrecks) > MAX_LIST
+            or any(not NAME.fullmatch(name) or not isinstance(reason, str)
+                   or not 1 <= len(reason) <= 500 for name, reason in wrecks.items())):
+        raise ValueError('floor policy wreck floor evidence shape')
     floor_categories = _names(doc['floor_categories'], 'floor_categories')
     shelf_categories = _names(doc['shelf_categories'], 'shelf_categories')
     if not set(floor_categories) <= {'clothes'} or not set(shelf_categories) <= SHELF_CATEGORY_CHOICES:
@@ -138,13 +144,18 @@ def parse_policy(data):
                 loot_boost._point([float(v) for v in point.split()])
         exception = spec['floor_exception']
         if exception is not None:
-            if (not isinstance(exception, dict) or set(exception) != {'source', 'points', 'max_slots', 'reason'}
+            if (not isinstance(exception, dict) or set(exception) not in ({'source', 'points', 'max_slots', 'reason'},
+                                              {'source', 'points', 'max_slots', 'reason', 'categories'})
                     or not NAME.fullmatch(str(exception['source']))
                     or not isinstance(exception['points'], list)
                     or type(exception['max_slots']) is not int or not 1 <= exception['max_slots'] <= 2
                     or len(exception['points']) != exception['max_slots']
                     or not isinstance(exception['reason'], str) or not 1 <= len(exception['reason']) <= 500):
-                raise ValueError('floor policy military weapon exception bounds')
+                raise ValueError('floor exception bounds')
+            if 'categories' in exception:
+                _names(exception['categories'], 'floor exception categories')
+                if not exception['categories']:
+                    raise ValueError('floor exception categories empty')
             if any(not isinstance(point, str) for point in exception['points']):
                 raise ValueError('exception point must be native xyz text')
             for point in exception['points']:
@@ -431,6 +442,8 @@ def _floor_tag_edits(masked, container, floor_tag, shelf_tag):
 
 SURFACE_RECEIVER = 'lootHCReceiver'
 WEAPON_EXCEPTION = 'lootHCWeaponException'
+FLOOR_EXCEPTION = 'lootHCFloorException'
+EXCEPTIONS = (WEAPON_EXCEPTION, FLOOR_EXCEPTION)
 
 
 def provision_receivers(data, policy):
@@ -447,13 +460,20 @@ def provision_receivers(data, policy):
     report = {'groups': {}, 'absent': [], 'surface_points': 0, 'exception_points': 0,
               'runtime_acceptance': 'pending'}
     groups = {g.get('name'): g for g in root.findall('group')}
+    text = data.decode('utf-8-sig')
+    scanned = {name: cs for name, _, cs in _scan(text, loot_boost._mask(text), default_lootmax)}
+    for name in policy.get('wreck_floor_groups', {}):
+        if name not in groups:
+            raise ValueError('unknown wreck floor group: ' + name)
     for name, spec in sorted(policy.get('receivers', {}).items()):
+        if name in policy.get('wreck_floor_groups', {}):
+            continue
         group = groups.get(name)
         if group is None:
             report['absent'].append(name)
             continue
         existing = {c.get('name'): c for c in group.findall('container')}
-        if SURFACE_RECEIVER in existing or WEAPON_EXCEPTION in existing:
+        if {SURFACE_RECEIVER, *EXCEPTIONS} & existing.keys():
             raise ValueError('receiver already present: ' + name)
         row = {'surface_points': 0, 'exception_points': 0, 'widened': [], 'relocations': [],
                'evidence': spec['evidence']}
@@ -471,13 +491,31 @@ def provision_receivers(data, policy):
         selections = [(SURFACE_RECEIVER, spec['sources'], policy['shelf_categories'])]
         exception = spec['floor_exception']
         if exception:
-            if 'Military' not in {u.get('name') for u in group.findall('usage')}:
+            if 'categories' not in exception and 'Military' not in {u.get('name') for u in group.findall('usage')}:
                 raise ValueError('weapon floor exceptions require native Military usage: ' + name)
-            selections.append((WEAPON_EXCEPTION, {exception['source']: exception['points']}, ['weapons']))
+            source = existing.get(exception['source'])
+            native_categories = [c.get('name') for c in source.findall('category')] if source is not None else []
+            if 'categories' in exception and exception['categories'] != native_categories:
+                raise ValueError('floor exception native categories changed: ' + name)
+            if 'categories' in exception:
+                cs = scanned[name]
+                floor_y = min((y for c in cs for y in c['ys']), default=0.0)
+                if not any(c['name'] == exception['source'] and _is_floor(c, floor_y, policy) for c in cs):
+                    raise ValueError('floor exception source is not a native floor: ' + name)
+                # Preserve any source-level native usage restriction as well as the group's usage.
+                native_usages = [u.attrib.copy() for u in source.findall('usage')]
+            else:
+                native_usages = []
+            target = FLOOR_EXCEPTION if 'categories' in exception else WEAPON_EXCEPTION
+            selections.append((target, {exception['source']: exception['points']},
+                               exception.get('categories', ['weapons'])))
         used = set()
         for target, sources, categories in selections:
             receiver = ET.Element('container', {'name': target})
             source_capacity = 0
+            if target == FLOOR_EXCEPTION:
+                for usage in native_usages:
+                    ET.SubElement(receiver, 'usage', usage)
             for cat in categories:
                 ET.SubElement(receiver, 'category', {'name': cat})
             ET.SubElement(receiver, 'tag', {'name': policy['shelf_tag']})
@@ -499,11 +537,11 @@ def provision_receivers(data, policy):
                 # default. Relocating their points must not create an inert shell
                 # whose admission depends on unrelated displaced demand/headroom.
                 limit = min(count, policy['capacity']['max_container_lootmax'], max(1, source_capacity))
-                if target == WEAPON_EXCEPTION:
+                if target in EXCEPTIONS:
                     limit = min(limit, exception['max_slots'])
                 receiver.set('lootmax', str(limit))
                 group.append(receiver)
-                key = 'exception_points' if target == WEAPON_EXCEPTION else 'surface_points'
+                key = 'exception_points' if target in EXCEPTIONS else 'surface_points'
                 row[key] += count
                 report[key] += count
         report['groups'][name] = row
@@ -525,7 +563,7 @@ def finish_receivers(data, report, policy, floor_report):
             if len(found) != 1:
                 raise ValueError('receiver relocation verification failed: ' + name)
             source.remove(found[0])
-        for cname in (SURFACE_RECEIVER, WEAPON_EXCEPTION):
+        for cname in (SURFACE_RECEIVER, *EXCEPTIONS):
             if cname not in containers:
                 continue
             c = containers[cname]
@@ -533,10 +571,10 @@ def finish_receivers(data, report, policy, floor_report):
                 raise ValueError('receiver has points but no capacity: ' + name + '/' + cname)
             if int(c.get('lootmax')) > len(c.findall('point')):
                 raise ValueError('receiver capacity exceeds its physical points: ' + name)
-            if cname == WEAPON_EXCEPTION:
+            if cname in EXCEPTIONS:
                 maximum = policy['receivers'][name]['floor_exception']['max_slots']
                 if int(c.get('lootmax')) > maximum:
-                    raise ValueError('military exception exceeds its bound: ' + name)
+                    raise ValueError('floor exception bounds exceeded: ' + name)
                 exception_slots += int(c.get('lootmax'))
             # Every introduced position has exactly one final owner, including stock shelves.
             for point in c.findall('point'):
@@ -545,7 +583,7 @@ def finish_receivers(data, report, policy, floor_report):
                             for p in group.iter('point'))
                 if count != 1:
                     raise ValueError('receiver overlaps another native point: ' + name)
-    introduced_names = {SURFACE_RECEIVER, WEAPON_EXCEPTION, *policy['extra_floor_container_names']}
+    introduced_names = {SURFACE_RECEIVER, *EXCEPTIONS, *policy['extra_floor_container_names']}
     introduced = [c for g in root.findall('group') for c in g.findall('container')
                   if c.get('name') in introduced_names and c.findall('point')]
     zero_capacity = [c for c in introduced if int(c.get('lootmax', str(_default(root)))) <= 0]
@@ -561,7 +599,10 @@ def finish_receivers(data, report, policy, floor_report):
     scanned = _scan(text, loot_boost._mask(text), _default(root))
     floor_report['slots_after'] = sum(min(limit, sum(min(c['lootmax'], len(c['ys'])) for c in cs))
                                     for _, limit, cs in scanned)
-    floor_report['weapon_exception_slots_after'] = exception_slots
+    floor_report['floor_exception_slots'] = exception_slots
+    floor_report['weapon_exception_slots_after'] = sum(
+        int(c.get('lootmax')) for g in root.findall('group')
+        for c in g.findall('container') if c.get('name') == WEAPON_EXCEPTION)
     floor_report['floor_nonclothing_slots_after'] = round(
         floor_report['floor_nonclothing_slots_after'] + exception_slots, 2)
     return output
@@ -598,6 +639,8 @@ def rebalance_proto(data, rows_by_file, policy):
     spare_receivers = []
     for gname, group_max, containers in _scan(text, masked, default_lootmax):
         report['slots_before'] += min(group_max, sum(min(c['lootmax'], len(c['ys'])) for c in containers))
+        if gname in policy.get('wreck_floor_groups', {}):
+            continue
         ys = [y for c in containers for y in c['ys']]
         group_floor = min(ys) if ys else 0.0
         floors, shelves = [], []
@@ -608,7 +651,7 @@ def rebalance_proto(data, rows_by_file, policy):
                 shelves.append(c)
         room = [max(0, min(len(c['ys']),
                            policy['receivers'][gname]['floor_exception']['max_slots']
-                           if c['name'] == 'lootHCWeaponException' else cap['max_container_lootmax'])
+                           if c['name'] in EXCEPTIONS else cap['max_container_lootmax'])
                     - c['lootmax']) if cap['enabled'] else 0 for c in shelves]
         gained = [0] * len(shelves)
         compatible = {name: [i for i, receiver in enumerate(shelves) if _matches(table[name], receiver, 'after')]
@@ -617,7 +660,7 @@ def rebalance_proto(data, rows_by_file, policy):
             if group_max > 0:
                 supply[name]['compatible_shelf_points'] += sum(
                     min(len(shelves[i]['ys']), shelves[i]['lootmax'] + room[i]) for i in indexes
-                    if shelves[i]['name'] != 'lootHCWeaponException')
+                    if shelves[i]['name'] not in EXCEPTIONS)
         removed_by_container = {}
         for c in floors:
             report['floor_containers'] += 1
@@ -693,7 +736,7 @@ def rebalance_proto(data, rows_by_file, policy):
             if not remaining:
                 break
             for i, c in enumerate(shelves):
-                if c['name'] == WEAPON_EXCEPTION or not _matches(table[name], c, 'after'):
+                if c['name'] in EXCEPTIONS or not _matches(table[name], c, 'after'):
                     continue
                 amount = min(remaining, room[i] - gained[i], headroom[0])
                 gained[i] += amount
@@ -721,7 +764,9 @@ def rebalance_proto(data, rows_by_file, policy):
     report['slots_after'] = sum(min(limit, sum(min(c['lootmax'], len(c['ys'])) for c in containers))
                                 for _, limit, containers in after_groups)
     unexpected_floor_route = False
-    for _, limit, containers in after_groups:
+    for gname, limit, containers in after_groups:
+        if gname in policy.get('wreck_floor_groups', {}):
+            continue
         floor_y = min((y for c in containers for y in c['ys']), default=0.0)
         for c in containers:
             if not _is_floor(c, floor_y, policy):
@@ -791,6 +836,107 @@ def _default(root):
     return 0
 
 
+def check_never_zero(stock, output):
+    """Refuse every stock-positive group with no effective final capacity."""
+    old, new = economy.xml(stock, 'prototype'), economy.xml(output, 'prototype')
+    defaults_old, defaults_new = loot_boost._proto_defaults(old), loot_boost._proto_defaults(new)
+    groups = {g.get('name'): g for g in new.findall('group')}
+    zeroed = []
+    for group in old.findall('group'):
+        if int(group.get('lootmax', defaults_old.get('group', 0))) < 1:
+            continue
+        name = group.get('name')
+        final = groups.get(name)
+        if (final is None or int(final.get('lootmax', defaults_new.get('group', 0))) < 1
+                or sum(int(c.get('lootmax', defaults_new.get('container', 0)))
+                       for c in final.findall('container')) < 1):
+            zeroed.append(name)
+    if zeroed:
+        raise ValueError(' '.join('group_zeroed=' + name for name in zeroed))
+
+
+def finalize_proto(data, stock, policy, report, baseline=None):
+    """Restore exact stock wreck floors after capacity scaling; validate final output."""
+    import copy
+    root, native = economy.xml(data, 'prototype'), economy.xml(stock, 'prototype')
+    groups = {g.get('name'): g for g in root.findall('group')}
+    originals = {g.get('name'): g for g in native.findall('group')}
+    defaults = loot_boost._proto_defaults(native)
+    final_defaults = loot_boost._proto_defaults(root)
+    text = stock.decode('utf-8-sig')
+    scanned = {name: cs for name, _, cs in _scan(text, loot_boost._mask(text), _default(native))}
+    for name in policy.get('wreck_floor_groups', {}):
+        if name not in originals:
+            raise ValueError('unknown wreck floor group: ' + name)
+        group, original = groups[name], originals[name]
+        cs = scanned[name]
+        floor_y = min((y for c in cs for y in c['ys']), default=0.0)
+        floors = {c['name'] for c in cs if _is_floor(c, floor_y, policy)}
+        for source in original.findall('container'):
+            if source.get('name') not in floors:
+                continue
+            old = next((c for c in group.findall('container') if c.get('name') == source.get('name')), None)
+            if old is None:
+                raise ValueError('wreck floor missing: ' + name + '/' + source.get('name'))
+            index = list(group).index(old)
+            group.remove(old)
+            restored = copy.deepcopy(source)
+            # The boost changes prototype defaults; pin an inherited native limit
+            # explicitly so a stock floor still has its stock effective capacity.
+            if restored.get('lootmax') is None:
+                restored.set('lootmax', str(defaults.get('container', 0)))
+            group.insert(index, restored)
+        # Staged receiver copies must yield to the exact native floor geometry.
+        positions = {tuple(float(v) for v in p.get('pos').split())
+                     for c in group.findall('container') if c.get('name') in floors for p in c.findall('point')}
+        for c in list(group.findall('container')):
+            if c.get('name') == WEAPON_EXCEPTION:
+                group.remove(c)
+            elif c.get('name') == SURFACE_RECEIVER:
+                for point in list(c.findall('point')):
+                    if tuple(float(v) for v in point.get('pos').split()) in positions:
+                        c.remove(point)
+                c.set('lootmax', str(min(int(c.get('lootmax', '0')), len(c.findall('point')))))
+        for xyz in positions:
+            if sum(tuple(float(v) for v in point.get('pos').split()) == xyz
+                   for point in group.iter('point')) != 1:
+                raise ValueError('duplicate wreck floor point: ' + name)
+        capacity = sum(min(int(c.get('lootmax', final_defaults.get('container', 0))), len(c.findall('point')))
+                       for c in group.findall('container'))
+        group.set('lootmax', str(min(int(original.get('lootmax', defaults.get('group', 0))), capacity)))
+    exception_slots = 0
+    for name, spec in policy.get('receivers', {}).items():
+        exception = spec.get('floor_exception')
+        if not exception or 'categories' not in exception or name not in groups:
+            continue
+        group = groups[name]
+        c = next(c for c in group.findall('container') if c.get('name') == FLOOR_EXCEPTION)
+        c.set('lootmax', str(exception['max_slots']))
+        exception_slots += exception['max_slots']
+        if int(group.get('lootmax', final_defaults.get('group', 0))) == 0:
+            group.set('lootmax', '1')
+    output = xml_text.document(root)
+    check_never_zero(stock if baseline is None else baseline, output)
+    loot_boost._verify_proto_caps(root)
+    report['floor_exception_slots'] = exception_slots + report.get('weapon_exception_slots_after', 0)
+    report['wreck_floor_groups'] = len(policy.get('wreck_floor_groups', {}))
+    report['equipment_floor_slots_after'] = equipment_floor_slots(output, policy)
+    return output
+
+
+def equipment_floor_slots(data, policy):
+    """Summed point-bounded equipment floor limits, capped once per group."""
+    root = economy.xml(data, 'prototype')
+    text = data.decode('utf-8-sig')
+    total = 0
+    for _, limit, cs in _scan(text, loot_boost._mask(text), _default(root)):
+        floor_y = min((y for c in cs for y in c['ys']), default=0.0)
+        total += min(limit, sum(min(c['lootmax'], len(c['ys'])) for c in cs
+                               if c['cats'] & set(policy['shelf_categories'])
+                               and (c['name'] in EXCEPTIONS or _is_floor(c, floor_y, policy))))
+    return total
+
+
 def describe(report):
     """One admission/status line; honest that nothing was observed in DayZ."""
     if not report.get('enabled'):
@@ -801,6 +947,7 @@ def describe(report):
             % (report.get('retagged_types', 0), report['floor_containers'], report['converted'],
                report['kept_without_shelf_room'], report['displaced'], report['transferred'], report['unplaced'],
                report['floor_nonclothing_slots_before'], report['floor_nonclothing_slots_after'])
-            + ' weapon_floor_exception_slots=%d supply_gap_classes=%d shelf_fit_kept_vanilla=%d runtime=PENDING'
-            % (report.get('weapon_exception_slots_after', 0), len(report.get('supply_gaps', {})),
+            + ' floor_exception_slots=%d equipment_floor_slots=%d supply_gap_classes=%d shelf_fit_kept_vanilla=%d runtime=PENDING'
+            % (report.get('floor_exception_slots', 0), report.get('equipment_floor_slots_after', 0),
+               len(report.get('supply_gaps', {})),
                report.get('shelf_fit_kept_vanilla', 0)))

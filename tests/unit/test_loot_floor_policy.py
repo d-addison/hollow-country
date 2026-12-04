@@ -89,6 +89,62 @@ class FloorPolicy(unittest.TestCase):
         self.assertEqual(ET.fromstring(output).find('group/container').get('lootmax'), '1')
 
 
+    def test_wreck_floors_pass_through_after_capacity_scaling(self):
+        stock, rows, policy = self.fixture()
+        policy['wreck_floor_groups'] = {'TestGarage': 'Native vehicle cargo bed.'}
+        staged, receivers = floor.provision_receivers(stock, policy)
+        staged, report = floor.rebalance_proto(staged, [rows], policy)
+        staged = floor.finish_receivers(staged, receivers, policy, report)
+        scaled = ET.fromstring(staged)
+        scaled.find('group/container').set('lootmax', '0')
+        output = floor.finalize_proto(ET.tostring(scaled), stock, policy, report)
+        old, new = ET.fromstring(stock), ET.fromstring(output)
+        self.assertEqual(ET.tostring(old.find('group/container')),
+                         ET.tostring(new.find('group/container')))
+        self.assertIsNone(new.find('group/container[@name="lootHCWeaponException"]'))
+        self.assertEqual(receivers['groups'], {})
+        # Inherited stock limits must survive the boost's changed defaults too.
+        inherited = ET.fromstring(stock)
+        del inherited.find('group/container').attrib['lootmax']
+        scaled.find('defaults/default').set('lootmax', '8')
+        output = floor.finalize_proto(ET.tostring(scaled), ET.tostring(inherited), policy, report)
+        self.assertEqual(ET.fromstring(output).find('group/container').get('lootmax'), '2')
+        policy['wreck_floor_groups']['UnknownWreck'] = 'Typo must refuse.'
+        with self.assertRaisesRegex(ValueError, 'UnknownWreck'):
+            floor.provision_receivers(stock, policy)
+
+    def test_general_floor_exception_inherits_native_categories_and_bound(self):
+        stock, _, policy = self.fixture()
+        policy['wreck_floor_groups'] = {}
+        policy['receivers'] = {'TestGarage': {
+            'evidence': 'No evidenced raised receiver.', 'sources': {}, 'widen': [],
+            'floor_exception': {'source': policy['floor_container_names'][0],
+                                'points': ['0 0 0'], 'max_slots': 1,
+                                'categories': ['tools'], 'reason': 'One native floor slot.'}}}
+        output, _ = floor.provision_receivers(stock, policy)
+        c = ET.fromstring(output).find('group/container[@name="lootHCFloorException"]')
+        self.assertEqual(c.get('lootmax'), '1')
+        self.assertEqual([c.get('name') for c in c.findall('category')], ['tools'])
+        self.assertEqual([p.get('pos') for p in c.findall('point')], ['0 0 0'])
+        policy.pop('_classes')
+        policy['receivers']['TestGarage']['floor_exception'].update(
+            max_slots=3, points=['0 0 0', '1 0 0', '2 0 0'])
+        with self.assertRaisesRegex(ValueError, 'floor exception bounds'):
+            floor.parse_policy(json.dumps(policy).encode())
+
+    def test_group_zeroed_refuses_group_and_container_zero(self):
+        stock, _, _ = self.fixture()
+        for zero_group in (True, False):
+            output = ET.fromstring(stock)
+            if zero_group:
+                output.find('group').set('lootmax', '0')
+            else:
+                for c in output.findall('group/container'):
+                    c.set('lootmax', '0')
+            with self.subTest(zero_group=zero_group), self.assertRaisesRegex(
+                    ValueError, 'group_zeroed=TestGarage'):
+                floor.check_never_zero(stock, ET.tostring(output))
+
     def test_shelf_admission_preserves_refused_rows_exactly(self):
         rows = [b'<type name="Pipe"><nominal>8</nominal><min>3</min><category name="tools"/></type>',
                 b'<type name="LowFloor"><category name="tools"/><tag name="floor"/></type>',
