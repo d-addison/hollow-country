@@ -10,6 +10,8 @@ from unittest import mock
 from tools.setup import friend_install as fi
 from tools.setup import workshop_sync as ws
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 def put(root, rel, data):
     path = root / rel
@@ -38,6 +40,8 @@ class RefreshTests(unittest.TestCase):
             rows[rel] = dict(path=rel, sha256=digest, size=src.stat().st_size, item=item['id'])
         self.receipt = ws.receipt_data(rows, {'@CF', '@CF/addons', '@CF/keys', 'keys'})
         ws.write_json_atomic(self.root / ws.RECEIPT_NAME, self.receipt)
+        # The stock preflight reads the bundle's shipped build pin (friend_bundle BUNDLE_EXTRA_FILES).
+        put(self.base / 'bundle', 'config/dayz-build.json', (ROOT / 'config/dayz-build.json').read_bytes())
         args = fi.build_parser().parse_args(['--bundle', str(self.base / 'bundle'), '--assume-stopped'])
         self.ctx = fi.Ctx(args, io.StringIO(), None)
         self.ctx.server = self.root
