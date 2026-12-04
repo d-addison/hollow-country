@@ -7,9 +7,9 @@
 // EnScript.c:94 Class.Cast, :380,394,407 Count/Find/Insert;
 // EnString.c:199 Length; EnConvert.c:30 ToString; EnDebug.c:96 Print;
 // EnSystem.c:397 FileExist. JSON/file operations reuse HCV2ThreatStore/HCGroupJson.
-// Tick bound: ONE command, ONE Describe (<=64 points/8 routes), <=32 sender
-// matches; final snapshot visits <=1024 points +128*64 vertices, emits <=512
-// vertices, <=16 layers. Request-only capture; one global pending capture.
+// Tick bound: ONE dispatch, capture/build step or send, rotating with lootmap;
+// capture retains its four-source-row/16-vertex budget. Wire emits <=512 marks
+// across <=24 layers. One active capture plus one coalesced rebuild.
 // Ingress: <=1 queued command per core tick; per-admin 1s commands/5s snapshot.
 // Off: no allocations, RPC subscription, profile reads or tick work.
 // #203 API-neutral server permission seam. No client UI/profile role data is trusted.
@@ -184,6 +184,13 @@ class HCAdminModule : HCModule
     protected ref HCDebugSnapshot m_Capture;
     protected ref HCAdminSnapshotWire m_SnapshotBuild;
     protected ref HCAdminReply m_SnapshotReply;
+    protected ref HCWorkBudget m_TickBudget = new HCWorkBudget;
+    protected int m_WorkTurn;
+    protected bool m_RebuildPending;
+    protected PlayerIdentity m_RebuildSender;
+    protected int m_RebuildTicket;
+    protected float m_CaptureStarted;
+    protected bool m_StallLogged;
     protected bool m_DebugEnabled;
     protected bool m_LootMapRootReady;
     // Native EnScript.c:857,902,917 map Clear/Set/Contains.
@@ -651,11 +658,18 @@ class HCAdminModule : HCModule
             float now = GetGame().GetTickTime();
             if (!m_DebugEnabled) { HCReply(sender, ticket, command, false, "EnableDebugSnapshot-off; contributors-unavailable"); return false; }
             if (now < m_SnapshotAt[slot]) { HCReply(sender, ticket, command, false, "snapshot-cooldown=5s"); return false; }
-            if (m_Capture) { HCReply(sender, ticket, command, false, "snapshot-queue-cap=1"); return false; }
             m_SnapshotAt[slot] = now + 5;
-            m_Capture = new HCDebugSnapshot(0);
-            m_CaptureSender = sender;
-            m_CaptureTicket = ticket;
+            if (m_Capture || m_RebuildPending)
+            {
+                // Latest request replaces the single pending rebuild, never the
+                // active document/ticket. No second capture is allocated here.
+                m_RebuildPending = true;
+                m_RebuildSender = sender;
+                m_RebuildTicket = ticket;
+                HCReply(sender, ticket, command, true, "capture-coalesced; pending-rebuild=1");
+                return true;
+            }
+            HCStartSnapshot(sender, ticket);
             HCReply(sender, ticket, command, true, "capture-queued; one-contributor-per-tick");
             return true;
         }
@@ -691,6 +705,53 @@ class HCAdminModule : HCModule
         return ok;
     }
 
+    protected void HCStartSnapshot(PlayerIdentity sender, int ticket)
+    {
+        m_Capture = new HCDebugSnapshot(0);
+        m_CaptureSender = sender;
+        m_CaptureTicket = ticket;
+        m_CaptureStarted = GetGame().GetTickTime();
+        m_StallLogged = false;
+    }
+
+    protected void HCClearSnapshot()
+    {
+        m_Capture = null;
+        m_CaptureSender = null;
+        m_CaptureTicket = 0;
+        m_SnapshotBuild = null;
+        m_SnapshotReply = null;
+        m_CaptureStarted = 0;
+        m_StallLogged = false;
+    }
+
+    protected void HCSnapshotTick()
+    {
+        if (!m_Capture)
+        {
+            PlayerIdentity rebuildSender = m_RebuildSender;
+            int rebuildTicket = m_RebuildTicket;
+            m_RebuildPending = false;
+            m_RebuildSender = null;
+            m_RebuildTicket = 0;
+            if (HCAuthorized(rebuildSender) && HCPlayer(rebuildSender)) { HCStartSnapshot(rebuildSender, rebuildTicket); }
+            return;
+        }
+        if (m_SnapshotReply)
+        {
+            HCSend(m_CaptureSender, m_SnapshotReply);
+            HCClearSnapshot();
+        }
+        else if (m_SnapshotBuild)
+        {
+            if (m_SnapshotBuild.HCBuildNext()) { m_SnapshotReply = m_SnapshotBuild.HCReply(); }
+        }
+        else if (m_Capture.HCCaptureNext())
+        {
+            m_SnapshotBuild = new HCAdminSnapshotWire(m_Capture, m_CaptureTicket);
+        }
+    }
+
     override void OnTick(float deltaTime)
     {
         // Cheap cadence note (HCServer passes the real elapsed seconds), kept while idle.
@@ -698,44 +759,48 @@ class HCAdminModule : HCModule
         int sampleMs = deltaTime * 1000;
         m_ObservedTickMs = HCAdminLootMap.HCSmoothTickMs(m_ObservedTickMs, sampleMs);
         if (!m_Running) { return; }
-        if (!m_Pending && !m_Capture && !m_LootMap) { return; }
+        if (!m_Pending && !m_Capture && !m_RebuildPending && !m_LootMap) { return; }
+        m_TickBudget.HCReset(1, HCPerfConfig.HCGet().SliceMs);
         m_Players.Clear();
         HCReached.Mark("admin.request");
         HCModuleReadiness.HCUse("AdminMap", "request");
         GetGame().GetPlayers(m_Players);
-        if (m_Pending)
+        // Validate every tick, even when another lane runs. Revocation/disconnect
+        // discards partial output before it can reach the send lane.
+        if (m_Capture && (!HCAuthorized(m_CaptureSender) || !HCPlayer(m_CaptureSender))) { HCClearSnapshot(); }
+        if (m_RebuildPending && (!HCAuthorized(m_RebuildSender) || !HCPlayer(m_RebuildSender)))
         {
-            ref HCAdminRequest request = m_Pending;
-            PlayerIdentity sender = m_PendingSender;
-            m_Pending = null;
-            m_PendingSender = null;
-            HCDispatch(sender, request.Command, request.Value, request.Ticket);
+            m_RebuildPending = false;
+            m_RebuildSender = null;
+            m_RebuildTicket = 0;
         }
-        if (m_Capture)
+        if (m_Capture && !m_StallLogged && GetGame().GetTickTime() - m_CaptureStarted > 60)
         {
-            if (!HCAuthorized(m_CaptureSender) || !HCPlayer(m_CaptureSender))
+            Print("[HC Perf] admin_snapshot_stalled age_s=" + (GetGame().GetTickTime() - m_CaptureStarted).ToString() + " action=continue runtime=PENDING");
+            m_StallLogged = true;
+        }
+        // One lane per owner tick. Rotation prevents ingress or a long snapshot
+        // starving the other work. Inner capture/build cursors retain row caps.
+        if (m_TickBudget.HCContinue())
+        {
+            for (int lane = 0; lane < 3; lane++)
             {
-                m_Capture = null; m_CaptureSender = null;
-                m_SnapshotBuild = null; m_SnapshotReply = null;
-            }
-            else if (m_SnapshotReply)
-            {
-                // Send in a later tick than the final build chunk. Keep capture
-                // occupied until delivery: second-request refusal stays unchanged.
-                HCSend(m_CaptureSender, m_SnapshotReply);
-                m_Capture = null; m_CaptureSender = null;
-                m_SnapshotBuild = null; m_SnapshotReply = null;
-            }
-            else if (m_SnapshotBuild)
-            {
-                if (m_SnapshotBuild.HCBuildNext()) { m_SnapshotReply = m_SnapshotBuild.HCReply(); }
-            }
-            else if (m_Capture.HCCaptureNext())
-            {
-                m_SnapshotBuild = new HCAdminSnapshotWire(m_Capture, m_CaptureTicket);
+                int turn = m_WorkTurn;
+                m_WorkTurn++;
+                if (m_WorkTurn >= 3) { m_WorkTurn = 0; }
+                if (turn == 0 && m_Pending)
+                {
+                    ref HCAdminRequest request = m_Pending;
+                    PlayerIdentity sender = m_PendingSender;
+                    m_Pending = null;
+                    m_PendingSender = null;
+                    HCDispatch(sender, request.Command, request.Value, request.Ticket);
+                    break;
+                }
+                if (turn == 1 && (m_Capture || m_RebuildPending)) { HCSnapshotTick(); break; }
+                if (turn == 2 && m_LootMap) { HCLootMapTick(); break; }
             }
         }
-        HCLootMapTick();
         m_Players.Clear();
     }
 
@@ -749,11 +814,12 @@ class HCAdminModule : HCModule
         HCAdminFixtures.HCConfigure(false);
         m_Status.HCPublish("off", "server_stopped");
         m_Pending = null;
-        m_Capture = null;
-        m_SnapshotBuild = null;
-        m_SnapshotReply = null;
+        HCClearSnapshot();
+        m_RebuildPending = false;
+        m_RebuildSender = null;
+        m_RebuildTicket = 0;
+        m_WorkTurn = 0;
         m_PendingSender = null;
-        m_CaptureSender = null;
         m_Admins = null;
         m_Denied = null;
         m_CommandAt = null;

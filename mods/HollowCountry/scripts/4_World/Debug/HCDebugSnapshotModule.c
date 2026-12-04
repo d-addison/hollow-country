@@ -171,6 +171,11 @@ class HCDebugSnapshotModule : HCModule
             }
             return;
         }
+        // One capture-lifecycle step per tick, including creation and bind.
+        // HCCaptureNext separately limits source rows to four and route vertices
+        // to sixteen through HCWorkBudget; never loop over contributors here.
+        m_CaptureBudget.HCReset(1, HCPerfConfig.HCGet().SliceMs);
+        if (!m_CaptureBudget.HCContinue()) { return; }
         if (!m_Snapshot)
         {
             if (m_Elapsed < HCPerfConfig.HCGet().DebugSnapshotIntervalSeconds) { return; }
@@ -179,11 +184,9 @@ class HCDebugSnapshotModule : HCModule
             if (worldTime < 0) { HCRefuse(); return; }
             m_Snapshot = new HCDebugSnapshot(worldTime);
             m_Captured = false;
+            return;
         }
-        // HCCaptureNext retains source/vertex cursors under HCWorkBudget:
-        // <=16 spatial rows per tick. Keep final capture rows separate from bind.
-        m_CaptureBudget.HCReset(1, HCPerfConfig.HCGet().SliceMs);
-        if (!m_CaptureBudget.HCContinue()) { return; }
+        // Keep final capture rows separate from save allocation and HCBind.
         if (!m_Captured)
         {
             m_Captured = m_Snapshot.HCCaptureNext();
