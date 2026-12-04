@@ -56,6 +56,24 @@ class AdminWorldCatalogTests(unittest.TestCase):
                 self.assertIn(hashlib.sha256(payload.encode()).hexdigest(),
                               catalog.render(rows, 7, 'stock', 'inputs'))
 
+    def test_wide_sites_follow_the_candidates_with_the_next_indices(self):
+        shelters = json.loads((catalog.ROOT / 'mission/hollow-country/travel/auditshelter_scenes.json').read_text())
+        data = json.loads((catalog.ROOT / catalog.DATA).read_bytes())
+        points = {}
+        for row in data['Rows']:
+            if row['Layer'] == 'shelter-sites':
+                points.setdefault(row['Label'], []).append((row['Detail'].split(';')[0], row['Position']))
+        wide = [row for row in shelters['AdditionalScenes'] if row['Sites']]
+        self.assertTrue(wide)
+        for row in wide + [dict(Name=name, Candidates=pool, Sites=shelters['LegacyBarnSites'][name])
+                           for name, pool in shelters['LegacyBarnPools'].items() if shelters['LegacyBarnSites'][name]]:
+            expected = [point for point in row['Candidates']] + [site['Position'] for site in row['Sites']]
+            names = [f'Possible shelter site {index}' for index in range(len(expected))]
+            got = points[row['Name']]
+            self.assertEqual([name for name, _ in got], names)
+            self.assertEqual([position for _, position in got],
+                             [[float(f'{v:.3f}') for v in point] for point in expected])
+
     def test_missing_or_changed_json_output_is_refused(self):
         path = self.root / catalog.DATA
         original = path.read_bytes()
