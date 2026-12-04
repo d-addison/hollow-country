@@ -81,6 +81,10 @@ Skill: `hc-enforce-pitfalls`. Rule ids come from `tools/validate/enforce_lint.py
 Comments under `mods/` that cite a build or issue and say what failed. Open the file before changing the code they describe.
 
 
+### `mods/HollowCountry/scripts/3_Game/HCBuildIdentity.c`
+
+- Native evidence: GetGame().GetVersion(out string) on the real engine returned "1.30.164289.70" (interior-sampler-001 census.json "version") and "1.30.164423.89" (local boot 2026-12-04, build 219 RPT [HC Identity] line). The reviewed script snapshots are "1.30.164289" and "1.30.164423" (native-scripts cache; config/dayz-build.json pins 1.30.164423).
+
 ### `mods/HollowCountry/scripts/4_World/Core/HCMigrationRunner.c`
 
 - exactly the on-disk states the recovery cases of HCMigrationRunner already classify. Transfers use 4 KiB chunks over one retained handle: native string/FPrint transfer is capped below 8 KiB per call (HCStagedSaveImage, build 113), which also bounds one op to 4 KiB. A handle is only ever open between a successful open stage and its close stage; a failing ...
