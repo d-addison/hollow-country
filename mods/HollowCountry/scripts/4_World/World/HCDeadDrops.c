@@ -48,6 +48,9 @@ class HCDeadDrops : HCModule
     protected float m_Elapsed;
     protected ref HCDeadDropSaveJob m_SaveJob;
     protected int m_TickPhase;
+    // Runtime only: rows whose phase-1 intent this boot made durable. A phase-1 row
+    // loaded from disk without a live handle is never recreated (LinkCache marks it lost).
+    protected ref map<int, bool> m_HCIntentThisBoot = new map<int, bool>;
     protected int m_TickIndex;
 
     static HCDeadDrops Get() { if (s_Instance && s_Instance.m_Ready) { return s_Instance; } return null; }
@@ -111,28 +114,6 @@ class HCDeadDrops : HCModule
         return true;
     }
 
-    // Shared LinkCache only resolves phase 2 by persistent id. An interrupted
-    // phase-1 intent must adopt an existing crate BEFORE Create can run. Refuse
-    // ambiguous/oversized results rather than risk a duplicate. No loot is built.
-    protected bool HCAdoptIntent(int index, HCDeadDropRow row)
-    {
-        if (m_Caches[index].Handle) { return true; }
-        array<Object> objects = new array<Object>;
-        array<CargoBase> cargos = new array<CargoBase>;
-        GetGame().GetObjectsAtPosition3D(row.Cache.Position, 5, objects, cargos);
-        if (objects.Count() > 256) { return false; }
-        EntityAI found;
-        foreach (Object object : objects)
-        {
-            EntityAI candidate = EntityAI.Cast(object);
-            if (!candidate || candidate.GetType() != "WoodenCrate") { continue; }
-            if (vector.DistanceSq(candidate.GetPosition(), row.Cache.Position) > 1) { continue; }
-            if (found) { return false; }
-            found = candidate;
-        }
-        if (found) { m_Caches[index].Handle = found; }
-        return true;
-    }
 
     static bool MayWithdraw(array<string> recorded, string itemId)
     {
@@ -314,6 +295,7 @@ class HCDeadDrops : HCModule
                 if (!HCWorldLimits.Position(spot) || !m_Caches[index].Clear(placement, null)) { m_TickPhase = 0; return; }
                 row.Cache.Position = spot;
                 row.Cache.Phase = 1;
+                m_HCIntentThisBoot.Set(index, true);
                 m_Dirty = true;
                 m_SaveJob.HCDirty = true;
                 m_SaveJob.HCUrgent = true;
@@ -324,22 +306,13 @@ class HCDeadDrops : HCModule
         }
         if (m_TickPhase == 2)
         {
-            if (row.Cache.Phase == 1)
-            {
-                if (!HCWorkBudget.HCHeavyAdmit("deaddrops_create", 6)) { return; }
-                if (!HCObserverTransitionGate.CanTransition(row.Cache.Position, 500)) { return; }
-                // Keep the position query and native creation on separate ticks.
-                if (!HCAdoptIntent(index, row)) { m_TickPhase = 0; return; }
-                m_TickPhase = 3;
-                return;
-            }
             m_TickPhase = 3;
             return;
         }
         if (!HCWorkBudget.HCHeavyAdmit("deaddrops_create", 6)) { return; }
         int priorPhase = row.Cache.Phase;
         string priorRef = row.Cache.EntityRef;
-        if (row.Cache.Phase == 1 && !m_Caches[index].Handle)
+        if (row.Cache.Phase == 1 && !m_Caches[index].Handle && m_HCIntentThisBoot.Contains(index))
         {
             if (!HCObserverTransitionGate.CanTransition(row.Cache.Position, 500)) { return; }
             m_Caches[index].Create(row.Cache);
