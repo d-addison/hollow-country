@@ -69,6 +69,7 @@ class HCEventConfiguration
             }
             Print("[HC Events] generated enabled preference template; review world sites and provider prerequisites");
         }
+        if (settings && settings.Sites && !HCWorldProfile.IsLegacy()) { RefuseForeignSites(settings); }
         if (settings && HCEventSitesGate.Admitted())
         {
             // In memory only; settings.json is never rewritten with curated sites.
@@ -80,6 +81,25 @@ class HCEventConfiguration
             return null;
         }
         return settings;
+    }
+
+    // Non-legacy worlds only: a site row authored for another world (for example a copied Chernarus
+    // settings.json) refuses every site of that file in memory. The file is never rewritten and the
+    // world-neutral event runtime keeps running with no sites.
+    protected void RefuseForeignSites(HCEventSettings settings)
+    {
+        string world = HCWorldProfile.WorldName();
+        bool foreign = false;
+        foreach (HCEventSite site : settings.Sites)
+        {
+            if (!site) { continue; }
+            string siteWorld = site.WorldName;
+            siteWorld.ToLower();
+            if (siteWorld != world) { foreign = true; }
+        }
+        if (!foreign) { return; }
+        settings.Sites = new array<ref HCEventSite>();
+        Print("[HC Events] world sites refused reason=world_data_mismatch world=" + world + " runtime=PENDING");
     }
 
     HCEventJournalConfig LoadJournalPolicy()

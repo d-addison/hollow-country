@@ -13,7 +13,7 @@ class HCEventReviewedSites
     {
         HCEventSite site = new HCEventSite;
         site.Id = siteId;
-        site.WorldName = "chernarusplus";
+        site.WorldName = HCWorldProfile.LEGACY_WORLD;
         site.Reviewed = true;
         site.Surveyed = false;
         site.Position = Vector(x, y, z);
@@ -24,9 +24,11 @@ class HCEventReviewedSites
         site.SourceSha256 = "7474b95f7a9349eb98ee19b9a44ba8e41c8dfe767104ea9d571654aba4aaad6c";
         return site;
     }
+    // Compiled-in Chernarus review: empty on every other world (no Chernarus coordinate leaves here).
     static array<ref HCEventSite> Curated()
     {
         array<ref HCEventSite> sites = new array<ref HCEventSite>();
+        if (!HCWorldProfile.IsLegacy()) { return sites; }
         sites.Insert(Build("kamenka-supply-cache", "Supply_Kamenka", 2512.352, 6.736, 2054.215));
         sites.Insert(Build("staroye-traffic-cache", "Traffic_Staroye", 10676.524, 125.785, 4579.396));
         sites.Insert(Build("kumyrna-ambush-cache", "Ambush_Kumyrna", 8393.078, 292.062, 5998.555));

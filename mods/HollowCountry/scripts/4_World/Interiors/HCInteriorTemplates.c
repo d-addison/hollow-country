@@ -238,15 +238,16 @@ class HCInteriorTemplates
     static string SelectRoot()
 
     {
+        if (!HCWorldProfile.IsLegacy()) { return SelectWorldRoot(); }
         string index = HCProfileDefaults.Resolve("templates/index.json", HCProfileDefaults.PBO_ROOT);
         // Native EnSystem.c:397 FileExist; 3_Game/CfgGameplayHandler.c:3 $mission:.
         // Operator profile remains authoritative. Generated mission data takes
         // precedence over an older shipped default, with one root per load.
-        string missionIndex = "$mission:hollow-country/interiors/templates/index.json";
+        string missionIndex = HCWorldProfile.MissionData("interiors/templates/index.json");
         if (index != HCInteriorTemplates.ROOT_PATH + "index.json" && FileExist(missionIndex))
         {
             s_Source = "mission";
-            return "$mission:hollow-country/interiors/templates/";
+            return HCWorldProfile.MissionData("interiors/templates/");
         }
         if (index == "")
 
@@ -262,6 +263,25 @@ class HCInteriorTemplates
         }
         int rootLength = index.Length() - 10;
         return index.Substring(0, rootLength);
+    }
+
+    // Non-legacy worlds: the per-world profile pack, then worlds/<w>/interiors/templates/. The shipped
+    // PBO defaults are the Chernarus pack and are never read on another world.
+    static string SelectWorldRoot()
+    {
+        if (FileExist(ROOT_PATH + "index.json"))
+        {
+            s_Source = "profile";
+            return ROOT_PATH;
+        }
+        string worldIndex = HCWorldProfile.MissionData("interiors/templates/index.json");
+        if (worldIndex != "" && FileExist(worldIndex))
+        {
+            s_Source = "mission";
+            return HCWorldProfile.MissionData("interiors/templates/");
+        }
+        s_Source = "missing";
+        return "";
     }
 
     static bool Disposition(string value)
@@ -315,7 +335,7 @@ class HCInteriorTemplates
     static bool IndexValid(HCInteriorTemplateIndex index)
 
     {
-        if (!index || index.SchemaVersion != 2 || index.Kind != "hc-interior-templates" || index.WorldName != "chernarusplus" || !HCBuildIdentity.Matches(index.Build) || index.Frame != "rot90" || !index.Provisional)
+        if (!index || index.SchemaVersion != 2 || index.Kind != "hc-interior-templates" || index.WorldName != HCWorldProfile.WorldName() || !HCBuildIdentity.Matches(index.Build) || index.Frame != "rot90" || !index.Provisional)
 
         {
             return false;
@@ -357,6 +377,8 @@ class HCInteriorTemplates
     static bool HCIndexStep(HCInteriorPackJob job)
     {
         HCInteriorTemplateIndex index = job.Index;
+        // Non-legacy worlds only: a pack authored for another world refuses with the shared reason.
+        if (job.IndexNext == 0 && index && !HCWorldProfile.IsLegacy() && index.WorldName != HCWorldProfile.WorldName()) { return HCInteriorPackIndex.HCFail(job, "world_data_mismatch"); }
         if (job.IndexNext == 0 && !IndexValid(index)) { return HCInteriorPackIndex.HCFail(job, "index_or_pin"); }
         int next = job.IndexNext;
         HCInteriorHexBatch pins = new HCInteriorHexBatch;
@@ -780,6 +802,12 @@ class HCInteriorTemplates
         s_Root = SelectRoot();
         Print(HCV2Admission.Line("InteriorTemplates", true, "interior_placement", false) + " runtime=PENDING");
         Print("[HC Interiors] templates source=" + s_Source + " root=" + s_Root + "; operator profile pack wins, shipped pack is read in place and never copied");
+        if (s_Root == "" && !HCWorldProfile.IsLegacy())
+        {
+            Print("[HC Interiors] template pack missing reason=world_data_missing world=" + HCWorldProfile.WorldName() + " runtime=PENDING");
+            Refuse("world_data_missing");
+            return;
+        }
         if (s_Root == "")
         {
             Print("[HC Interiors] template pack missing: profile, mission and PBO defaults absent runtime=PENDING");
@@ -1179,6 +1207,9 @@ modded class HCInteriorsModule
         {
             state = "refused";
             reason = "template_pack_" + HCInteriorTemplates.HCLoadReason();
+            // The shared world reasons stay bare so the boot check matches the per-world expected rows.
+            string loadReason = HCInteriorTemplates.HCLoadReason();
+            if (loadReason == "world_data_missing" || loadReason == "world_data_mismatch") { reason = loadReason; }
             if (HCInteriorTemplates.Loaded())
             {
                 state = "ready";

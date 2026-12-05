@@ -81,9 +81,12 @@ class HCInteriorCandidate
         return Type + "_" + HCInteriorRules.TransformKey(Position, Orientation);
     }
 
+    // <world>_<build>_...: chernarusplus keys stay byte-identical, so existing caches remain valid;
+    // another world keys on its own name. 130164289 is the canonical journal build stamp.
     string Id(int epoch)
     {
-        return "chernarusplus_130164289_s1_e" + epoch.ToString() + "_" + Key() + "_d" + SlotId.ToString();
+        string world = HCWorldProfile.WorldName();
+        return world + "_130164289_s1_e" + epoch.ToString() + "_" + Key() + "_d" + SlotId.ToString();
     }
 }
 

@@ -171,7 +171,7 @@ class HCSceneKits
 
     static bool Reviewed(HCEventSite site)
     {
-        if (!site || !site.Reviewed || site.WorldName != "chernarusplus") { return false; }
+        if (!site || !site.Reviewed || site.WorldName != HCWorldProfile.WorldName()) { return false; }
         array<ref HCEventSite> reviewed = HCEventReviewedSites.Curated();
         foreach (HCEventSite approved : reviewed)
         {

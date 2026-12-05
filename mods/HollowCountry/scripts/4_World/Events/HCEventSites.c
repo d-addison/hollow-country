@@ -28,12 +28,14 @@ class HCEventSites
         }
         return false;
     }
+    // Compiled-in Chernarus review: empty on every other world (no Chernarus coordinate leaves here).
     static array<ref HCEventSite> ChernarusPlus()
     {
         array<ref HCEventSite> sites = new array<ref HCEventSite>();
+        if (!HCWorldProfile.IsLegacy()) { return sites; }
         HCEventSite coastal = new HCEventSite;
         coastal.Id = "coastal-police-source";
-        coastal.WorldName = "chernarusplus";
+        coastal.WorldName = HCWorldProfile.LEGACY_WORLD;
         coastal.Reviewed = true;
         coastal.Surveyed = false;
         coastal.Position = Vector(3569.727783, 13.309641, 2431.353027);
@@ -48,7 +50,7 @@ class HCEventSites
         sites.Insert(coastal);
         HCEventSite inland = new HCEventSite;
         inland.Id = "inland-police-source";
-        inland.WorldName = "chernarusplus";
+        inland.WorldName = HCWorldProfile.LEGACY_WORLD;
         inland.Reviewed = true;
         inland.Surveyed = false;
         inland.Position = Vector(3421.308105, 199.735687, 13019.891602);

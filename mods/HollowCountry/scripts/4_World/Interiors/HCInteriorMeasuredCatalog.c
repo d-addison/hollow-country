@@ -1336,7 +1336,7 @@ class HCInteriorMeasuredCatalog
             return false;
         }
         HCInteriorMeasuredCatalogContext context = record.Context;
-        if (context.WorldName != "chernarusplus" || !HCBuildIdentity.Matches(context.Build) || context.NativeScriptsSha256 != "09012cdae8c4ae2d478ca90f3e2e3f01e435f0f6945a63b7cae290e3ccdea28a")
+        if (context.WorldName != HCWorldProfile.LEGACY_WORLD || !HCBuildIdentity.Matches(context.Build) || context.NativeScriptsSha256 != "09012cdae8c4ae2d478ca90f3e2e3f01e435f0f6945a63b7cae290e3ccdea28a")
         {
             return false;
         }
@@ -1506,7 +1506,7 @@ class HCInteriorMeasuredCatalog
         {
             return;
         }
-        if (profile.SchemaVersion != 1 || !profile.EnableTrustedExperiment || !profile.TrustedExternalValidation || profile.WorldName != "chernarusplus" || !HCBuildIdentity.Matches(profile.Build))
+        if (profile.SchemaVersion != 1 || !profile.EnableTrustedExperiment || !profile.TrustedExternalValidation || profile.WorldName != HCWorldProfile.LEGACY_WORLD || !HCBuildIdentity.Matches(profile.Build))
         {
             return;
         }

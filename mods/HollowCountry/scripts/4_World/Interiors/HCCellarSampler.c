@@ -40,6 +40,8 @@ class HCCellarSampler : HCModule
     static const string MARKER = "$profile:HollowCountry/measure-cellars";
     static const string OUTPUT = "$profile:HollowCountry/cellars-measured.json";
     protected ref HCCellarSamplerData m_Data;
+    // Non-legacy worlds only: world_data_missing or world_data_mismatch for the class list.
+    protected string m_StartRefusal;
     protected ref HCCellarSamplerSaveJob m_SaveJob;
     protected ref HCV2ThreatStore<HCCellarSamplerData> m_Writer = new HCV2ThreatStore<HCCellarSamplerData>;
     protected ref array<Object> m_Objects;
@@ -104,15 +106,30 @@ class HCCellarSampler : HCModule
             HCReceipt("ready", "idle_waiting_for_measure_marker");
             return;
         }
-        if (!HCStart()) { HCReceipt("refused", "measurement_input_or_store_invalid"); }
+        m_StartRefusal = "";
+        if (!HCStart())
+        {
+            // Another world without its own class list refuses with the shared world reason.
+            string refusal = "measurement_input_or_store_invalid";
+            if (m_StartRefusal != "") { refusal = m_StartRefusal; }
+            HCReceipt("refused", refusal);
+        }
     }
 
     protected bool HCStart()
     {
-        string path = "$mission:hollow-country/cellars/classes.json";
+        // Legacy root on chernarusplus; worlds/<w>/ elsewhere, "" when the world is unknown.
+        string path = HCWorldProfile.MissionData("cellars/classes.json");
         if (FileExist("$profile:HollowCountry/cellar-classes.json"))
         {
             path = "$profile:HollowCountry/cellar-classes.json";
+        }
+        bool legacyWorld = HCWorldProfile.IsLegacy();
+        if (!legacyWorld && (path == "" || !FileExist(path)))
+        {
+            Print("[HC Cellars] sampler refused: world_data_missing world=" + HCWorldProfile.WorldName());
+            m_StartRefusal = "world_data_missing";
+            return false;
         }
         if (!HCV2ThreatStore<HCCellarSamplerData>.CanOpen(OUTPUT))
         {
@@ -124,9 +141,14 @@ class HCCellarSampler : HCModule
             Print("[HC Cellars] sampler refused: missing or invalid authored class list " + path);
             return false;
         }
-        string worldName = GetGame().GetWorldName();
-        worldName.ToLower();
-        if (worldName != "chernarusplus" || m_Data.WorldName != worldName)
+        string worldName = HCWorldProfile.WorldName();
+        if (!legacyWorld && m_Data.WorldName != worldName)
+        {
+            Print("[HC Cellars] sampler refused: world_data_mismatch world=" + worldName);
+            m_StartRefusal = "world_data_mismatch";
+            return false;
+        }
+        if (m_Data.WorldName != worldName)
         {
             Print("[HC Cellars] sampler refused: ChernarusPlus class list required");
             return false;
