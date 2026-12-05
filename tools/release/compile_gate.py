@@ -21,6 +21,7 @@ import time
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 from tools.package import compat_addon, inventory_sizes, pbo, weapon_pack_guards
+from tools.package import world as worlds
 from tools.audit.pbo_config import parse_text_config, read_config_members
 from tools.setup import wine_compile_probe as probe
 from tools.release import ship_inputs
@@ -36,11 +37,12 @@ RUNTIME_JSON_ERROR = re.compile(r'SCRIPT\s*\(E\):\s*JSON ERROR\b', re.I)
 MODULE_LOADED = re.compile(r'\bModule:\s*([A-Za-z0-9_]+);\s*loaded\s+\d+x?\s+files', re.I)
 
 
-def prerequisites(server_root=None, prefix=None):
+def prerequisites(server_root=None, prefix=None, world=worlds.DEFAULT_WORLD):
     """Discover only isolated cached installs; never select a live Windows server.
 
     Explicit CLI/environment inputs take precedence. Missing prerequisites are a
-    documented release skip; a discovered gate that fails is never a skip.
+    documented release skip; a discovered gate that fails is never a skip. A named
+    non-legacy world whose stock mission is absent returns 'world_mission_missing=...'.
     """
     cache = Path.home() / '.cache/hollow-country'
     server_root = server_root or os.environ.get('HC_SERVER_ROOT')
@@ -63,15 +65,22 @@ def prerequisites(server_root=None, prefix=None):
         return None, None, 'isolated server root or Wine prefix has an unsafe location'
     if str(server_root).startswith('/mnt/'):
         return None, None, 'isolated server root must be on the Linux filesystem'
-    if not all((server_root / name).is_file() for name in (
-            'DayZServer_x64.exe', 'mpmissions/dayzOffline.chernarusplus/init.c',
-            'battleye/BEServer_x64.dll')):
+    legacy = worlds.is_legacy(world)
+    required = ['DayZServer_x64.exe', 'battleye/BEServer_x64.dll']
+    if legacy:
+        required.insert(1, 'mpmissions/' + worlds.mission(world) + '/init.c')
+    if not all((server_root / name).is_file() for name in required):
         return None, None, 'complete isolated server root absent'
+    if not legacy and not worlds.mission_init(server_root, world).is_file():
+        return None, None, WORLD_MISSION_MISSING + worlds.mission(world)
     if not (prefix / 'system.reg').is_file() or not (prefix / 'drive_c').is_dir():
         return None, None, 'initialized isolated Wine prefix absent'
     if not Path('/usr/lib/wine/wine64').is_file() or not shutil.which('xvfb-run'):
         return None, None, 'Wine64 or xvfb-run absent'
     return server_root, prefix, None
+
+
+WORLD_MISSION_MISSING = 'world_mission_missing='
 
 
 def script_summary(experiment):
@@ -425,15 +434,23 @@ def main():
     parser.add_argument('--test-addon', action='store_true',
                         help='also compile the dev-only HollowCountryTest addon in the isolated probe')
     parser.add_argument('--allow-client', action='store_true', help='explicitly permit compilation while the owner client runs')
+    worlds.add_world_arg(parser)
     args = parser.parse_args()
+    world_options = {} if worlds.is_legacy(args.world) else {'world': args.world}
     if not args.prepare_only:
-        args.server_root, args.prefix, reason = prerequisites(args.server_root, args.prefix)
+        args.server_root, args.prefix, reason = prerequisites(args.server_root, args.prefix, **world_options)
+        if reason and reason.startswith(WORLD_MISSION_MISSING):
+            # Refuse before any packing or staging; the stock mission is never copied into the repo.
+            print('compile_gate: refused ' + reason, file=sys.stderr)
+            return 1
         if reason:
             parser.error(reason)
     if not 15 <= args.seconds <= 900:
         parser.error('--seconds must be 15..900')
     started = time.monotonic()
     try:
+        if world_options:
+            print('compile_gate: world=' + args.world + ' mission=' + worlds.mission(args.world))
         cache = args.cache.expanduser().resolve()
         probe.safe(cache)
         cache.mkdir(parents=True, exist_ok=True)
@@ -485,7 +502,7 @@ def main():
             # never reused. Only the server install, Wine prefix and PBO persist.
             experiment = cache / ('run-' + str(time.time_ns()))
             report = probe.run(args.server_root.expanduser().resolve(), package, experiment,
-                               args.prefix.expanduser().resolve(), seconds=args.seconds, **inputs)
+                               args.prefix.expanduser().resolve(), seconds=args.seconds, **inputs, **world_options)
             text, _, skipped = probe.collect_logs(experiment)
             modules, script_errors, script_skipped = script_summary(experiment)
             errors = [line for line in text.splitlines()
