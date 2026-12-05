@@ -9,16 +9,7 @@
    "key": "literal:15360",
    "count": 2,
    "line_at_review": 191,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Admin/HCAdminLootMap.c",
-   "symbol": "HCAdminLootMap.HCStart",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 262,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -27,7 +18,7 @@
    "key": "world_bound:ai/sites.json",
    "count": 1,
    "line_at_review": 407,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -36,52 +27,7 @@
    "key": "world_bound:admin/world-catalog.json",
    "count": 1,
    "line_at_review": 105,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Atmosphere/HCCellarsModule.c",
-   "symbol": "HCCellarsModule.HCCountEvidence",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 42,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Debug/HCDebugSnapshotModule.c",
-   "symbol": "HCDebugSnapshotModule.OnStart",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 56,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Debug/HCPerfSnapshotSave.c",
-   "symbol": "HCPerfSnapshotSave.HCAssemble",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 167,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Debug/HCSiteSurveyProbe.c",
-   "symbol": "HCSiteSurveyProbeModule.HCBegin",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 250,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Debug/HCSiteSurveyProbe.c",
-   "symbol": "HCSiteSurveyProbeModule.OnStart",
-   "key": "literal:chernarusplus",
-   "count": 2,
-   "line_at_review": 152,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -90,61 +36,7 @@
    "key": "world_bound:ecology/habitat-overrides.json",
    "count": 1,
    "line_at_review": 81,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Ecology/HCWildlifeProviders.c",
-   "symbol": "HCWildlifeProviders.HCOpen",
-   "key": "world_bound:ecology/HCWildlife-providers.json",
-   "count": 1,
-   "line_at_review": 395,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Ecology/HCWildlifeProviders.c",
-   "symbol": "HCWildlifeProviders.HCValid",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 328,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Events/HCEventReviewedSites.c",
-   "symbol": "HCEventReviewedSites.Build",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 16,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Events/HCEventSites.c",
-   "symbol": "HCEventSites.ChernarusPlus",
-   "key": "literal:chernarusplus",
-   "count": 2,
-   "line_at_review": 36,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Forage/HCForage.c",
-   "symbol": "HCForageModule.HCValidState",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 298,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Forage/HCForage.c",
-   "symbol": "HCForageModule.OnStart",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 340,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -153,25 +45,7 @@
    "key": "world_bound:infected/route-surveys.json",
    "count": 1,
    "line_at_review": 143,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Infected/LOD/HCInfectedLODStore.c",
-   "symbol": "HCInfectedLODConfig",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 84,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Infected/LOD/HCInfectedLODStore.c",
-   "symbol": "HCInfectedLODConfig.HCSeedDefaults",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 106,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -180,79 +54,16 @@
    "key": "world_bound:infected/variety-runtime.json",
    "count": 1,
    "line_at_review": 257,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Infected/Variety/HCInfectedVarietyRoutes.c",
-   "symbol": "HCInfectedVarietyRoutes.HCStart",
-   "key": "world_bound:infected/route-surveys.json",
-   "count": 1,
-   "line_at_review": 46,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
    "path": "mods/HollowCountry/scripts/4_World/Interiors/HCCellarSampler.c",
    "symbol": "HCCellarSampler.HCStart",
    "key": "literal:chernarusplus",
-   "count": 2,
-   "line_at_review": 129,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Interiors/HCInteriorCatalog.c",
-   "symbol": "HCInteriorCandidate.Id",
-   "key": "literal:chernarusplus",
    "count": 1,
-   "line_at_review": 86,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Interiors/HCInteriorMeasuredCatalog.c",
-   "symbol": "HCInteriorMeasuredCatalog.MeasuredLoadAtStart",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 1509,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Interiors/HCInteriorMeasuredCatalog.c",
-   "symbol": "HCInteriorMeasuredCatalog.MeasuredRecord",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 1339,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Interiors/HCInteriorTemplates.c",
-   "symbol": "HCInteriorTemplates.IndexValid",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 318,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Interiors/HCInteriorTemplates.c",
-   "symbol": "HCInteriorTemplates.SelectRoot",
-   "key": "world_bound:interiors/templates/",
-   "count": 1,
-   "line_at_review": 249,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Interiors/HCInteriorTemplates.c",
-   "symbol": "HCInteriorTemplates.SelectRoot",
-   "key": "world_bound:interiors/templates/index.json",
-   "count": 1,
-   "line_at_review": 245,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "line_at_review": 153,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -261,88 +72,7 @@
    "key": "world_bound:leads/localities.json",
    "count": 1,
    "line_at_review": 29,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/HCSceneChains.c",
-   "symbol": "HCSceneChains.Fresh",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 239,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/HCSceneChains.c",
-   "symbol": "HCSceneChains.LoadCatalog",
-   "key": "world_bound:events/scene-chains.json",
-   "count": 1,
-   "line_at_review": 224,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/HCSceneChains.c",
-   "symbol": "HCSceneChains.StateValid",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 263,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/HCSceneKits.c",
-   "symbol": "HCSceneKits.Reviewed",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 174,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/HCScenesModule.c",
-   "symbol": "HCScenesModule.OnStart",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 126,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/gapcode_story_Index.c",
-   "symbol": "HCGapcodeStoryIndex.HCLine",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 211,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/gapcode_story_Index.c",
-   "symbol": "HCGapcodeStoryIndex.HCPinnedSite",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 383,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/gapcode_story_Index.c",
-   "symbol": "HCGapcodeStoryIndex.HCPlacement",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 371,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Scenes/gapcode_story_Index.c",
-   "symbol": "HCGapcodeStoryIndex.HCStart",
-   "key": "world_bound:events/story-sites.json",
-   "count": 1,
-   "line_at_review": 146,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -351,7 +81,7 @@
    "key": "world_bound:travel/auditshelter_scenes.json",
    "count": 1,
    "line_at_review": 399,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -360,7 +90,7 @@
    "key": "literal:15360",
    "count": 2,
    "line_at_review": 55,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -369,7 +99,7 @@
    "key": "literal:15360",
    "count": 2,
    "line_at_review": 166,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -378,7 +108,7 @@
    "key": "literal:chernarusplus",
    "count": 1,
    "line_at_review": 369,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -387,7 +117,7 @@
    "key": "literal:chernarusplus",
    "count": 1,
    "line_at_review": 394,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -396,25 +126,16 @@
    "key": "literal:chernarusplus",
    "count": 1,
    "line_at_review": 450,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Weather/HCAtmosphereLifecycle.c",
-   "symbol": "HCServer.Start",
-   "key": "literal:chernarusplus",
-   "count": 2,
-   "line_at_review": 23,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
    "path": "mods/HollowCountry/scripts/4_World/Weather/HCAtmosphereQualification.c",
    "symbol": "HCAtmosphereQualification.SupportedWorld",
    "key": "literal:chernarusplus",
-   "count": 2,
-   "line_at_review": 33,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "count": 1,
+   "line_at_review": 50,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -423,61 +144,7 @@
    "key": "literal:chernarusplus",
    "count": 1,
    "line_at_review": 85,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Weather/HCVisualSeasonStore.c",
-   "symbol": "HCVisualSeasonIO.HCLoadState",
-   "key": "literal:chernarusplus",
-   "count": 2,
-   "line_at_review": 83,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/Weather/HCVisualSeasonStore.c",
-   "symbol": "HCVisualSeasonIO.HCValid",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 73,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/World/HCAICaravan.c",
-   "symbol": "HCAICaravan.Open",
-   "key": "world_bound:ai/caravans.json",
-   "count": 1,
-   "line_at_review": 426,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/World/HCAICaravan.c",
-   "symbol": "HCCaravanCorridor",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 136,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/World/HCAICaravan.c",
-   "symbol": "HCCaravanCorridor.HCApplyDefaults",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 151,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountry/scripts/4_World/World/HCAICaravan.c",
-   "symbol": "HCCaravanCorridor.HCNetworkValid",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 164,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -486,7 +153,7 @@
    "key": "world_bound:ai/picker-routes.json",
    "count": 1,
    "line_at_review": 248,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -495,7 +162,7 @@
    "key": "world_bound:ai/road-graph.compact.json",
    "count": 1,
    "line_at_review": 205,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -504,16 +171,7 @@
    "key": "world_bound:travel/routes-manifest.json",
    "count": 1,
    "line_at_review": 201,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXAIData.c",
-   "symbol": "HCXAISitePolicy",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 201,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -522,7 +180,7 @@
    "key": "world_bound:ai/sites.json",
    "count": 1,
    "line_at_review": 28,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -531,7 +189,7 @@
    "key": "world_bound:ai/localities.json",
    "count": 1,
    "line_at_review": 463,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   },
   {
    "rule": "HC-E061",
@@ -540,151 +198,7 @@
    "key": "world_bound:ai/sites.json",
    "count": 1,
    "line_at_review": 459,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXZoneGuards.c",
-   "symbol": "HCXZoneGuards.LoadCatalog",
-   "key": "world_bound:ai/zones.json",
-   "count": 1,
-   "line_at_review": 80,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXZoneGuards.c",
-   "symbol": "HCXZoneGuards.LoadCatalog",
-   "key": "world_bound:ai/zones.sample.json",
-   "count": 1,
-   "line_at_review": 81,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXZoneGuards.c",
-   "symbol": "HCXZoneGuards.OnStart",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 137,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog",
-   "key": "world_bound:ai/caravans.json",
-   "count": 1,
-   "line_at_review": 355,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog",
-   "key": "world_bound:travel/gapcov-roads/index.json",
-   "count": 1,
-   "line_at_review": 353,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog",
-   "key": "world_bound:travel/routes-manifest.json",
-   "count": 1,
-   "line_at_review": 354,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCIndexPageStep",
-   "key": "world_bound:travel/gapcov-roads/index-",
-   "count": 1,
-   "line_at_review": 405,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCIndexPageStep",
-   "key": "world_bound:travel/gapcov-roads/page-",
-   "count": 1,
-   "line_at_review": 452,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCManifestMatches",
-   "key": "world_bound:ai/road-graph.compact.json",
-   "count": 1,
-   "line_at_review": 533,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCManifestMatches",
-   "key": "world_bound:travel/gapcov-roads/index.json",
-   "count": 1,
-   "line_at_review": 550,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCManifestPageStep",
-   "key": "world_bound:travel/gapcov-roads/page-",
-   "count": 1,
-   "line_at_review": 629,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCManifestPageStep",
-   "key": "world_bound:travel/routes-manifest-",
-   "count": 1,
-   "line_at_review": 565,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCSourcePath",
-   "key": "literal:chernarusplus",
-   "count": 1,
-   "line_at_review": 662,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCSourcePath",
-   "key": "world_bound:ai/localities.json",
-   "count": 1,
-   "line_at_review": 664,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCSourcePath",
-   "key": "world_bound:ai/sites.json",
-   "count": 1,
-   "line_at_review": 663,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
-  },
-  {
-   "rule": "HC-E061",
-   "path": "mods/HollowCountryExpansionAI/scripts/4_World/gapcode_routes_catalog.c",
-   "symbol": "HCGapcodeRoutesCatalog.HCSourcePath",
-   "key": "world_bound:travel/route-surveys.json",
-   "count": 1,
-   "line_at_review": 665,
-   "review": "P2-C baseline at rt/v19-integ b00ac7d8: pre-existing world-bound reads and Chernarus literals; later phase-2 work moves them behind HCWorldProfile"
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
   }
  ]
 }
