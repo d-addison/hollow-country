@@ -947,6 +947,7 @@
         "economy-report.json": "acba5cb40b888b5b7272ba6e1880c2bef5f9c6440fd5f713df1109dd21e6ff25"
       },
       "inputs": {
+        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/military-loot.json": "b188d5bd42eb2b4434b09148b7bcaa13aecae8588125a8540b1eb4a6e2c51bc7",
         "mission/hollow-country/economy-profiles/baseline.json": "b5c35d5023621d9ed158a6a9c5ae12bce876a22609d3dd33e4e69bba25b6033d",
@@ -1048,7 +1049,7 @@
         "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
       },
       "listings": {
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {},
       "schema": 2,
@@ -1164,7 +1165,7 @@
         "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
       },
       "listings": {
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {},
       "schema": 2,
@@ -2016,6 +2017,7 @@
       "contract": "40a22154e3807bd9544ca2bb3ab274f7cd5f653aadff24b8ad720f8619ec7fee",
       "external_outputs": {},
       "inputs": {
+        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "mission/hollow-country/interiors/templates/t-0000.json": "da822d59ad202ecbd66c99e7a16553a9f8d2ecb59e6a0ffbfeb13cad679612b5",
         "mission/hollow-country/interiors/templates/t-0001.json": "194fe02ab84f37760659e707bf67b4318c100cf9674df92eb0375de6013b00d3",
@@ -2281,8 +2283,8 @@
         "mission/hollow-country/interiors/templates/t-0261.json": "d96bae68512e19d3ade3ca67ca904b958c25d34b3636a902a47582120e00710e",
         "mission/hollow-country/loot-points/additions-interiors.json": "36efeb07055dc9a097da1900582f244bd697d910f1e91430337f2888cb6ad113",
         "mission/hollow-country/loot-points/floor-policy.json": "ae28af6dc1508bdf4d620d576e3e0505e9a114a18fb9eec94066ffa7014a8e4b",
-        "pipe:[1609120764]": "missing",
-        "pipe:[1609120765]": "missing",
+        "pipe:[1606719506]": "missing",
+        "pipe:[1606719507]": "missing",
         "tools/audit/interior_points.py": "6799838cbc6489c6ebe46bac4171f6c119e3240202cca5d6c4ac0526c94160b3",
         "tools/audit/odol56.py": "813c92a55f804fd01cc5cf477d528a3a77ed977f337af3655f5f19e2f9721f2e",
         "tools/audit/pbo_config.py": "1ea7749eb6239a4f169105953fa066a95d26faa6d0500b00613224908353d8b6",
@@ -2363,7 +2365,7 @@
       },
       "listings": {
         "mission/hollow-country/interiors/templates": "4f1b3c7922e50ea59dca2ae52b4805ea83e3ee33a958c6cea1c528a7b625c64e",
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {
         "mission/hollow-country/loot-points/additions-interiors.json": "36efeb07055dc9a097da1900582f244bd697d910f1e91430337f2888cb6ad113"
@@ -2500,7 +2502,7 @@
       },
       "listings": {
         "mission/hollow-country/loot-points": "7e6fc8aa256b5d250d765476dc3b8fd7d9263a5c02dd91a6f663e885ee85248c",
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {
         "tools/package/loot_slack.json": "31af0b17da0adb23b08b89ee31b25ed2799ec77154f5d5d38d53fc272d1e1c9c"
@@ -2610,7 +2612,7 @@
         "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
       },
       "listings": {
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {
         "mission/hollow-country/ce/types.xml": "98766919f374eaf11d66681040f07ab78c50bced1882dc8119501c8da2910323"
@@ -2622,6 +2624,7 @@
       "contract": "b7e3524066b852b00fbf6d70c2009fae1a79e9b78676cfea6de95828da1307d9",
       "external_outputs": {},
       "inputs": {
+        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/map-overlays/classes.json": "f449d513bf9233111c0e12a44b147d71c0bd76425d6d116d81a1ea574cabbbe0",
         "config/map-overlays/compositions.json": "9635c68d516f33199c40fd6fea8eaf44e42a712e73e18392957ed870f5587a72",
@@ -2900,7 +2903,6 @@
         "mission/hollow-country/loot-points/families.json": "8c0862fb32bd282c3e81907c10db35bc494b1a402f4ae0a36e2e12d685abbac7",
         "mission/hollow-country/loot-points/floor-policy.json": "ae28af6dc1508bdf4d620d576e3e0505e9a114a18fb9eec94066ffa7014a8e4b",
         "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45",
-        "mission/hollow-country/optional/variety-types.json": "095e63103c2e33a54d6f8f9892d2b2e4933dd03e62662783bddbaaccc3e6cb80",
         "tools/audit/interior_points.py": "6799838cbc6489c6ebe46bac4171f6c119e3240202cca5d6c4ac0526c94160b3",
         "tools/audit/odol56.py": "813c92a55f804fd01cc5cf477d528a3a77ed977f337af3655f5f19e2f9721f2e",
         "tools/audit/pbo_config.py": "1ea7749eb6239a4f169105953fa066a95d26faa6d0500b00613224908353d8b6",
@@ -2978,7 +2980,7 @@
       "listings": {
         "config/map-overlays/layers": "a4a69b97201165cb2f67ea00d9d5925afb9ba6c69acbc676ee1ae3a219e53f97",
         "mission/hollow-country/interiors/templates": "4f1b3c7922e50ea59dca2ae52b4805ea83e3ee33a958c6cea1c528a7b625c64e",
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {
         "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45"
@@ -2996,6 +2998,7 @@
         "economy-report.json": "b8061ac239429faead511aadde8038fc455ee3a31a3263f1b957918af59ba0cc"
       },
       "inputs": {
+        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/military-loot.json": "b188d5bd42eb2b4434b09148b7bcaa13aecae8588125a8540b1eb4a6e2c51bc7",
         "mission/hollow-country/economy-profiles/baseline.json": "b5c35d5023621d9ed158a6a9c5ae12bce876a22609d3dd33e4e69bba25b6033d",
@@ -3098,7 +3101,7 @@
         "verification_report": "b43acae9a2a626067dd085db60c09f6b1cecca3642b002de9f9913ce325a711c"
       },
       "listings": {
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {},
       "schema": 2,
@@ -3115,6 +3118,7 @@
         "economy-report.json": "424dde096e3d9b1bbbc5e4b6bd9535dac5635ac7bd5a22f5ac3327be8e2a58a3"
       },
       "inputs": {
+        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/military-loot.json": "b188d5bd42eb2b4434b09148b7bcaa13aecae8588125a8540b1eb4a6e2c51bc7",
         "mission/hollow-country/economy-profiles/baseline.json": "b5c35d5023621d9ed158a6a9c5ae12bce876a22609d3dd33e4e69bba25b6033d",
@@ -3218,7 +3222,7 @@
         "verification_report": "d7a3389ac3d190f50747ee1a63d093963a18c8aeffecdc6b7a4b83ec2262caa4"
       },
       "listings": {
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {},
       "schema": 2,
@@ -3298,7 +3302,7 @@
         "stock/db/types.xml": "c0244db0d5437dc653a261a92f67bf31ea0b21feb301d9e6ba125d39ea903e6e"
       },
       "listings": {
-        "tools/audit": "4e4689740d3c493e63ede4dfbeee081b571de33c390c1871ef2d0db4c652a15a"
+        "tools/audit": "71e740f71f4758958fce7aceb10baad85b26d083f4ebe2962b15431e4141ab04"
       },
       "outputs": {
         "config/variety-dispositions.json": "759047abb375318342201017b18a37d30b81fa489388976edcc73bd81024cd21",
