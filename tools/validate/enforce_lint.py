@@ -3456,7 +3456,10 @@ def main(argv=None):
     new_rule = Counter(f.rule for f in new)
     rpc_count = len(rpc_id_inventory(sources))
     if args.json:
-        print(json.dumps({'rpc_ids': rpc_count, 'status': 'fail' if new or stale else 'pass', 'native': native is not None,
+        # HC-E061 (map-agnostic P2-C) keeps its own rule table and baseline; only its new hits fail.
+        world_failed, world = run_world(sources, quiet=True)
+        print(json.dumps({'rpc_ids': rpc_count, 'status': 'fail' if new or stale or world_failed else 'pass',
+                          'native': native is not None, 'world': world,
                           'member_receivers': receiver_coverage,
                           'client_blocks': client_blocks, 'client_findings': len(client_findings),
                           'counts': {r: {'total': per_rule[r], 'new': new_rule[r]} for r in RULES},
@@ -3481,10 +3484,19 @@ def main(argv=None):
             print(f'{rule} total={per_rule[rule]} new={new_rule[rule]}  {RULES[rule]}')
         print(f"enforce_lint: {'FAIL' if new or stale else 'pass'} findings={len(findings)} new={len(new)} "
               f"stale={len(stale)} native={'yes' if native_origin == 'cache' else native_origin if native is not None else 'no'}")
+        world_failed, _world = run_world(sources)
         # The tick-path cost check is part of the same gate; baselined lines stay quiet.
         perf_failed = run_perf(args.root)
-        return 1 if new or stale or perf_failed else 0
-    return 1 if new or stale else 0
+        return 1 if new or stale or perf_failed or world_failed else 0
+    return 1 if new or stale or world_failed else 0
+
+
+def run_world(sources, quiet=False):
+    """HC-E061 over the same sources (tools/validate/enforce_lint_world): (failed, summary).
+
+    A missing or corrupt world baseline fails; stale world entries are printed but do not fail."""
+    from tools.validate import enforce_lint_world
+    return enforce_lint_world.check(sources, quiet=quiet)
 
 
 def run_perf(root):

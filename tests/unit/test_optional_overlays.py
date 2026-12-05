@@ -128,5 +128,88 @@ class BundleApplyRoot(unittest.TestCase):
                 self.assertEqual(call.args[1:3], (2.5, b'points'))
 
 
+class WorldGateTests(unittest.TestCase):
+    """Map-agnostic P2-D: a layer authored for another world is skipped with a printed reason."""
+
+    def test_manifest_world(self):
+        from tools.package import world
+        self.assertEqual(overlays.KNOWN_WORLDS, tuple(sorted(world.WORLDS)))
+        self.assertEqual(overlays.LEGACY_WORLD, world.DEFAULT_WORLD)
+        for manifest, expected in (({'world': 'enoch'}, 'enoch'), ({'mission': 'dayzOffline.enoch'}, 'enoch'),
+                                   ({'mission': 'dayzOffline.chernarusplus'}, 'chernarusplus'),
+                                   ({'mission': 'myMission'}, 'chernarusplus'), ({}, 'chernarusplus'),
+                                   (None, 'chernarusplus')):
+            self.assertEqual(overlays.manifest_world(manifest), expected)
+        with self.assertRaisesRegex(ValueError, 'world_unknown=atlantis'):
+            overlays.manifest_world({'world': 'atlantis'})
+
+    def test_layer_gate_and_skip_lines(self):
+        self.assertEqual(overlays.world_skips('chernarusplus'), [])
+        lines = overlays.world_skips('enoch')
+        self.assertEqual(len(lines), len(overlays.BUNDLE_LAYERS) - 1)  # 'bundle' is world-neutral
+        self.assertIn('overlay_world_mismatch layer=travel overlay_world=chernarusplus manifest_world=enoch: '
+                      'skipped, not applied', lines)
+        self.assertTrue(overlays.layer_matches('bundle', 'sakhal'))
+        self.assertFalse(overlays.layer_matches('map-overlay', 'enoch'))
+
+    def run_apply(self, manifest):
+        from tools.package import hc_events, loot_boost, travel
+        with tempfile.TemporaryDirectory(prefix='hc-synthetic-bundle-') as temporary:
+            bundle, mission = Path(temporary) / 'bundle', Path(temporary) / 'mission'
+            bundle.mkdir()
+            mission.mkdir()
+            if manifest is not None:
+                (bundle / 'bundle-manifest.json').write_text(json.dumps(manifest))
+            steps, printed = [], []
+            with mock.patch.object(overlays, 'mission_target', side_effect=lambda m: Path(m)), \
+                    mock.patch.object(overlays, 'bundle_candidate', return_value={'diagnostics': []}) as candidate, \
+                    mock.patch.object(overlays, 'install', return_value=None), \
+                    mock.patch.object(overlays, 'plan', return_value={'diagnostics': []}) as plan, \
+                    mock.patch.object(overlays, 'unloaded_default_packs', return_value=[]), \
+                    mock.patch.object(overlays, 'apply_stack', side_effect=lambda m, s: steps.extend(s)), \
+                    mock.patch.object(travel, 'validate'), mock.patch.object(travel, 'install') as travel_install, \
+                    mock.patch.object(hc_events, 'validate'), mock.patch.object(hc_events, 'install') as events, \
+                    mock.patch.object(loot_boost, 'default_multiplier', return_value=2.5), \
+                    mock.patch.object(loot_boost, 'shipped_points', return_value=b'points'), \
+                    mock.patch.object(loot_boost, 'install') as boost, \
+                    mock.patch('builtins.print', side_effect=lambda *a, **k: printed.append(' '.join(map(str, a)))):
+                overlays.bundle_apply(bundle, mission, Path(temporary) / 'workshop', [])
+                for step in steps:
+                    step()
+            calls = {'travel': travel_install.call_count, 'hc-events': events.call_count,
+                     'loot-boost': boost.call_count, 'optional-packs': plan.call_count,
+                     'worlds': {call.args[2] for call in candidate.call_args_list}}
+            return len(steps), calls, printed
+
+    def test_mismatching_layers_are_never_applied(self):
+        count, calls, printed = self.run_apply({'schema': 1, 'mission': 'dayzOffline.enoch', 'world': 'enoch'})
+        self.assertEqual(count, 1)  # only the world-neutral bundle files
+        self.assertEqual(calls, {'travel': 0, 'hc-events': 0, 'loot-boost': 0, 'optional-packs': 0,
+                                 'worlds': {'enoch'}})
+        self.assertEqual(printed, overlays.world_skips('enoch'))
+
+    def test_legacy_bundle_applies_every_layer(self):
+        for manifest in (None, {'schema': 1, 'mission': 'dayzOffline.chernarusplus'}):
+            count, calls, printed = self.run_apply(manifest)
+            self.assertEqual(count, 5)
+            self.assertEqual(calls, {'travel': 2, 'hc-events': 2, 'loot-boost': 2, 'optional-packs': 2,
+                                     'worlds': {'chernarusplus'}})
+            self.assertEqual(printed, [])
+
+    def test_bundle_plan_prints_the_skip_reason(self):
+        with tempfile.TemporaryDirectory(prefix='hc-synthetic-bundle-') as temporary:
+            bundle = Path(temporary) / 'bundle'
+            bundle.mkdir()
+            (bundle / 'bundle-manifest.json').write_text(json.dumps({'mission': 'dayzOffline.enoch', 'world': 'enoch'}))
+            printed = []
+            with mock.patch.object(overlays, 'bundle_candidate',
+                                   return_value={'diagnostics': [], 'files': {}, 'patches': {}}) as candidate, \
+                    mock.patch('builtins.print', side_effect=lambda *a, **k: printed.append(' '.join(map(str, a)))):
+                overlays.main(['bundle-plan', '--bundle', str(bundle), '--mission', str(Path(temporary) / 'm')])
+            self.assertEqual(candidate.call_args.args[2], 'enoch')
+            for line in overlays.world_skips('enoch'):
+                self.assertIn(line, printed)
+
+
 if __name__ == '__main__':
     unittest.main()

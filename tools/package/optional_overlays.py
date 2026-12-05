@@ -48,6 +48,22 @@ BASE_TARGETS = {'cfgeconomycore.xml', 'cfgenvironment.xml', 'cfgeventspawns.xml'
 # Keep snake territories allowed only for rollback of older receipts.
 GENERATED = {'events.xml', 'types.xml', 'spawnabletypes.xml'} | {
     species + '_territories.xml' for species in (*AMBIENT_SPECIES, 'snake')}
+# Map-agnostic P2-D: every install layer declares the world its data was authored for (None: world-neutral).
+# A layer whose world differs from the bundle manifest's world is skipped with overlay_world_mismatch and never
+# applied. The names mirror tools/package/world.py, which does not ship in the friend bundle.
+LEGACY_WORLD = 'chernarusplus'
+KNOWN_WORLDS = ('chernarusplus', 'enoch', 'nasdara', 'sakhal')
+LAYER_WORLDS = {
+    'bundle': None,                    # authored mission-overlay files plus the core/gameplay patches
+    'habitat': LEGACY_WORLD,           # ecology habitat overrides and composition (Chernarus stock events)
+    'travel': LEGACY_WORLD,            # travel route/spawn data
+    'optional-packs': LEGACY_WORLD,    # ambient animals read the packs' chernarus/ territories
+    'loot-boost': LEGACY_WORLD,        # new-buildings positions and the mapgroupproto rewrite
+    'hc-events': LEGACY_WORLD,         # cfgeventspawns positions
+    'map-overlay': LEGACY_WORLD,       # friend_install step 6: mapgrouppos layers
+    'infected-variety': LEGACY_WORLD,  # friend_install: variety sites in events.xml
+}
+BUNDLE_LAYERS = ('bundle', 'habitat', 'travel', 'optional-packs', 'loot-boost', 'hc-events')
 
 
 
@@ -549,22 +565,65 @@ def rollback(mission, dry_run=False, managed_name=MANAGED):
     return sorted(before)
 
 
-def bundle_candidate(bundle, mission):
+def manifest_world(manifest):
+    """The world of a bundle manifest: its 'world' key; else the dayzOffline.<world> suffix of its mission when
+    that is a known world; else chernarusplus (bundles before P2-D are Chernarus bundles). Refuses world_unknown."""
+    manifest = manifest if isinstance(manifest, dict) else {}
+    world = manifest.get('world')
+    if world is None:
+        mission = manifest.get('mission')
+        suffix = mission.rsplit('.', 1)[-1].lower() if isinstance(mission, str) and '.' in mission else ''
+        world = suffix if suffix in KNOWN_WORLDS else LEGACY_WORLD
+    if world not in KNOWN_WORLDS:
+        raise ValueError('refused world_unknown=%s' % str(world)[:64])
+    return world
+
+
+def bundle_world(bundle):
+    """manifest_world of <bundle>/bundle-manifest.json; a tree without one (this checkout) is chernarusplus."""
+    path = safe(bundle) / 'bundle-manifest.json'
+    if not path.exists():
+        return LEGACY_WORLD
+    return manifest_world(json.loads(read(path)))
+
+
+def layer_matches(layer, world):
+    """True when a layer applies on this world: world-neutral, or authored for exactly this world."""
+    wanted = LAYER_WORLDS[layer]
+    return wanted is None or wanted == world
+
+
+def world_skip_line(layer, world):
+    return 'overlay_world_mismatch layer=%s overlay_world=%s manifest_world=%s: skipped, not applied' % (
+        layer, LAYER_WORLDS[layer], world)
+
+
+def world_skips(world, layers=BUNDLE_LAYERS):
+    """One printed reason per layer this world skips; empty on the layers' own world."""
+    return [world_skip_line(layer, world) for layer in layers if not layer_matches(layer, world)]
+
+
+def bundle_candidate(bundle, mission, world=None):
     """Merge only authored files and explicit patches into the friend's own stock.
 
     This uses install/rollback's byte-exact backup receipt, including first installs.
     No stock mission is transported. Unknown edits to patched values refuse.
+    On a world other than the habitat layer's, habitat and composition are skipped (world_skips says so).
     """
     bundle, mission = safe(bundle), mission_target(mission)
+    world = world or bundle_world(bundle)
     # Inspect the preference before requiring any habitat-only source/stock.
     habitat_root = bundle / 'mission-overlay/hollow-country/ecology'
-    habitat = json.loads(read(habitat_root / 'habitat-overrides.json'))
-    if type(habitat.get('Enabled')) is not bool:
-        raise ValueError('habitat Enabled preference missing')
     composition_path = habitat_root / 'composition-variety.json'
-    overlay_policy_path = habitat_root.parent / 'optional/overlay-policy.json'
-    composition_on = (HCWildlife_habitats.composition_enabled(json.loads(read(overlay_policy_path)))
-                      if overlay_policy_path.exists() else composition_path.exists())
+    if layer_matches('habitat', world):
+        habitat = json.loads(read(habitat_root / 'habitat-overrides.json'))
+        if type(habitat.get('Enabled')) is not bool:
+            raise ValueError('habitat Enabled preference missing')
+        overlay_policy_path = habitat_root.parent / 'optional/overlay-policy.json'
+        composition_on = (HCWildlife_habitats.composition_enabled(json.loads(read(overlay_policy_path)))
+                          if overlay_policy_path.exists() else composition_path.exists())
+    else:
+        habitat, composition_on = {'Enabled': False}, False
     habitat_stock = {}
     if habitat['Enabled'] or composition_on:
         for name in ('cfgenvironment.xml', 'db/events.xml'):
@@ -665,45 +724,63 @@ def unloaded_default_packs(diagnostics):
 
 
 def bundle_apply(bundle, mission, workshop, loaded):
-    """Rehearse on local scratch bytes, then reuse the receipt installers in order."""
+    """Rehearse on local scratch bytes, then reuse the receipt installers in order.
+
+    Layers authored for another world than the bundle manifest's are skipped with a printed
+    overlay_world_mismatch line and never applied; on chernarusplus every layer applies as before."""
     mission = mission_target(mission)
     for path in mission.rglob('*'):
         safe(path)
     if (Path(mission) / BUNDLE_MANAGED).exists():
         raise ValueError('bundle install exists; rollback before installing again')
-    candidate = bundle_candidate(bundle, mission)
+    world = bundle_world(bundle)
+    on = {layer: layer_matches(layer, world) for layer in BUNDLE_LAYERS}
+    for line in world_skips(world):
+        print(line)
+    candidate = bundle_candidate(bundle, mission, world)
     for line in candidate['diagnostics']:
         print(line)
     from tools.package import loot_boost, travel, hc_events
     source = Path(bundle) / 'mission/hollow-country'
-    travel.validate(source)
-    hc_events.validate(source)
+    if on['travel']:
+        travel.validate(source)
+    if on['hc-events']:
+        hc_events.validate(source)
     if (Path(mission) / loot_boost.MANAGED).exists():
         raise ValueError('loot boost already installed; bundle-rollback before installing again')
     # Loot boost uses the friend's bytes; encounters own the final CE geometry layer.
     # Every loot boost input (settings, capacity, category and supply knobs, floor policy, new buildings, roster,
     # military rules) comes from the bundle being applied, never from the tree this tool runs in.
     root = Path(bundle)
-    multiplier, points = loot_boost.default_multiplier(root), loot_boost.shipped_points(root)
+    if on['loot-boost']:
+        multiplier, points = loot_boost.default_multiplier(root), loot_boost.shipped_points(root)
     with tempfile.TemporaryDirectory(prefix='hc-bundle-preflight-') as directory:
         scratch = Path(directory) / 'mission'
         shutil.copytree(mission, scratch, ignore=shutil.ignore_patterns('storage_*'))
-        rehearsal = bundle_candidate(bundle, scratch)
+        rehearsal = bundle_candidate(bundle, scratch, world)
         install(rehearsal, scratch, managed_name=BUNDLE_MANAGED)
-        travel.install(source, scratch)
-        optional = plan(workshop, scratch, loaded, source / 'optional/overlay-policy.json')
-        unloaded = unloaded_default_packs(optional['diagnostics'])
-        if unloaded:
-            raise ValueError('bundle requires all default optional overlays to be loaded: ' + ', '.join(unloaded))
-        install(optional, scratch)
-        loot_boost.install(scratch, multiplier, points, root=root)
-        hc_events.install(Path(bundle) / 'mission/hollow-country', scratch)
-    apply_stack(mission, [
-        lambda: install(candidate, mission, managed_name=BUNDLE_MANAGED),
-        lambda: travel.install(source, mission),
-        lambda: install(plan(workshop, mission, loaded, source / 'optional/overlay-policy.json'), mission),
-        lambda: loot_boost.install(mission, multiplier, points, root=root),
-        lambda: hc_events.install(Path(bundle) / 'mission/hollow-country', mission)])
+        if on['travel']:
+            travel.install(source, scratch)
+        if on['optional-packs']:
+            optional = plan(workshop, scratch, loaded, source / 'optional/overlay-policy.json')
+            unloaded = unloaded_default_packs(optional['diagnostics'])
+            if unloaded:
+                raise ValueError('bundle requires all default optional overlays to be loaded: ' + ', '.join(unloaded))
+            install(optional, scratch)
+        if on['loot-boost']:
+            loot_boost.install(scratch, multiplier, points, root=root)
+        if on['hc-events']:
+            hc_events.install(Path(bundle) / 'mission/hollow-country', scratch)
+    steps = [lambda: install(candidate, mission, managed_name=BUNDLE_MANAGED)]
+    if on['travel']:
+        steps.append(lambda: travel.install(source, mission))
+    if on['optional-packs']:
+        steps.append(lambda: install(plan(workshop, mission, loaded, source / 'optional/overlay-policy.json'), mission))
+    if on['loot-boost']:
+        steps.append(lambda: loot_boost.install(mission, multiplier, points, root=root))
+    if on['hc-events']:
+        steps.append(lambda: hc_events.install(Path(bundle) / 'mission/hollow-country', mission))
+    apply_stack(mission, steps)
 
 
 def _undo_layers(target):
@@ -1079,7 +1156,10 @@ def main(argv=None):
             if args.command == 'bundle-rollback':
                 bundle_rollback(args.mission)
             elif args.command == 'bundle-plan':
-                candidate = bundle_candidate(args.bundle, args.mission)
+                world = bundle_world(args.bundle)
+                for line in world_skips(world):
+                    print(line)
+                candidate = bundle_candidate(args.bundle, args.mission, world)
                 for line in candidate['diagnostics']:
                     print(line)
                 for name in sorted(candidate['files']):
