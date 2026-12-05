@@ -27,7 +27,16 @@ This tool establishes nothing about DayZ behaviour. Usage:
 
   python3 -m tools.setup.friend_bundle build --mission <server>/mpmissions/dayzOffline.chernarusplus \
       --profiles <profiles> --mod <session>/@HollowCountry [--addon <session>/@HollowCountryExpansionAI] \
-      --server-cfg <server>/serverDZ.cfg --out <new folder>
+      --server-cfg <server>/serverDZ.cfg --out <new folder> [--world <world>]
+
+World filter (map-agnostic P2-D): --world defaults to the --mission folder suffix when that names a
+known world, else chernarusplus. A --mission suffix or cfg template naming another known world
+refuses world_template_mismatch before anything is written. The chernarusplus bundle is unchanged
+(mission/hollow-country/worlds/** is never shipped in it). Any other world ships the shared mission
+rels plus mission/hollow-country/worlds/<world>/**, drops the root rels listed in pbo.WORLD_BOUND
+(and the profiles built from them), takes the Infected LOD herd rows from
+worlds/<world>/infected/lod-seeds.json (no file: HerdWorld=<world> with no herds) and records
+"world" in bundle-manifest.json.
 """
 import argparse
 import fnmatch
@@ -48,6 +57,7 @@ from tools.setup.friend_install import normalize_profile, globals_upgrade_proble
 from tools.package import optional_overlays as overlays, travel, pbo
 from tools.package import snafu_optional, tactical_flava_optional
 from tools.package import economy, gameplay, loot_boost, map_overlay, hc_events
+from tools.package import world as worlds
 import xml.etree.ElementTree as ET
 
 SOURCE = lts.ROOT / 'mission/hollow-country'
@@ -273,12 +283,107 @@ BASELINE_PROFILES = {
 }
 
 
+LOD_PROFILE = 'HollowCountry/Infected/lod.json'
+LOD_SEEDS = 'infected/lod-seeds.json'
+LOD_MAX_HERDS = 16  # HCLODPolicy.MAX_HERDS
+LOD_MAX_HEAD = 64  # HCLODPolicy.MAX_HEAD
+
+
+def bundle_world(args):
+    """The bundle world (P2-D). Refuse world_template_mismatch before anything is written.
+
+    Without --world the world is the --mission suffix when that is a known world, else chernarusplus.
+    A --mission suffix or cfg template naming a different known world refuses."""
+    mission_name = Path(args.mission).name
+    suffix = mission_name.rsplit('.', 1)[-1].lower() if '.' in mission_name else ''
+    name = getattr(args, 'world', None) or worlds.DEFAULT_WORLD
+    if not getattr(args, 'world_explicit', False) and suffix in worlds.WORLDS:
+        name = suffix
+    try:
+        worlds.world(name)
+    except ValueError:
+        raise Refused('world_unknown world=%s' % name) from None
+    cfg_text = Path(args.server_cfg).read_text(encoding='utf-8-sig')
+    match = MISSION_TEMPLATE.search(cfg_text)
+    for label, value in (('mission', mission_name), ('template', match.group(1) if match else '')):
+        tail = value.rsplit('.', 1)[-1].lower() if '.' in value else ''
+        if tail in worlds.WORLDS and tail != name:
+            raise Refused('world_template_mismatch %s=%s world=%s; nothing was written' % (label, value, name))
+    return name
+
+
+def world_keeps(rel, world=worlds.DEFAULT_WORLD):
+    """True when the bundle for world ships the mission source rel (relative to SOURCE).
+
+    chernarusplus keeps every root rel and never ships worlds/**; another world keeps only
+    worlds/<world>/** and the root rels that are not world-bound."""
+    if rel.startswith(pbo.WORLDS_DIR):
+        return not worlds.is_legacy(world) and rel.startswith(pbo.WORLDS_DIR + world + '/')
+    return worlds.is_legacy(world) or rel not in pbo.WORLD_BOUND
+
+
+def world_reviewed(rel, world=worlds.DEFAULT_WORLD):
+    """A kept mission rel is reviewed: listed in MISSION_FILES, or a world-bound rel under worlds/<world>/."""
+    if rel in pbo.MISSION_FILES:
+        return True
+    own = pbo.WORLDS_DIR + world + '/'
+    return (not worlds.is_legacy(world) and rel.startswith(own)
+            and (rel[len(own):] in pbo.WORLD_BOUND or rel[len(own):] == LOD_SEEDS))
+
+
+def lod_seeds(world):
+    """Validated herd rows for a non-legacy world from worlds/<world>/infected/lod-seeds.json; [] when absent.
+
+    Schema (P2-B, read by InfectedLOD at runtime too): {"SchemaVersion": 1, "WorldName": "<world>",
+    "Herds": [{"Id", "X", "Z", "Radius", "HeadCount"}]}. Bounds mirror HCInfectedLODConfig.IsValid and
+    HCLODPolicy.ValidHerd so the runtime never rejects them."""
+    path = SOURCE / pbo.WORLDS_DIR / world / LOD_SEEDS
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(overlays.read(path))
+    except ValueError as error:
+        raise Refused('world lod seeds invalid world=%s: %s' % (world, error)) from None
+    size = worlds.world(world)['size']
+    herds = data.get('Herds') if isinstance(data, dict) else None
+    if (not isinstance(data, dict) or data.get('SchemaVersion') != 1 or data.get('WorldName') != world
+            or not isinstance(herds, list)):
+        raise Refused('world lod seeds invalid world=%s: need {"SchemaVersion": 1, "WorldName": "%s", "Herds": [...]}'
+                      % (world, world))
+    if len(herds) > LOD_MAX_HERDS:
+        raise Refused('world lod seeds invalid world=%s: %d herds > %d' % (world, len(herds), LOD_MAX_HERDS))
+    rows, ids = [], set()
+    number = (int, float)
+    for index, row in enumerate(herds):
+        row = row if isinstance(row, dict) else {}
+        herd_id, x, z, radius, head = (row.get(key) for key in ('Id', 'X', 'Z', 'Radius', 'HeadCount'))
+        if (not isinstance(herd_id, str) or not 1 <= len(herd_id) <= 48 or herd_id in ids
+                or not all(isinstance(v, number) and not isinstance(v, bool) for v in (x, z, radius))
+                or not (0 <= x <= size and 0 <= z <= size and 10 <= radius <= 200)
+                or type(head) is not int or not 1 <= head <= LOD_MAX_HEAD):
+            raise Refused('world lod seeds invalid world=%s: herd index=%d' % (world, index))
+        ids.add(herd_id)
+        rows.append(dict(Id=herd_id, X=x, Z=z, Radius=radius, HeadCount=head))
+    return rows
+
+
+def lod_profile(world):
+    """lod.json defaults for a non-legacy world: HerdWorld=<world> and its own herd rows (or none)."""
+    data = {}
+    for key, value in BASELINE_PROFILES[LOD_PROFILE].items():
+        data[key] = world if key == 'HerdWorld' else lod_seeds(world) if key == 'Herds' else value
+    return data
+
+
 def profile_bytes(source):
     return normalize_profile(source if isinstance(source, bytes) else source.read_bytes())
 
 
-def repo_profile_sources():
-    """Complete release profile catalogue; installed profile presence never selects defaults."""
+def repo_profile_sources(world=worlds.DEFAULT_WORLD):
+    """Complete release profile catalogue; installed profile presence never selects defaults.
+
+    For a non-legacy world, profiles built from a world-bound mission rel come from
+    worlds/<world>/<rel> (or are left out) and lod.json carries that world's herd rows."""
     sources = {
         'HollowCountry/settings.json': lts.ROOT / 'config/hollow-country-settings.json',
         'HollowCountry/stamina.json': lts.ROOT / 'config/hollow-country-stamina.json',
@@ -298,11 +403,26 @@ def repo_profile_sources():
     sources.update({rel: (json.dumps(data, indent=4) + '\n').encode('utf-8')
                     for rel, data in BASELINE_PROFILES.items()})
     sources.update(overlays.variety_optional.profile_files(overlays.VARIETY_TYPES))
-    return sources
+    if worlds.is_legacy(world):
+        return sources
+    own = SOURCE / pbo.WORLDS_DIR / world
+    filtered = {}
+    for rel, source in sources.items():
+        if isinstance(source, Path) and source.is_relative_to(SOURCE):
+            mission_rel = source.relative_to(SOURCE).as_posix()
+            if mission_rel in pbo.WORLD_BOUND:
+                if (own / mission_rel).is_file():
+                    filtered[rel] = own / mission_rel
+                continue
+        filtered[rel] = source
+    for path in sorted((own / 'interiors/templates').rglob('*.json')):
+        filtered.setdefault('HollowCountry/templates/' + path.relative_to(own / 'interiors/templates').as_posix(), path)
+    filtered[LOD_PROFILE] = (json.dumps(lod_profile(world), indent=4) + '\n').encode('utf-8')
+    return filtered
 
 
-def profile_files(profiles):
-    sources = repo_profile_sources()
+def profile_files(profiles, world=worlds.DEFAULT_WORLD):
+    sources = repo_profile_sources(world)
     installed = _walk(profiles)  # Preserve the symlink/private-key refusal without inheriting bytes.
     keep = sorted(sources.items())
     for rel, path in installed:
@@ -376,10 +496,10 @@ def _source_match(rel, data, sources):
     return 'content'
 
 
-def profile_defaults(rows):
+def profile_defaults(rows, world=worlds.DEFAULT_WORLD):
     """Current bundle bytes plus known earlier authored defaults, per shipped file."""
     defaults = {}
-    source_map = repo_profile_sources()
+    source_map = repo_profile_sources(world)
     for rel, path in rows:
         source = source_map.get(rel)
         sources = PROFILE_SOURCES.get(rel, (source.relative_to(lts.ROOT).as_posix(),)
@@ -646,9 +766,10 @@ def validate_build_manifest(path, plan):
     return raw
 
 
-def mission_images(economy_files):
+def mission_images(economy_files, world=worlds.DEFAULT_WORLD):
     images = {'hollow-country/' + path.relative_to(SOURCE).as_posix(): overlays.read(path)
-              for path in sorted(SOURCE.rglob('*.json'))}
+              for path in sorted(SOURCE.rglob('*.json'))
+              if world_keeps(path.relative_to(SOURCE).as_posix(), world)}
     images['hollow-country/ecology/events.append.xml'] = overlays.read(SOURCE / 'ecology/events.append.xml')
     images[lts.AI_PATROL_TARGET] = overlays.read(lts.ROOT / lts.AI_PATROL_OVERRIDE)
     images[gameplay.GEAR_PATH] = gameplay.encode(gameplay.parse(overlays.read(lts.ROOT / lts.GAMEPLAY_PRESET)))
@@ -657,14 +778,15 @@ def mission_images(economy_files):
     return images
 
 
-def freshness_report(stage, mission):
+def freshness_report(stage, mission, world=worlds.DEFAULT_WORLD):
     """Compare staged bytes and complete path sets against repo or regenerated images."""
     expected = {}
     expected.update({'mission/' + path.relative_to(lts.ROOT / 'mission').as_posix(): overlays.read(path)
-                     for path in SOURCE.rglob('*') if path.is_file()})
-    expected.update({'profiles/' + rel: profile_bytes(path) for rel, path in repo_profile_sources().items()})
+                     for path in SOURCE.rglob('*')
+                     if path.is_file() and world_keeps(path.relative_to(SOURCE).as_posix(), world)})
+    expected.update({'profiles/' + rel: profile_bytes(path) for rel, path in repo_profile_sources(world).items()})
     regenerated, baseline, vanilla_gameplay = fresh_economy(mission, stage.parent)
-    expected.update({'mission-overlay/' + rel: data for rel, data in mission_images(regenerated).items()})
+    expected.update({'mission-overlay/' + rel: data for rel, data in mission_images(regenerated, world).items()})
     expected['mission-patches.json'] = mission_patches(regenerated, baseline, vanilla_gameplay, stage.parent)
     expected.update({path.relative_to(lts.ROOT).as_posix(): overlays.read(path)
                      for path in (lts.ROOT / MAP_OVERLAY_CONFIG).rglob('*.json')})
@@ -751,6 +873,10 @@ def build(args):
     out = Path(args.out)
     if out.exists() or out.is_symlink():
         raise Refused('output %s already exists; choose a new folder' % out)
+    world = bundle_world(args)
+    if not worlds.is_legacy(world):
+        print('bundle world: %s (worlds/%s/** replaces %d world-bound mission rels)'
+              % (world, world, len(pbo.WORLD_BOUND)))
     check_repo_inputs()
     out.parent.mkdir(parents=True, exist_ok=True)
     mission = Path(args.mission)
@@ -777,7 +903,7 @@ def build(args):
     # Installed HC files are never candidates for copying. Even unknown authored files in
     # the snapshot cannot leak through: this catalogue is built wholly from repo inputs.
     economy_files, economy_core, vanilla_gameplay = fresh_economy(mission, out.parent)
-    authored = mission_images(economy_files)
+    authored = mission_images(economy_files, world)
     plan += [('mission-overlay/' + rel, data) for rel, data in sorted(authored.items())]
     m_drop += len(m_keep) - len(authored.keys() & {rel for rel, _ in m_keep})
     plan.append(('mission-patches.json', mission_patches(economy_files, economy_core, vanilla_gameplay, out.parent)))
@@ -810,11 +936,13 @@ def build(args):
     for path in sorted(SOURCE.rglob('*')):
         if path.is_file():
             rel = path.relative_to(SOURCE).as_posix()
-            if rel not in pbo.MISSION_FILES:
+            if not world_keeps(rel, world):
+                continue
+            if not world_reviewed(rel, world):
                 raise Refused('unreviewed mission source: ' + rel)
             plan.append(('mission/hollow-country/' + rel, overlays.read(path)))
-    p_keep, p_drop = profile_files(args.profiles)
-    defaults = profile_defaults(p_keep)
+    p_keep, p_drop = profile_files(args.profiles, world)
+    defaults = profile_defaults(p_keep, world)
     plan += [('profiles/' + rel, profile_bytes(path)) for rel, path in p_keep]
     mods = [(Path(args.mod), True)] + ([(Path(args.addon), False)] if args.addon else [])
     keys = {}
@@ -881,7 +1009,7 @@ def build(args):
             else:
                 shutil.copyfile(source, target)
             rows.append({'path': dest, 'sha256': hashlib.sha256(target.read_bytes()).hexdigest()})
-        freshness_report(stage, mission)
+        freshness_report(stage, mission, world)
         check_repo_inputs()
         if getattr(args, 'build_manifest', None):
             staged = [(dest, stage / dest) for dest, _ in plan]
@@ -890,6 +1018,8 @@ def build(args):
         data = {'schema': 1, 'mission': mission.name, 'files': sorted(rows, key=lambda r: r['path']),
                 'profile_defaults': defaults,
                 'excluded': {'mission': m_drop, 'profiles': p_drop}}
+        if not worlds.is_legacy(world):
+            data['world'] = world
         (stage / 'bundle-manifest.json').write_text(json.dumps(data, indent=2) + '\n')
         os.replace(stage, out)
     except BaseException:
@@ -912,6 +1042,7 @@ def main(argv=None):
     b.add_argument('--build-manifest', type=Path, help='release BUILD_MANIFEST.json; verify commit and every selected PBO hash')
     b.add_argument('--server-cfg', required=True)
     b.add_argument('--out', required=True)
+    worlds.add_world_arg(b)
     c = sub.add_parser('check-overlays', help='validate this checkout\'s map overlay layers against a mission\'s vanilla rows')
     c.add_argument('--mission', required=True)
     args = parser.parse_args(argv)

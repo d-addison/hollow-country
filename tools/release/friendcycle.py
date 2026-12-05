@@ -2,6 +2,9 @@
 
 Requires explicit mission/profile/config inputs; no historical profile snapshot default.
 Use --build-only to prepare a reviewable bundle without any Windows install calls.
+--world (default chernarusplus) is passed to friend_bundle for any other world; a --mission suffix or
+serverDZ.cfg template naming a different known world refuses world_template_mismatch before anything
+is built.
 """
 import argparse
 import csv
@@ -11,10 +14,12 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 from tools.package import compat_addon
+from tools.package import world as worlds
 from tools.package.weapon_pack_guards import WORKSHOP, PBO_NAME, declared
 from tools.release.release import (ADDONS, TEMPLATES_REL, build, build_number, digest,
                                    native_compile_gate, resolve_commit, run, worktree)
@@ -123,13 +128,43 @@ def require_candidate_checkout(sha):
                          '(checkout HEAD must match --commit and tools/release + tools/package must be clean)')
 
 
+TEMPLATE = re.compile(r'\btemplate\s*=\s*"([^"\r\n]+)"\s*;')  # friend_bundle.MISSION_TEMPLATE
+
+
+def world_check(args):
+    """The cycle world; refuse world_template_mismatch before anything is built or signed (P2-D)."""
+    name = getattr(args, 'world', worlds.DEFAULT_WORLD)
+    if name not in worlds.WORLDS:
+        raise ValueError('world_unknown world=%s' % name)
+    match = TEMPLATE.search(Path(args.server_cfg).read_text(encoding='utf-8-sig'))
+    for label, value in (('mission', Path(args.mission).name), ('template', match.group(1) if match else '')):
+        tail = value.rsplit('.', 1)[-1].lower() if '.' in value else ''
+        if tail in worlds.WORLDS and tail != name:
+            raise ValueError('world_template_mismatch %s=%s world=%s; nothing was built' % (label, value, name))
+    return name
+
+
+def bundle_world_args(world, help_text):
+    """friend_bundle --world arguments: none for chernarusplus (legacy argv unchanged)."""
+    if worlds.is_legacy(world):
+        return []
+    if '--world' not in help_text:
+        raise ValueError('world_unsupported world=%s: the pinned friend_bundle has no --world option' % world)
+    return ['--world', world]
+
+
 def cycle(args):
+    world = world_check(args)
     signed = (args.out or Path('/mnt/d/HollowCountryLocal/signed-v1-' + args.build)).absolute()
     bundle = (args.bundle_out or Path('/mnt/d/HollowCountryLocal/friend-bundle-' + args.build)).absolute()
     if bundle.exists() or bundle.is_symlink():
         raise ValueError('Bundle output already exists')
     built = not signed.exists()
     sha = resolve_commit(args.commit, args.allow_unpushed)
+    if not worlds.is_legacy(world):
+        with worktree(sha, args.build + '-world') as tree:
+            bundle_world_args(world, run([sys.executable, '-B', '-m', 'tools.setup.friend_bundle', 'build', '--help'],
+                                         tree))
     # Before anything is built or signed: v1-test-15 shipped a layer set its own installer refused.
     overlay_vanilla_check(sha, getattr(args, 'mission', None), args.build)
     if built:
@@ -182,6 +217,7 @@ def cycle(args):
                     '--server-cfg', args.server_cfg.absolute(),
                     '--mod', signed / '@HollowCountry', '--addon', signed / '@HollowCountryExpansionAI',
                     '--out', bundle]
+        command += bundle_world_args(world, help_text)
         if '--build-manifest' in help_text:
             command += ['--build-manifest', manifest_path]
         else:
@@ -209,6 +245,7 @@ def main(argv=None):
     parser.add_argument('--server-root', default=r'E:\HollowCountryLocal\friend-local-1')
     parser.add_argument('--workshop-content', default=r'G:\SteamLibrary\steamapps\workshop\content\221100')
     parser.add_argument('--build-only', action='store_true')
+    worlds.add_world_arg(parser)
     parser.add_argument('--local-test-waivers', action='store_true',
                         help='local test build: list generated artefacts whose installed inputs are '
                              'unavailable here as BUILD_MANIFEST waivers; the release gate refuses them')

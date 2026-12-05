@@ -737,6 +737,42 @@ _ROUTE_FILES = {path.relative_to(_ROUTE_ROOT).as_posix(): path.read_bytes()
 MISSION_FILES.update(route_inventory(_ROUTE_FILES))
 del _ROUTE_FILES
 
+# Map-agnostic design A.5: mission rels whose data is bound to one world (world coordinates, or
+# keyed to chernarusplus). On chernarusplus they stay at $mission:hollow-country/<rel>; any other
+# world reads worlds/<world>/<rel> through HCWorldProfile.MissionData, with no fallback.
+# tools/validate/enforce_lint_world mirrors this set for .c reads; friend_bundle drops these legacy
+# rows from a bundle for any other world. Class-keyed rows (loot-points/additions*, floor-policy,
+# interiors t-*/classes-*, cellars, ce-coverage, travel/wreck-dispositions) and world-neutral rows
+# are not listed. Kept stdlib and free of tools.package.world: pbo.py ships in the friend bundle.
+WORLDS_DIR = 'worlds/'
+WORLD_BOUND = frozenset({
+    'ai/sites.json', 'ai/localities.json', 'ai/picker-routes.json', 'ai/road-graph.compact.json',
+    'ai/caravans.json', 'ai/zones.json', 'ai/zones.sample.json',
+    'admin/world-catalog.json',
+    'events/story-sites.json', 'events/scene-chains.json', 'events/cache-eventspawns.xml',
+    'ce/hc-eventspawns.xml', 'ce/hc-event-sites.json', 'ce/hc-site-measurements.json',
+    'vehicles/vehexp-eventspawns.xml',
+    'ecology/HCWildlife-providers.json', 'ecology/habitat-overrides.json',
+    'infected/route-surveys.json', 'infected/variety-runtime.json',
+    'interiors/templates/index.json', 'interiors/pack.json', 'interiors/pack-profile.json',
+    *('interiors/templates/furnish-%03d.json' % number for number in range(7)),
+    'leads/localities.json',
+    'loot-points/new-buildings.json',
+    'travel/auditshelter_scenes.json', 'travel/route-surveys.json', 'travel/gapcode_routes_source-pages.json',
+    'forage/habitats.json',
+    # The generated route inventory pages and their manifests (pinned to ChernarusPlus.roads).
+    *(name for name in MISSION_FILES if name.startswith('travel/gapcov-roads/')
+      or re.fullmatch(r'travel/routes-manifest(?:-\d{3})?\.json', name)),
+})
+if not WORLD_BOUND <= MISSION_FILES:
+    raise ValueError('WORLD_BOUND lists rels outside MISSION_FILES: '
+                     + ', '.join(sorted(WORLD_BOUND - MISSION_FILES)))
+
+
+def world_bound(rel):
+    """True when a mission rel holds data bound to one world (design A.5)."""
+    return rel in WORLD_BOUND
+
 
 def handoff(addon, mission, release=False):
     if release:
