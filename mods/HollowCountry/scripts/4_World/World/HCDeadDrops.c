@@ -1,6 +1,6 @@
 // W5-PERF-5: <=one drop/60s; shared work guard before consuming its cursor.
-// Durable crate creation, finite deposit and provenance barriers remain
-// synchronous: deferring them without continuations risks replay.
+// Crate intents/results use staged durable continuations. Event provenance
+// barriers and shutdown remain synchronous.
 // Native timing evidence: HCWorkBudget.c (Game.c:914).
 // #117, finite authored dead drops. Native evidence: scripts-1.30.164289:
 // 3_Game/Global/Game.c:1176 SurfaceY, :1188 SurfaceGetNormal, :1196/1197
@@ -46,6 +46,9 @@ class HCDeadDrops : HCModule
     protected ref HCWorkBudget m_WorkBudget = new HCWorkBudget;
     protected ref HCUnitBudget m_Units = new HCUnitBudget;
     protected float m_Elapsed;
+    protected ref HCDeadDropSaveJob m_SaveJob;
+    protected int m_TickPhase;
+    protected int m_TickIndex;
 
     static HCDeadDrops Get() { if (s_Instance && s_Instance.m_Ready) { return s_Instance; } return null; }
     override string GetName() { return "DeadDrops"; }
@@ -66,9 +69,68 @@ class HCDeadDrops : HCModule
 
     bool SaveChanged()
     {
-        if (!m_Dirty) return true;
+        if (!m_Dirty && !m_Store.SaveInFlight()) return true;
+        HCSaveJob.HCDispatchStage = 0;
+        HCSaveJob.HCDispatchSettle = false;
         if (!m_Store.Save(m_State)) { m_Fault = "dead_drop_save_failed"; m_Ready = false; return false; }
         m_Dirty = false;
+        if (m_SaveJob)
+        {
+            m_SaveJob.HCDirty = false;
+            m_SaveJob.HCInFlight = false;
+            m_SaveJob.HCUrgent = false;
+            m_SaveJob.HCCommitted(GetGame().GetTickTime());
+        }
+        return true;
+    }
+
+    int HCStepSave()
+    {
+        if (!m_Ready) { return HCSaveJob.STEP_FAILED; }
+        if (!m_Dirty && !m_Store.SaveInFlight()) { return HCSaveJob.STEP_DONE; }
+        bool starting = !m_Store.SaveInFlight();
+        int result = m_Store.SaveStep(m_State);
+        // Encoding freezes this snapshot. Callbacks may dirty a newer image.
+        if (starting && result == HCSaveJob.STEP_MORE) { m_Dirty = false; }
+        if (result == HCSaveJob.STEP_FAILED)
+        {
+            m_Fault = "dead_drop_save_failed";
+            m_Ready = false;
+            Print("[HC Save] job=DeadDrops state=failed reason=store_uncertain runtime=PENDING");
+        }
+        if (result == HCSaveJob.STEP_DONE && m_Dirty) { return HCSaveJob.STEP_MORE; }
+        return result;
+    }
+
+    protected bool HCWaitSave()
+    {
+        if (!m_Dirty && !m_Store.SaveInFlight()) { return false; }
+        m_SaveJob.HCDirty = true;
+        m_SaveJob.HCUrgent = true;
+        HCSaveScheduler.HCPumpFallback(m_SaveJob);
+        return true;
+    }
+
+    // Shared LinkCache only resolves phase 2 by persistent id. An interrupted
+    // phase-1 intent must adopt an existing crate BEFORE Create can run. Refuse
+    // ambiguous/oversized results rather than risk a duplicate. No loot is built.
+    protected bool HCAdoptIntent(int index, HCDeadDropRow row)
+    {
+        if (m_Caches[index].Handle) { return true; }
+        array<Object> objects = new array<Object>;
+        array<CargoBase> cargos = new array<CargoBase>;
+        GetGame().GetObjectsAtPosition3D(row.Cache.Position, 5, objects, cargos);
+        if (objects.Count() > 256) { return false; }
+        EntityAI found;
+        foreach (Object object : objects)
+        {
+            EntityAI candidate = EntityAI.Cast(object);
+            if (!candidate || candidate.GetType() != "WoodenCrate") { continue; }
+            if (vector.DistanceSq(candidate.GetPosition(), row.Cache.Position) > 1) { continue; }
+            if (found) { return false; }
+            found = candidate;
+        }
+        if (found) { m_Caches[index].Handle = found; }
         return true;
     }
 
@@ -175,6 +237,10 @@ class HCDeadDrops : HCModule
             m_Caches.Insert(new HCEncounterCacheIO);
         }
         s_Instance = this;
+        m_SaveJob = new HCDeadDropSaveJob;
+        m_SaveJob.Owner = this;
+        HCSaveScheduler.HCRegister(m_SaveJob);
+        m_TickPhase = 0;
         m_Ready = true;
         Print("[HC Plan] HC-34 party=dead-drops phase=refused cargo_owner=native-cache state=refused count=0 refusal=ABSTRACT_DEPOSIT_WITHDRAWAL_RETIRED runtime=PENDING");
     }
@@ -212,39 +278,81 @@ class HCDeadDrops : HCModule
     {
         if (!m_Ready || !HCWorldModule.Get()) return;
         m_Elapsed += deltaTime;
-        if (m_Elapsed < 60) return;
-        m_Elapsed = 0;
+        if (m_TickPhase == 0)
+        {
+            if (m_Elapsed < 60) return;
+            m_Elapsed = 0;
+            if (m_Next >= Count()) { m_Next = 0; }
+            m_TickIndex = m_Next;
+            m_Next++;
+            m_TickPhase = 1;
+        }
         m_Units.HCReset(1);
         m_WorkBudget.HCReset(1);
         if (!m_Units.HCTake(1) || !m_WorkBudget.HCContinue()) { m_WorkBudget.HCDeferred(GetName(), 1); return; }
-        if (m_Next >= Count()) { m_Next = 0; }
-        int index = m_Next;
-        m_Next++;
+        // Both the intent and result must be durable before another side effect.
+        if (HCWaitSave()) { return; }
+        int index = m_TickIndex;
         HCDeadDropRow row = m_State.Rows[index];
         HCReached.Mark("dead_drops.row");
-        if (row.Quarantined) return;
-        if (row.Cache.Phase == 0)
+        if (row.Quarantined) { m_TickPhase = 0; return; }
+        if (m_TickPhase == 4) { m_TickPhase = 0; return; }
+        if (m_TickPhase == 1)
         {
-            vector anchor = row.Cache.Position;
-            if (GetGame().SurfaceIsSea(anchor[0], anchor[2]) || GetGame().SurfaceIsPond(anchor[0], anchor[2])) return;
-            vector normal = GetGame().SurfaceGetNormal(anchor[0], anchor[2]);
-            if (normal[1] < 0.8660254) return;
-            vector spot = Vector(anchor[0], GetGame().SurfaceY(anchor[0], anchor[2]) + 0.03, anchor[2]);
-            if (!HCObserverTransitionGate.CanTransition(spot, 500)) return;
-            row.Cache.Position = spot;
-            if (!HCWorldLimits.Position(row.Cache.Position) || !m_Caches[index].Clear(row.Cache, null)) return;
-            row.Cache.Phase = 1;
-            m_Dirty = true;
-            if (!SaveChanged()) return;
-            m_Caches[index].Create(row.Cache);
-            m_Dirty = true;
+            if (row.Cache.Phase == 0)
+            {
+                vector anchor = row.Cache.Position;
+                if (GetGame().SurfaceIsSea(anchor[0], anchor[2]) || GetGame().SurfaceIsPond(anchor[0], anchor[2])) { m_TickPhase = 0; return; }
+                vector normal = GetGame().SurfaceGetNormal(anchor[0], anchor[2]);
+                if (normal[1] < 0.8660254) { m_TickPhase = 0; return; }
+                vector spot = Vector(anchor[0], GetGame().SurfaceY(anchor[0], anchor[2]) + 0.03, anchor[2]);
+                if (!HCObserverTransitionGate.CanTransition(spot, 500)) { m_TickPhase = 0; return; }
+                // Validate without changing a row on a refused placement.
+                HCEncounterCache placement = new HCEncounterCache;
+                placement.Position = spot;
+                placement.Orientation = row.Cache.Orientation;
+                if (!HCWorldLimits.Position(spot) || !m_Caches[index].Clear(placement, null)) { m_TickPhase = 0; return; }
+                row.Cache.Position = spot;
+                row.Cache.Phase = 1;
+                m_Dirty = true;
+                m_SaveJob.HCDirty = true;
+                m_SaveJob.HCUrgent = true;
+            }
+            // Loaded phase 1 is already durable; phase 0 waits for its save above.
+            m_TickPhase = 2;
+            return;
         }
+        if (m_TickPhase == 2)
+        {
+            if (row.Cache.Phase == 1)
+            {
+                if (!HCWorkBudget.HCHeavyAdmit("deaddrops_create", 6)) { return; }
+                if (!HCObserverTransitionGate.CanTransition(row.Cache.Position, 500)) { return; }
+                // Keep the position query and native creation on separate ticks.
+                if (!HCAdoptIntent(index, row)) { m_TickPhase = 0; return; }
+                m_TickPhase = 3;
+                return;
+            }
+            m_TickPhase = 3;
+            return;
+        }
+        if (!HCWorkBudget.HCHeavyAdmit("deaddrops_create", 6)) { return; }
         int priorPhase = row.Cache.Phase;
         string priorRef = row.Cache.EntityRef;
-        m_Caches[index].LinkCache(row.Cache);
+        if (row.Cache.Phase == 1 && !m_Caches[index].Handle)
+        {
+            if (!HCObserverTransitionGate.CanTransition(row.Cache.Position, 500)) { return; }
+            m_Caches[index].Create(row.Cache);
+        }
+        else { m_Caches[index].LinkCache(row.Cache); }
         if (Cache(index)) { HCModuleReadiness.HCUse("DeadDrops", "cache_bound"); }
-        if (row.Cache.Phase != priorPhase || row.Cache.EntityRef != priorRef) m_Dirty = true;
-        if (!SaveChanged()) return;
+        if (row.Cache.Phase != priorPhase || row.Cache.EntityRef != priorRef)
+        {
+            m_Dirty = true;
+            m_SaveJob.HCDirty = true;
+            m_SaveJob.HCUrgent = true;
+        }
+        m_TickPhase = 4;
         // HC-34: old house -> remote drop deposits bypassed a real survivor.
         // Preserve the finite caches/history; new deposits require the same
         // actual item carried by an admitted party and a native return receipt.
@@ -255,8 +363,21 @@ class HCDeadDrops : HCModule
     {
         // Flush deposits/removals marked by EECargoIn/Out since the last tick; a faulted store stays unwritten.
         if (m_Ready && m_State) SaveChanged();
+        HCSaveScheduler.HCUnregister(m_SaveJob);
+        if (m_SaveJob) { m_SaveJob.Owner = null; }
         m_Ready = false;
         if (s_Instance == this) s_Instance = null;
+    }
+}
+
+class HCDeadDropSaveJob : HCSaveJob
+{
+    HCDeadDrops Owner;
+    override string HCName() { return "DeadDrops"; }
+    override int HCStep()
+    {
+        if (!Owner) { return STEP_FAILED; }
+        return Owner.HCStepSave();
     }
 }
 
