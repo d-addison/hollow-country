@@ -243,6 +243,7 @@ not accept a feature. Capacity at 3–6 players remains provisional.
 | Roadside groups (#297, `791d6694`) | 16 types target 48 active across 202 distinct groups instead of shared groups | CE active counts (40+ goal), spatial spread and encounter contents |
 | Infected/loot/craft counters (#298, `b7495fda`) | Bounded alert-chain (including memory cap), refresh, house-search, interiors, siphon and crafting counters; missing refresh state reports state_fault | Native action attempts/successes, counter interpretation and activity coverage |
 | World/event/radio counters (#299, `4101ca3a`) | Scene completions count observations; situation heartbeat names missing source/store; bounded radio, flip, salvage, decay and materializer counters | Native completions, source/store recovery and activity coverage |
+| Map-agnostic world profile (#393) | `HCWorldProfile` resolves the running world at start (`[HC Use] module=World feature=world_profile_resolved`); modules without data for the world report `ready=true` with `world_data_missing` or `world_unreviewed`, listed per world in `config/worlds/<world>.json` `expected_missing` (Livonia: Scenes, Cellars, Forage, Interiors, InfectedVariety, WeatherDays, ZoneGuards, hc36-caravan, optional-expansion-human-ai). Chernarus takes no waivers. Sakhal and Nasdara have profile rows; their .ebo archives refuse with `world_archive_encrypted` | Native compile, Chernarus boot unchanged, Livonia boot with every waiver line matched, Livonia data (roads, towns), atmosphere and winter, soak; then Sakhal and Nasdara. Status implemented-unverified; local only until soaked |
 | Door census (#300, `1f1ab722`) | Door census and pressure skip wreck/vehicle config ancestry | Native wreck exclusion while real building doors remain usable |
 | Shelter support (#301, `c83c6dba`) | Bounded grounded retries on all four building sides (140 layouts/site), with regional placed/refused summaries and failed-site diagnostics; all 74 scenes enabled. Legacy yards with no admissible first-ring candidate get one 16-candidate screen at 18/24m and at most four full placements, retaining the 0.25m rise limit and access/collision/support checks (implemented, runtime unverified) | Native terrain support, doors/access, rain cover and discovery |
 | Weapon-pack sway (#302, `e92c0d15`) | Separate generated compatibility PBO guards empty/non-weapon hands with native 1.30 weighting | Release PBO integration remains assigned to packguard; native load/sway and no null exception |
@@ -864,7 +865,7 @@ to the offline installer receipt. Nothing here enables production gameplay.
 | TeamPing | `ping_delivered` |
 | VehicleFlip | `impulse_applied` |
 | WeatherDays | `profile_applied` |
-| World | `row_simulated` |
+| World | `row_simulated`, `world_profile_resolved` |
 | WorldIncidents | `incident_recorded` |
 | WorldSaves | `stage_written` |
 | WreckSalvage | `part_created` |

@@ -90,10 +90,12 @@ class WaiverConfigTests(unittest.TestCase):
     def row(self, **extra):
         return dict({'module': 'Ecology', 'reason': 'world_data_missing', 'issue': '#400'}, **extra)
 
-    def test_repo_configs_are_valid_and_empty(self):
+    def test_repo_configs_are_valid_and_legacy_is_empty(self):
         for name in sorted(worlds.WORLDS):
             with self.subTest(world=name):
-                self.assertEqual(worlds.load_waivers(name), frozenset())
+                waivers = worlds.load_waivers(name)
+                if worlds.is_legacy(name):
+                    self.assertEqual(waivers, frozenset())
 
     def test_listed_rows_load(self):
         self.write('enoch', {'world': 'enoch', 'expected_missing': [
