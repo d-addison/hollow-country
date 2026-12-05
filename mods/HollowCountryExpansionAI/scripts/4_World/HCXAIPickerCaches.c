@@ -72,6 +72,9 @@ modded class HCXAISiteDirector
     protected string m_HCSeedKey;
     protected int m_HCSeedStage;
     protected int m_HCSeedVisits;
+    protected int m_HCSeedIntentRevision;
+    protected int m_HCSeedFailureRevision;
+    protected int m_HCSeedWaitVisits;
     protected int m_HCSeedCursor;
     protected bool m_HCSeedSource;
     protected vector m_HCSeedAt;
@@ -210,7 +213,7 @@ modded class HCXAISiteDirector
             m_HCPickerCacheLabel = "adopt";
             row.State = "seeded";
             row.HCPickerCrateId = HCSearchSupplyRegistry.PersistentId(crate);
-            this.SaveCaches();
+            this.HCQueueCaches();
             Print("[HC Pickers] cache key=" + key + " outcome=adopted runtime=PENDING");
         }
         if (action == "mark-looted")
@@ -219,15 +222,14 @@ modded class HCXAISiteDirector
             row.State = "looted";
             row.LootedAt = now;
             row.NextRefillAt = HCXAISiteRules.RefillAt(now, survey.CacheCooldownSeconds);
-            this.SaveCaches();
+            this.HCQueueCaches();
         }
     }
 
     void HCPickerSeedCache(HCPickerSurvey survey, string key, vector at, bool source, HCXAICacheRow row, EntityAI crate, int now)
     {
-        // Refuse before touching the row while the barrier is busy: a "seeding" row that
-        // was never persisted must not survive to be read back as looted.
-        if (this.HCCacheSaveBusy(key)) { return; }
+        // Keep a rollback memo until the staged intent is durable; never overlap seeds.
+        if (m_HCSeedKey != "" || !m_CacheSave || this.HCCacheSaveBusy(key)) { return; }
         bool wasAdded = false;
         if (!row)
         {
@@ -235,6 +237,7 @@ modded class HCXAISiteDirector
             HCXAICacheRow added = new HCXAICacheRow();
             added.SiteId = key;
             m_Caches.Rows.Insert(added);
+            m_CacheRows.Set(key, added);
             row = added;
             wasAdded = true;
         }
@@ -249,12 +252,10 @@ modded class HCXAISiteDirector
         row.LootedAt = 0;
         row.NextRefillAt = 0;
         row.HCPickerCrateId = "";
-        if (!this.SaveCaches())
-        {
-            this.HCCacheSeedRevert(row, memo, wasAdded);
-            Print("[HC Pickers] cache key=" + key + " outcome=seed_refused reason=cache_intent_unsaved runtime=PENDING");
-            return;
-        }
+        this.HCQueueCaches();
+        m_HCSeedIntentRevision = m_CacheSave.HCRevision();
+        m_HCSeedFailureRevision = m_CacheSave.HCFailureRevision();
+        m_HCSeedWaitVisits = 0;
         m_HCSeedKey = key;
         m_HCSeedStage = 1;
         m_HCSeedVisits = 0;
@@ -270,6 +271,9 @@ modded class HCXAISiteDirector
     {
         m_HCSeedKey = "";
         m_HCSeedStage = 0;
+        m_HCSeedIntentRevision = 0;
+        m_HCSeedFailureRevision = 0;
+        m_HCSeedWaitVisits = 0;
         m_HCSeedVisits = 0;
         m_HCSeedCursor = 0;
         m_HCSeedSource = false;
@@ -283,7 +287,7 @@ modded class HCXAISiteDirector
     {
         HCXAICacheRow row = this.CacheRow(m_HCSeedKey);
         // Before crate creation, use the existing cancel-after-intent rollback.
-        // Once its id is durable, retain seeding for adopt-without-stock recovery.
+        // Once a crate exists, retain seeding even while its id is awaiting durability.
         if (m_HCSeedStage == 1 && row && row.State == "seeding" && m_HCSeedMemo)
         {
             this.HCCacheSeedRevert(row, m_HCSeedMemo, m_HCSeedAdded);
@@ -294,6 +298,21 @@ modded class HCXAISiteDirector
 
     void HCPickerSeedContinue(HCPickerSurvey survey)
     {
+        if (!m_CacheSave || m_CacheSave.HCFaulted || m_CacheSave.HCFailureRevision() != m_HCSeedFailureRevision)
+        {
+            Print("[HC Pickers] cache key=" + m_HCSeedKey + " outcome=seed_rollback reason=cache_save_fault");
+            // Stage two already owns a world crate: preserve its durable intent.
+            this.HCPickerSeedCancel();
+            return;
+        }
+        if (m_CacheSave.HCCommittedRevision() < m_HCSeedIntentRevision)
+        {
+            m_HCSeedWaitVisits++;
+            if (m_HCSeedWaitVisits == HC_SEED_MAX_VISITS) { Print("[HC Pickers] cache key=" + m_HCSeedKey + " outcome=seed_wait reason=intent_not_durable"); }
+            return;
+        }
+        // Admission refusal and durability waits spend no creation visits.
+        if (!HCWorkBudget.HCHeavyAdmit("hcx_cache_seed", HC_CACHE_SEED_HEAVY_MS)) { return; }
         m_HCSeedVisits++;
         if (m_HCSeedVisits >= HC_SEED_MAX_VISITS)
         {
@@ -332,7 +351,6 @@ modded class HCXAISiteDirector
         if (m_HCPickerCacheScanBlocked) { return; }
         if (m_HCSeedStage == 1)
         {
-            if (this.HCCacheSaveBusy(key)) { return; }
             if (!crate && (this.HCPickerCacheNear(survey, route) || this.HCPickerCustody(route)))
             {
                 this.HCCacheSeedRevert(row, m_HCSeedMemo, m_HCSeedAdded);
@@ -355,11 +373,14 @@ modded class HCXAISiteDirector
                 return;
             }
             row.HCPickerCrateId = HCSearchSupplyRegistry.PersistentId(crate);
-            if (row.HCPickerCrateId == "" || !this.SaveCaches())
+            if (row.HCPickerCrateId == "")
             {
                 this.HCPickerSeedClear();
                 return;
             }
+            this.HCQueueCaches();
+            m_HCSeedIntentRevision = m_CacheSave.HCRevision();
+            m_HCSeedWaitVisits = 0;
             m_HCSeedStage = 2;
             return;
         }

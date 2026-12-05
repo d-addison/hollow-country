@@ -1,8 +1,7 @@
 // Site persistence: schema-1 DTOs and filenames remain unchanged. Routine saves
 // coalesce on HCSaveScheduler and transfer <=4096 bytes per image stage.
-// SaveCaches is still the synchronous picker/inventory barrier, but it never aborts
-// a staged image or touches its intent file: while an image (or its intent repair)
-// is in flight the barrier refuses with the newest state requeued, and the staged
+// Tick-path seed intents wait for a committed revision of the staged image.
+// Explicit barriers never abort an image or touch its intent file; the staged
 // job itself reaps a stale intent one native operation per stage.
 // Ownership death/reconciliation barriers flush the same revision-aware writer.
 // Installed native APIs: EnSystem.c OpenFile/ReadFile/CloseFile/DeleteFile;
@@ -204,6 +203,8 @@ class HCXAICacheSave : HCSaveJob
     protected ref HCStagedSaveImage m_Image = new HCStagedSaveImage();
     protected int m_Revision;
     protected int m_SnapshotRevision;
+    protected int m_CommittedRevision;
+    protected int m_FailureRevision;
     // A stale intent is reaped by a staged remove image (probe, then delete: one
     // native operation per stage), never by the synchronous barrier.
     protected bool m_NeedReap;
@@ -215,7 +216,11 @@ class HCXAICacheSave : HCSaveJob
     // verified (phase 5) or the image completes.
     protected bool m_KeepTmp;
     override string HCName() { return "HCX-caches"; }
+    // Runtime-only watermarks: loaded rows start committed at revision zero.
     void HCChanged() { m_Revision++; HCDirty = true; }
+    int HCRevision() { return m_Revision; }
+    int HCCommittedRevision() { return m_CommittedRevision; }
+    int HCFailureRevision() { return m_FailureRevision; }
     // The synchronous barrier defers to a staged image in flight, an intent repair in
     // progress or a kept intent; a faulted job is rearmed (it reaps the stale
     // untouched-primary intent, then retries). True means "not now": the caller
@@ -244,6 +249,7 @@ class HCXAICacheSave : HCSaveJob
         m_KeepTmp = false;
         m_Revision++;
         m_SnapshotRevision = m_Revision;
+        m_CommittedRevision = m_SnapshotRevision;
         this.HCCommitted(GetGame().GetTickTime());
     }
     // One staged image stage; tracks whether the primary may have been touched. The
@@ -298,6 +304,7 @@ class HCXAICacheSave : HCSaveJob
     // the verified intent is the newest image: keep it and freeze (restart recovers it).
     protected int HCRepair(string reason)
     {
+        m_FailureRevision++;
         m_Reaps++;
         m_Reaping = false;
         m_Image = new HCStagedSaveImage();
@@ -330,7 +337,7 @@ class HCXAICacheSave : HCSaveJob
                 return STEP_MORE;
             }
             string text;
-            if (!Owner.HCCachesText(text)) { return STEP_FAILED; }
+            if (!Owner.HCCachesText(text)) { m_FailureRevision++; return STEP_FAILED; }
             m_SnapshotRevision = m_Revision;
             if (!m_Image.Begin(HCXAISiteDirector.CACHES, text, HCWorldStore.MAX_BYTES, true, false)) { return this.HCRepair("begin_refused"); }
             return STEP_MORE;
@@ -342,6 +349,7 @@ class HCXAICacheSave : HCSaveJob
             if (m_Reaping) { m_Reaping = false; return STEP_MORE; }
             m_Reaps = 0;
             m_KeepTmp = false;
+            m_CommittedRevision = m_SnapshotRevision;
             if (m_SnapshotRevision != m_Revision) { return STEP_MORE; }
         }
         return result;
@@ -368,6 +376,90 @@ class HCXAISiteStorage : HCXAISiteBase
     protected float m_OwnedRetryAt;
     protected int m_OwnedFailures;
     protected int m_CacheSaveBusy;
+    static const float HC_CACHE_SEED_HEAVY_MS = 1.5;
+    protected ref HCXAISiteState m_HCHoldoutSeed;
+    protected ref HCXAICacheRowMemo m_HCHoldoutSeedMemo;
+    protected bool m_HCHoldoutSeedAdded;
+    protected int m_HCHoldoutIntentRevision;
+    protected int m_HCHoldoutFailureRevision;
+    protected int m_HCHoldoutWaitVisits;
+
+    override protected void HCPumpSiteSave(HCSaveJob job)
+    {
+        // Urgent cache continuations bypass routine coalescing even when shared
+        // saves are disabled or registration was refused; still only one stage.
+        if (job && job == m_CacheSave && job.HCUrgent)
+        {
+            HCSaveScheduler.HCPumpFallback(job);
+            return;
+        }
+        super.HCPumpSiteSave(job);
+    }
+
+    override void Stop()
+    {
+        // Stop's existing synchronous flush writes any outstanding intent. A
+        // restart then adopts without stock, exactly like interruption mid-wait.
+        m_HCHoldoutSeed = null;
+        m_HCHoldoutSeedMemo = null;
+        super.Stop();
+    }
+
+    protected void HCHoldoutSeedCancel(string reason)
+    {
+        HCXAICacheRow row = this.CacheRow(m_HCHoldoutSeed.Site.Id);
+        if (row && row.State == "seeding")
+        {
+            this.HCCacheSeedRevert(row, m_HCHoldoutSeedMemo, m_HCHoldoutSeedAdded);
+            this.HCQueueCaches();
+        }
+        Print("[HC Expansion AI] cache key=" + m_HCHoldoutSeed.Site.Id + " outcome=seed_rollback reason=" + reason);
+        m_HCHoldoutSeed = null;
+        m_HCHoldoutSeedMemo = null;
+    }
+
+    protected void HCHoldoutSeedContinue()
+    {
+        if (!m_CacheSave || m_CacheSave.HCFaulted || m_CacheSave.HCFailureRevision() != m_HCHoldoutFailureRevision)
+        {
+            this.HCHoldoutSeedCancel("cache_save_fault");
+            return;
+        }
+        if (m_CacheSave.HCCommittedRevision() < m_HCHoldoutIntentRevision)
+        {
+            m_HCHoldoutWaitVisits++;
+            if (m_HCHoldoutWaitVisits == 30) { Print("[HC Expansion AI] cache key=" + m_HCHoldoutSeed.Site.Id + " outcome=seed_wait reason=intent_not_durable"); }
+            return;
+        }
+        HCXAISiteState state = m_HCHoldoutSeed;
+        if (!state.Patrol || !state.HouseObject || !m_OwnedSaved)
+        {
+            this.HCHoldoutSeedCancel("site_changed");
+            return;
+        }
+        int now = HCXExpansionBridge.HCGetTimestamp();
+        if (now < 1) { return; }
+        if (this.RaidLocked(state.Site, now)) { this.HCHoldoutSeedCancel("raid_locked"); return; }
+        this.HCRefreshPlayers();
+        foreach (Man player : m_Players)
+        {
+            if (!player || !player.GetIdentity()) { continue; }
+            if (vector.DistanceSq(player.GetPosition(), state.CacheWorld) < m_Policy.CacheClearRadius * m_Policy.CacheClearRadius)
+            {
+                this.HCHoldoutSeedCancel("player_near");
+                return;
+            }
+        }
+        HCXAICacheRow row = this.CacheRow(state.Site.Id);
+        if (!row || row.State != "seeding") { this.HCHoldoutSeedCancel("seed_row_changed"); return; }
+        EntityAI crate = this.FindCrate(state);
+        if (!HCWorkBudget.HCHeavyAdmit("hcx_cache_seed", HC_CACHE_SEED_HEAVY_MS)) { return; }
+        // No cancellation/rollback after this point: the durable intent must survive
+        // any partial world creation, so a restart only adopts without replaying stock.
+        m_HCHoldoutSeed = null;
+        m_HCHoldoutSeedMemo = null;
+        this.HCHoldoutSeedCreate(state, row, crate);
+    }
     protected bool HCRetryOwned()
     {
         if (!m_OwnedSave || !m_OwnedSave.HCFaulted) { return m_OwnedSave != null; }
@@ -585,6 +677,7 @@ class HCXAISiteStorage : HCXAISiteBase
     }
     override protected void StepCache()
     {
+        if (m_HCHoldoutSeed) { this.HCHoldoutSeedContinue(); return; }
         int count = m_States.Count();
         int tries = 0;
         while (tries < count)
@@ -689,7 +782,7 @@ class HCXAISiteStorage : HCXAISiteBase
     override void SeedCache(HCXAISiteState state, HCXAICacheRow row, int now, EntityAI crate)
     {
         HCXAISite site = state.Site;
-        if (this.HCCacheSaveBusy(site.Id)) { return; }
+        if (m_HCHoldoutSeed || !m_CacheSave || this.HCCacheSaveBusy(site.Id)) { return; }
         bool added = false;
         if (!row)
         {
@@ -708,12 +801,17 @@ class HCXAISiteStorage : HCXAISiteBase
         row.SeededAt = now;
         row.LootedAt = 0;
         row.NextRefillAt = 0;
-        if (!this.SaveCaches())
-        {
-            this.HCCacheSeedRevert(row, memo, added);
-            Print("[HC Expansion AI] site " + site.Id + " cache intent not saved; row restored, nothing created reason=cache_intent_unsaved");
-            return;
-        }
+        this.HCQueueCaches();
+        m_HCHoldoutSeed = state;
+        m_HCHoldoutSeedMemo = memo;
+        m_HCHoldoutSeedAdded = added;
+        m_HCHoldoutIntentRevision = m_CacheSave.HCRevision();
+        m_HCHoldoutFailureRevision = m_CacheSave.HCFailureRevision();
+        m_HCHoldoutWaitVisits = 0;
+    }
+    protected void HCHoldoutSeedCreate(HCXAISiteState state, HCXAICacheRow row, EntityAI crate)
+    {
+        HCXAISite site = state.Site;
         if (!crate)
         {
             crate = EntityAI.Cast(GetGame().CreateObjectEx(site.CacheClass, state.CacheWorld, ECE_SETUP | ECE_CREATEPHYSICS | ECE_KEEPHEIGHT | ECE_NOLIFETIME));
@@ -754,7 +852,7 @@ class HCXAISiteStorage : HCXAISiteBase
         {
             if (!m_CacheRows.Contains(barrierRow.SiteId)) { m_CacheRows.Set(barrierRow.SiteId, barrierRow); }
         }
-        // Same synchronous return/durability contract for picker and seeding.
+        // Explicit synchronous barrier contract retained for non-tick callers.
         // Verified tmp + backup rotation + primary readback; never truncate the
         // primary in place. LoadCaches refuses backup-only rollback.
         if (!m_CacheSave) { return false; }
@@ -818,7 +916,7 @@ class HCXAISiteStorage : HCXAISiteBase
     }
     override void HCQueueCaches()
     {
-        if (m_CacheSave) { m_CacheSave.HCChanged(); }
+        if (m_CacheSave) { m_CacheSave.HCChanged(); m_CacheSave.HCUrgent = true; }
     }
     override void HCQueueOwned()
     {
