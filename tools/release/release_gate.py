@@ -635,16 +635,20 @@ class NativeSteps:
         if not isinstance(digests, dict) or digests.get('strict') is not True or digests.get('waived_unavailable'):
             raise Refused('bundle was not built with strict generated-artefact digests (local test waivers)')
 
-    def install(self, bundle):
+    def install(self, bundle, rebase_stock=None):
         if winproc.process_state(SERVER_IMAGE) != 'gone':
             raise Refused('installation requires stopped server')
         # Same installer flow as friendcycle, through bounded shared interop.
         windows = friendcycle.windows_path(bundle)
+        rebase = ''
+        if rebase_stock is not None:
+            # Candidate installer swaps the mission onto fresh stock and carries storage_1 over.
+            rebase = ' --rebase-stock ' + checkstart.psquote(friendcycle.windows_path(rebase_stock))
         script = ("$env:PYTHONDONTWRITEBYTECODE='1'; Set-Location -LiteralPath " + checkstart.psquote(windows)
                   + '; if (-not $?) { exit 2 }; & py -3 -B -m tools.setup.friend_install --bundle '
                   + checkstart.psquote(windows) + ' --server-root ' + checkstart.psquote(self.args.server_root)
                   + ' --apply --yes --workshop-content ' + checkstart.psquote(self.args.workshop_content)
-                  + '; exit $LASTEXITCODE')
+                  + rebase + '; exit $LASTEXITCODE')
         result = winproc.run('powershell', [script], attempts=1, timeout=300)
         emit(result.stdout + '\n' + result.stderr)
         if result.returncode:
@@ -772,6 +776,44 @@ class NativeSteps:
              ('' if hc is not None else ' hc_profile=not_configured'))
         return world
 
+    def baseline_mission(self):
+        """Give the previous bundle the stock mission it was released on (--previous-stock).
+
+        A server that already ran newer builds holds a newer overlay and possibly a newer
+        stock build; the previous installer correctly refuses that downgrade. The live
+        mission moves aside to a timestamped .pre-r3-* sibling and a verified copy of the
+        fresh stock mission takes its place. Without --previous-stock nothing changes.
+        """
+        from tools.testing.soak_campaign import Stager, default_linux
+        source = getattr(self.args, 'previous_stock', None)
+        if source is None:
+            return
+        source = Path(source)
+        if winproc.process_state(SERVER_IMAGE) != 'gone':
+            raise Refused('upgrade mission baseline refused')
+        mission = Stager(default_linux(self.args.server_root), None).mission_dir()
+        if (not source.is_dir() or source.is_symlink()
+                or any(p.name.startswith(('storage_', 'hollow-country')) for p in source.iterdir())):
+            raise Refused('upgrade previous stock mission invalid')
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        stage = mission.with_name(mission.name + '.r3-stock-' + stamp)
+        saved = mission.with_name(mission.name + '.pre-r3-' + stamp)
+        try:
+            shutil.copytree(source, stage, symlinks=False)
+            rows = sorted(p.relative_to(source).as_posix() for p in source.rglob('*'))
+            if rows != sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*')):
+                raise OSError('copy differs')
+            mission.rename(saved)
+            try:
+                stage.rename(mission)
+            except OSError:
+                saved.rename(mission)
+                raise
+        except OSError:
+            shutil.rmtree(stage, ignore_errors=True)
+            raise Refused('upgrade mission baseline refused') from None
+        emit('upgrade mission origin=previous_stock files=' + str(len(rows)) + ' moved_aside=' + saved.name)
+
     def upgrade(self):
         self.prepare_scripted()
         if getattr(self.args, 'previous_release', None):
@@ -783,6 +825,7 @@ class NativeSteps:
         # checkstart still enforces startup readiness for both versions. The
         # candidate census, ratchet and performance checks use the soak RPT.
         world = self.baseline_world()
+        self.baseline_mission()
         try:
             self.install(self.args.previous_bundle)
         except Refused as error:
@@ -793,7 +836,14 @@ class NativeSteps:
         self.boot_rpt = None
         if not world.is_dir() or not any(path.is_file() for path in world.rglob('*')):
             raise Refused('upgrade previous world save unavailable')
-        self.install(self.args.bundle)
+        try:
+            stock = getattr(self.args, 'candidate_stock', None)
+            if stock is None:
+                self.install(self.args.bundle)
+            else:
+                self.install(self.args.bundle, stock)
+        except Refused as error:
+            raise Refused('upgrade candidate-install-refused reason=' + str(error)) from None
         self.boot(self.args.bundle, 1, startup_only=True)
         self.stop_server()
         post_stop_check(self.boot_rpt)
@@ -946,6 +996,10 @@ def main(argv=None):
     previous = parser.add_mutually_exclusive_group()
     previous.add_argument('--previous-bundle', type=Path)
     previous.add_argument('--previous-release')
+    parser.add_argument('--previous-stock', type=Path,
+                        help='fresh stock mission of the previous release build; swapped in before it installs')
+    parser.add_argument('--candidate-stock', type=Path,
+                        help='fresh stock mission of the candidate build; passed as --rebase-stock on upgrade')
     parser.add_argument('--activity-evidence', type=Path)
     parser.add_argument('--profiles', type=Path, default=Path('/mnt/e/HollowCountryLocal/friend-local-1/profiles'))
     parser.add_argument('--server-root', default=r'E:\HollowCountryLocal\friend-local-1')
