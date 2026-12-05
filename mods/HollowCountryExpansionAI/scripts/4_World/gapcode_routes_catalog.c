@@ -61,6 +61,8 @@ class HCGapcodeRoutesData
     ref HCGapcodeRoutesLimits limits;
     ref HCGapcodeRoutesGraph graph;
     ref array<ref HCGapcodeRoutesRow> routes;
+    // Optional world label (map-agnostic B.2): empty means the legacy map and is accepted only there.
+    string WorldName;
 }
 class HCGapcodeRoutesSourceFile
 {
@@ -350,16 +352,31 @@ class HCGapcodeRoutesCatalog
         m_Phase = "header";
         m_Reason = "ROUTE_HEADER_PENDING";
     }
-    static const string HEADER_PATH = "$mission:hollow-country/travel/gapcov-roads/index.json";
-    static const string MANIFEST_PATH = "$mission:hollow-country/travel/routes-manifest.json";
-    static const string CORRIDOR_PATH = "$mission:hollow-country/ai/caravans.json";
+    // Map-agnostic B.3: every route file is world-bound and resolves under the running
+    // world's data root ("" when the world is unknown); never the legacy root elsewhere.
+    static string HCHeaderPath() { return HCWorldProfile.MissionData("travel/gapcov-roads/index.json"); }
+    static string HCManifestPath() { return HCWorldProfile.MissionData("travel/routes-manifest.json"); }
+    static string HCCorridorPath() { return HCWorldProfile.MissionData("ai/caravans.json"); }
+    // world_data_mismatch: a header labelled for another world, an unlabelled header off the
+    // legacy map, or (off the legacy map) a road pin that is not this world's road file.
+    bool HCHeaderWorldMismatch()
+    {
+        string headerWorld = Data.WorldName;
+        if (headerWorld != "" && headerWorld != HCWorldProfile.WorldName()) { return true; }
+        if (HCWorldProfile.IsLegacy()) { return false; }
+        if (headerWorld == "") { return true; }
+        return Data.sources.road_virtual_path != HCCaravanCorridor.HCRoadPin();
+    }
     // One native file call per visit while reading the header; the parse runs on
     // the visit that closes the file (the same 4 KiB parse the old Start did).
     void HCHeaderStep()
     {
         string content;
-        int state = this.HCReadVisit(HEADER_PATH, 4096, content);
+        string headerPath = HCGapcodeRoutesCatalog.HCHeaderPath();
+        if (headerPath == "") { this.HCRefuse("world_data_missing"); return; }
+        int state = this.HCReadVisit(headerPath, 4096, content);
         if (state == 0) { return; }
+        if (state < 0 && !HCWorldProfile.IsLegacy() && this.HCReadError() == "missing") { this.HCRefuse("world_data_missing"); return; }
         if (state < 0) { this.HCRefuse("ROUTE_HEADER_SIZE_OR_MISSING"); return; }
         string error;
         if (!JsonFileLoader<HCGapcodeRoutesData>.LoadData(content, Data, error) || !Data)
@@ -368,6 +385,7 @@ class HCGapcodeRoutesCatalog
         { this.HCRefuse("ROUTE_HEADER_INVALID"); return; }
         if (Data.row_count < 1 || Data.row_count > HCXAISiteRules.HCMaxCatalogRows() || !Data.index_pages || Data.index_pages.Count() < 1 || Data.index_pages.Count() > 32)
         { this.HCRefuse("ROUTE_ROW_CAP"); return; }
+        if (this.HCHeaderWorldMismatch()) { this.HCRefuse("world_data_mismatch"); return; }
         Data.routes = new array<ref HCGapcodeRoutesRow>;
         Data.pages = new array<ref HCGapcodeRoutesPageIdentity>;
         m_Phase = "index";
@@ -402,7 +420,7 @@ class HCGapcodeRoutesCatalog
         string suffix = m_IndexPage.ToString();
         if (m_IndexPage < 10) { suffix = "00" + suffix; }
         else { suffix = "0" + suffix; }
-        string expected = "$mission:hollow-country/travel/gapcov-roads/index-";
+        string expected = HCWorldProfile.MissionData("travel/gapcov-roads/index-");
         expected += suffix;
         expected += ".json";
         if (!identity) { return this.HCIndexRefuse("ROUTE_INDEX_PAGE_INVALID"); }
@@ -449,7 +467,7 @@ class HCGapcodeRoutesCatalog
             string catalogSuffix = number.ToString();
             if (number < 10) { catalogSuffix = "00" + catalogSuffix; }
             else if (number < 100) { catalogSuffix = "0" + catalogSuffix; }
-            string catalogPath = "$mission:hollow-country/travel/gapcov-roads/page-";
+            string catalogPath = HCWorldProfile.MissionData("travel/gapcov-roads/page-");
             catalogPath += catalogSuffix;
             catalogPath += ".json";
             if (!HCPageMatches(pin, pin, catalogPath)) { return this.HCIndexRefuse("ROUTE_INDEX_CATALOG_PIN"); }
@@ -530,7 +548,8 @@ class HCGapcodeRoutesCatalog
         if (manifest.HashPages.Count() < 2 || manifest.HashPages.Count() > 32) { return false; }
         if (manifest.SchemaVersion != 1 || manifest.SourceCount != 4 || !manifest.Files || manifest.Files.Count() != 4) { return false; }
         if (manifest.SourcePagesSha256.Length() != 64 || manifest.RoadGraphSha256.Length() != 64 || manifest.ChunkBytes != 4096) { return false; }
-        if (manifest.RoadGraphPath != "$mission:hollow-country/ai/road-graph.compact.json") { return false; }
+        string roadGraphPath = HCWorldProfile.MissionData("ai/road-graph.compact.json");
+        if (manifest.RoadGraphPath != roadGraphPath) { return false; }
         int pages = 0;
         for (int index = 0; index < 4; index++)
         {
@@ -547,7 +566,7 @@ class HCGapcodeRoutesCatalog
         if (manifest.Files[2].Sha256 != Data.sources.localities_sha256)
         { m_ValidityMismatch++; this.HCRefuse("ROUTE_MANIFEST_LOCALITIES_DRIFT"); return false; }
         // Native compile refuses long || chains ("Formula too complex"): one test per line.
-        bool catalogOk = manifest.CatalogPath == "$mission:hollow-country/travel/gapcov-roads/index.json";
+        bool catalogOk = manifest.CatalogPath == HCGapcodeRoutesCatalog.HCHeaderPath();
         if (catalogOk) { catalogOk = manifest.CatalogSha256.Length() == 64 && Data.identity_sha256.Length() == 64; }
         if (catalogOk) { catalogOk = manifest.CatalogIdentitySha256 == Data.identity_sha256; }
         if (!catalogOk) { m_ValidityMismatch++; this.HCRefuse("ROUTE_MANIFEST_CATALOG_DRIFT"); return false; }
@@ -562,7 +581,7 @@ class HCGapcodeRoutesCatalog
         string suffix = m_ManifestPage.ToString();
         if (m_ManifestPage < 10) { suffix = "00" + suffix; }
         else { suffix = "0" + suffix; }
-        string expected = "$mission:hollow-country/travel/routes-manifest-";
+        string expected = HCWorldProfile.MissionData("travel/routes-manifest-");
         expected += suffix;
         expected += ".json";
         if (!identity) { this.HCRefuse("ROUTE_MANIFEST_HASH_PAGE_INVALID"); return false; }
@@ -626,7 +645,7 @@ class HCGapcodeRoutesCatalog
             string catalogSuffix = catalogIndex.ToString();
             if (catalogIndex < 10) { catalogSuffix = "00" + catalogSuffix; }
             else if (catalogIndex < 100) { catalogSuffix = "0" + catalogSuffix; }
-            string catalogPath = "$mission:hollow-country/travel/gapcov-roads/page-";
+            string catalogPath = HCWorldProfile.MissionData("travel/gapcov-roads/page-");
             catalogPath += catalogSuffix;
             catalogPath += ".json";
             if (catalogPage.Path != catalogPath) { this.HCRefuse("ROUTE_MANIFEST_PAGE_DRIFT"); return false; }
@@ -659,10 +678,13 @@ class HCGapcodeRoutesCatalog
     }
     bool HCSourcePath(int index, string path)
     {
-        if (index == 0) { return path == "DayZExpansion/AI/Scripts/Data/Roads/ChernarusPlus.roads"; }
-        if (index == 1) { return path == "$mission:hollow-country/ai/sites.json"; }
-        if (index == 2) { return path == "$mission:hollow-country/ai/localities.json"; }
-        return index == 3 && path == "$mission:hollow-country/travel/route-surveys.json";
+        // The road pin and every mission source are per world; "" (unknown world) never matches.
+        string expectedSource = "";
+        if (index == 0) { expectedSource = HCCaravanCorridor.HCRoadPin(); }
+        else if (index == 1) { expectedSource = HCWorldProfile.MissionData("ai/sites.json"); }
+        else if (index == 2) { expectedSource = HCWorldProfile.MissionData("ai/localities.json"); }
+        else if (index == 3) { expectedSource = HCWorldProfile.MissionData("travel/route-surveys.json"); }
+        return expectedSource != "" && path == expectedSource;
     }
     static const int HASH_BYTES_PER_STEP = 128;
     static const int HASH_STEPS_PER_VISIT = 8;
@@ -793,7 +815,9 @@ class HCGapcodeRoutesCatalog
         if (m_GraphStage == 0)
         {
             string corridorText;
-            int corridorRead = this.HCReadVisit(CORRIDOR_PATH, 65536, corridorText);
+            string corridorPath = HCGapcodeRoutesCatalog.HCCorridorPath();
+            if (corridorPath == "") { this.HCRefuse("world_data_missing"); return null; }
+            int corridorRead = this.HCReadVisit(corridorPath, 65536, corridorText);
             if (corridorRead == 0) { return null; }
             if (corridorRead < 0)
             {
@@ -813,6 +837,7 @@ class HCGapcodeRoutesCatalog
             if (!JsonFileLoader<HCCaravanCorridor>.LoadData(m_GraphText, corridor, corridorError) || !corridor)
             { this.HCRefuse("ROUTE_GRAPH_CONFIG_MISSING"); return null; }
             corridor.HCApplyDefaults(m_GraphText);
+            if (corridor.HCWorldMismatch()) { this.HCRefuse("world_data_mismatch"); return null; }
             if (!corridor.HCNetworkValid()) { this.HCRefuse("ROUTE_GRAPH_CONFIG_INVALID"); return null; }
             m_GraphCorridor = corridor;
             m_GraphText = "";
@@ -854,7 +879,9 @@ class HCGapcodeRoutesCatalog
             if (!m_Manifest)
             {
                 string manifestText;
-                int manifestRead = this.HCReadVisit(MANIFEST_PATH, 6144, manifestText);
+                string manifestPath = HCGapcodeRoutesCatalog.HCManifestPath();
+                int manifestRead = -1;
+                if (manifestPath != "") { manifestRead = this.HCReadVisit(manifestPath, 6144, manifestText); }
                 if (manifestRead < 0 || (manifestRead > 0 && !this.HCManifestMatches(manifestText)))
                 {
                     if (m_Phase != "failed") { this.HCRefuse("ROUTE_MANIFEST_MISSING_OR_INVALID"); }

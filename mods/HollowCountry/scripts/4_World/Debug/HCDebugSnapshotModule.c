@@ -4,7 +4,7 @@
 // TickCount slices (<=1024 points/128 routes, <=1MiB JSON).
 // Off: no arrays, contributors, file I/O or Describe calls allocated by module.
 // Native scripts-1.30.164289: 3_Game/Global/Game.c:914 GetTickTime, :931
-// GetWorld, :934 GetWorldName, :1120 IsServer; Global/World.c:28 GetDate.
+// GetWorld, :1120 IsServer; world name via HCWorldProfile (3_Game); Global/World.c:28 GetDate.
 // 1_Core/proto/EnSystem.c:397,525 FileExist/MakeDirectory;
 // EnScript.c:380,407 Count/Insert; EnString.c:171,199 ToLower/Length;
 // EnConvert.c:30 int.ToString; EnDebug.c:96 Print; gameplay.c:636 GetGame.
@@ -51,9 +51,10 @@ class HCDebugSnapshotModule : HCModule
             m_AdmissionPrinted = true;
             Print("[HC DebugSnapshot] reason=row_cursor action=bounded_capture source_rows_per_tick=4 spatial_rows_per_tick=16 target_ms=" + HCPerfConfig.HCGet().SliceMs.ToString() + " runtime=PENDING");
         }
-        string worldName = GetGame().GetWorldName();
-        worldName.ToLower();
-        if (worldName != "chernarusplus") { HCRefuse(); return; }
+        // Map-agnostic: the snapshot is world-neutral and labelled with HCWorldProfile.WorldName()
+        // by HCPerfSnapshotSave; only an unresolved world refuses.
+        string worldName = HCWorldProfile.WorldName();
+        if (worldName == "") { HCRefuse(); return; }
         if (!HCOpenExport(PATH)) { HCRefuse(); return; }
         m_Builtins = new array<ref HCDebugContributor>;
         HCDebugPlayersContributor players = new HCDebugPlayersContributor;

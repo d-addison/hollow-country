@@ -2,7 +2,7 @@
 // Installed API citations (snapshot root uses ~, never committed native sources):
 // ~/.cache/hollow-country/native-scripts/scripts-1.30.164289/
 // 2_GameLib/gameLib.c:4 GetGame; 3_Game/Global/Game.c:1120 IsServer;
-// 3_Game/Global/Game.c:934 GetWorldName(), :942 GetVersion(out string);
+// 3_Game/Global/Game.c:942 GetVersion(out string); world via HCWorldProfile (3_Game);
 // 1_Core/proto/EnString.c:171 ToLower, :113 Substring;
 // 1_Core/proto/EnConvert.c:44 int.AsciiToString;
 // 1_Core/proto/EnSystem.c:397 FileExist, :417 OpenFile, :425 ReadFile,
@@ -23,14 +23,26 @@ class HCAtmosphereQualification
         return false;
     }
 
+    // Map-agnostic B.5: only a world with a reviewed atmosphere owner may run HC weather.
+    // Every other world keeps vanilla weather and reports reason=world_unreviewed.
+    static bool OwnerReviewed()
+    {
+        return HCWorldProfile.AtmosphereOwner() != "";
+    }
+
     static bool SupportedWorld()
     {
         if (!s_WorldProbed)
         {
             s_WorldProbed = true;
-            string atmosphereWorld = GetGame().GetWorldName();
-            atmosphereWorld.ToLower();
-            s_WorldSupported = atmosphereWorld == "chernarusplus";
+            if (!OwnerReviewed())
+            {
+                s_WorldSupported = false;
+                string unreviewedWorld = HCWorldProfile.WorldName();
+                Print("[HollowCountry][Atmosphere] BLOCKED reason=world_unreviewed world=" + unreviewedWorld + "; vanilla weather retained; no atmosphere changes");
+                return s_WorldSupported;
+            }
+            s_WorldSupported = true;
             string v;
             GetGame().GetVersion(v);
             s_WorldSupported = s_WorldSupported && HCBuildIdentity.Matches(v);
