@@ -885,10 +885,18 @@ class HCStagedSaveImage
     protected int m_Offset;
     protected int m_OpenStage;
     // GetTime() when the phase-0 .tmp write handle closed (valid while m_TmpClosed); kept across HCClose
-    // until the read_tmp open runs. m_SettleDefers counts settle deferrals of that one open.
+    // until the read_tmp open runs. Copy timestamps cover backup/primary readback too.
     protected bool m_TmpClosed;
     protected int m_TmpClosedMs;
+    protected bool m_CopyClosed;
+    protected int m_CopyClosedMs;
+    protected int m_SettleLastMs;
+    // Retain the field used by the EventJournal preparation path; now consecutive clock stalls only.
     protected int m_SettleDefers;
+    protected bool m_SettleStarted;
+    protected bool m_SettleCapped;
+    // Count only consecutive observations of the SAME clock value, never fast advancing ticks.
+    static const int HC_SETTLE_STALL_CALLS = 256;
     protected bool m_SourceAbsent;
     protected bool m_TargetExists;
     protected ref array<string> m_PriorChunks = new array<string>;
@@ -1157,7 +1165,8 @@ class HCStagedSaveImage
         m_NoIntent = false;
         m_IntentWritten = false;
         m_TmpClosed = false;
-        m_SettleDefers = 0;
+        m_CopyClosed = false;
+        HCResetSettle();
         if (mode != HC_IMAGE_REPLACE) { m_CheckPrior = false; m_Backup = false; }
         if (mode == HC_IMAGE_REMOVE) { m_Phase = 5; }
         if (verified)
@@ -1195,28 +1204,44 @@ class HCStagedSaveImage
         return Begin(path, ".", 1, false, false, "", HC_IMAGE_REMOVE);
     }
 
-    // Scheduled routine and urgent (not preempt) stages wait up to HCReadSettleMs after the .tmp closed before reading it back
-    // (R3 213 read_tmp_open_read 25.4 ms). No file call runs and no image state changes except the
-    // defer count, so the retried call is the same open. The cap ends the wait if GetTime stalls.
+    protected void HCResetSettle()
+    {
+        m_SettleStarted = false;
+        m_SettleDefers = 0;
+        m_SettleCapped = false;
+    }
+
+    // Routine and urgent (never preempt/barrier) read opens settle against the
+    // completed write/copy. Only an unchanged clock can hit the stall escape;
+    // advancing ticks always wait for the configured elapsed milliseconds.
     protected bool HCSettleRead(string source, bool settle, int dispatchStage)
     {
-        if (!settle || dispatchStage < 1 || !m_TmpClosed || m_Phase != 1 || m_CheckPrior || source != m_Temporary) { return false; }
-        if (HCSaveJob.HCReadSettleMs < 1 || !GetGame()) { return false; }
-        int waited = GetGame().GetTime() - m_TmpClosedMs;
+        if (!settle || dispatchStage < 1 || m_CheckPrior || !GetGame()) { return false; }
+        int closedMs;
+        if (m_Phase == 1 && m_TmpClosed && source == m_Temporary) { closedMs = m_TmpClosedMs; }
+        else if (m_CopyClosed && ((m_Phase == 2 && source == m_Path + ".bak") || (m_Phase == 4 && source == m_Path))) { closedMs = m_CopyClosedMs; }
+        else { return false; }
+        if (HCSaveJob.HCReadSettleMs < 1 || m_SettleCapped) { return false; }
+        int nowMs = GetGame().GetTime();
+        int waited = nowMs - closedMs;
         if (waited < 0 || waited >= HCSaveJob.HCReadSettleMs) { return false; }
-        if (m_SettleDefers >= 256)
+        if (!m_SettleStarted)
         {
-            if (m_SettleDefers == 256)
-            {
-                HCSaveJob.HCSettleCapped = HCSaveJob.HCSettleCapped + 1;
-                m_SettleDefers = 257;
-            }
+            m_SettleStarted = true;
+            m_SettleLastMs = closedMs;
+            if (m_Phase == 1) { HCModuleReadiness.HCUse("WorldSaves", "read_tmp_settled"); }
+        }
+        if (nowMs == m_SettleLastMs) { m_SettleDefers++; }
+        else { m_SettleDefers = 0; }
+        m_SettleLastMs = nowMs;
+        if (m_SettleDefers >= HC_SETTLE_STALL_CALLS)
+        {
+            HCSaveJob.HCSettleCapped = HCSaveJob.HCSettleCapped + 1;
+            m_SettleCapped = true;
             return false;
         }
-        if (m_SettleDefers == 0) { HCModuleReadiness.HCUse("WorldSaves", "read_tmp_settled"); }
-        m_SettleDefers = m_SettleDefers + 1;
         HCSaveJob.HCSettleDeferred = HCSaveJob.HCSettleDeferred + 1;
-        HCSaveJob.HCOperation = "read_tmp_settle";
+        HCSaveJob.HCOperation = HCSaveJob.HCOperation + "_settle";
         HCSaveJob.HCYieldDispatch = true;
         return true;
     }
@@ -1336,6 +1361,8 @@ class HCStagedSaveImage
                     if (dispatchStage > 1) { return HCDeferOpen("copy_backup"); }
                     HCSaveJob.HCOperation = "copy_backup";
                     if (!CopyFile(m_Path, backup)) { return HCFail(); }
+                    if (GetGame()) { m_CopyClosedMs = GetGame().GetTime(); m_CopyClosed = true; }
+                    HCResetSettle();
                     m_BackupStage = 3;
                     return HCSaveJob.STEP_MORE;
                 }
@@ -1380,6 +1407,8 @@ class HCStagedSaveImage
             if (!CopyFile(m_Temporary, m_Path)) { return HCFail(); }
             m_PrimaryExists = true;
             HCClose();
+            if (GetGame()) { m_CopyClosedMs = GetGame().GetTime(); m_CopyClosed = true; }
+            HCResetSettle();
             m_Phase = 4;
             return HCSaveJob.STEP_MORE;
         }
@@ -1453,7 +1482,8 @@ class HCStagedSaveImage
                 if (source != "" && dispatchStage > 1) { return HCDeferOpen(operation); }
                 m_OpenStage = 4;
                 m_TmpClosed = false;
-                m_SettleDefers = 0;
+                m_CopyClosed = false;
+                HCResetSettle();
                 if (source != "")
                 {
                     HCSaveJob.HCOperation = operation + "_open_read";
@@ -1575,7 +1605,7 @@ class HCStagedSaveImage
             {
                 m_TmpClosedMs = GetGame().GetTime();
                 m_TmpClosed = true;
-                m_SettleDefers = 0;
+                HCResetSettle();
             }
             return HCSaveJob.STEP_MORE;
         }
@@ -1639,7 +1669,8 @@ class HCStagedSaveImage
         HCDropVerified();
         m_Phase = 0;
         m_TmpClosed = false;
-        m_SettleDefers = 0;
+        m_CopyClosed = false;
+        HCResetSettle();
         m_Backup = true;
         m_PriorUnchanged = false;
         m_Unchanged = true;
