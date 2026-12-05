@@ -148,7 +148,8 @@ class HCWreckSalvage
     static bool PositionValid(vector position)
     {
         // Bounds also reject NaN/infinity before rounding to integer decimetres.
-        return position[0] >= 0 && position[0] <= 16000 && position[1] >= -500 && position[1] <= 3000 && position[2] >= 0 && position[2] <= 16000;
+        float loose = HCWorldProfile.LooseMax();
+        return position[0] >= 0 && position[0] <= loose && position[1] >= -500 && position[1] <= 3000 && position[2] >= 0 && position[2] <= loose;
     }
 
     static string Key(string name, vector position)

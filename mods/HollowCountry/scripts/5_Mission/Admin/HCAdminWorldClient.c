@@ -38,7 +38,7 @@ class HCAdminWorldClient
     protected ref array<ref HCAdminMark> m_Incoming = new array<ref HCAdminMark>;
     protected ref array<ref HCAdminWorldStyle> m_Styles = new array<ref HCAdminWorldStyle>;
     protected ref map<string, int> m_StyleIndex = new map<string, int>;
-    // Valid wire positions span 0..15360: at most 16 x 16 one-km buckets.
+    // Valid wire positions span 0..HCWorldProfile.Size(): at most 16 x 16 one-km buckets.
     protected ref HCAdminWorldGrid m_StaticGrid = new HCAdminWorldGrid;
     protected ref HCAdminWorldGrid m_DynamicGrid = new HCAdminWorldGrid;
     protected ref map<string, int> m_Cells = new map<string, int>;
@@ -171,8 +171,9 @@ class HCAdminWorldClient
             request.Centre = mapWidget.GetMapPos();
             request.Scale = mapWidget.GetScale();
         }
-        request.Centre[0] = Math.Clamp(request.Centre[0], 0, 15360);
-        request.Centre[2] = Math.Clamp(request.Centre[2], 0, 15360);
+        float worldSize = HCWorldProfile.Size();
+        request.Centre[0] = Math.Clamp(request.Centre[0], 0, worldSize);
+        request.Centre[2] = Math.Clamp(request.Centre[2], 0, worldSize);
         if (!(request.Scale >= 0.001)) { request.Scale = 0.33; }
         ScriptRPC rpc = new ScriptRPC;
         rpc.Write(request);

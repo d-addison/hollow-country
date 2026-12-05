@@ -218,7 +218,7 @@ class HCXAISiteRules
         while (index < s.Waypoints.Count())
         {
             vector point = s.Waypoints[index];
-            if (!HCXAIRules.PositionValid(point, 16000) || point[0] < 0 || point[2] < 0) { return "waypoint " + index.ToString() + " is outside the world"; }
+            if (!HCXAIRules.PositionValid(point, HCWorldProfile.LooseMax()) || point[0] < 0 || point[2] < 0) { return "waypoint " + index.ToString() + " is outside the world"; }
             if (index > 0)
             {
                 vector previous = s.Waypoints[index - 1];
@@ -237,7 +237,7 @@ class HCXAISiteRules
     static string HoldoutProblem(HCXAISite s)
     {
         if (!HCXAIRules.Token(s.HouseClass) || s.HouseClass.Length() < 6 || s.HouseClass.Substring(0, 5) != "Land_") { return "holdout needs a vanilla Land_ house class"; }
-        if (!HCXAIRules.PositionValid(s.HousePosition, 16000)) { return "house position is outside the world"; }
+        if (!HCXAIRules.PositionValid(s.HousePosition, HCWorldProfile.LooseMax())) { return "house position is outside the world"; }
         if (s.Waypoints.Count() > 0) { return "holdout points are house-local LocalPoints, not Waypoints"; }
         if (!s.LocalPoints || s.LocalPoints.Count() < 2 || s.LocalPoints.Count() > 6) { return "2..6 house-local points are required"; }
         foreach (vector point : s.LocalPoints)
