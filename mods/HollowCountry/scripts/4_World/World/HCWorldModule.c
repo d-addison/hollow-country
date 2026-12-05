@@ -140,7 +140,7 @@ class HCWorldModule : HCModule
         // until Shelters resolves its marker, including deferred startup.
         m_ShelterPoolsFresh = m_Store.Fresh();
         m_ShelterSitesChecked = false;
-        m_ShelterPoolsReason = "seeded";
+        m_ShelterPoolsReason = "";
         m_Dirty = m_Store.Fresh();
         foreach (HCWorldParty restartedParty : m_Data.Parties)
         {
@@ -363,7 +363,8 @@ class HCWorldModule : HCModule
 
     // Running-world accessor only: absent old markers never invalidate the store.
     // Dirty publication uses the existing scheduler and staged world snapshot.
-    protected string m_ShelterPoolsReason = "seeded";
+    // "" = marker unchanged this boot; otherwise fresh, missing, repair or salt.
+    protected string m_ShelterPoolsReason = "";
     protected bool m_ShelterSitesChecked;
 
     string HCShelterPoolsReason() { return m_ShelterPoolsReason; }
@@ -422,6 +423,11 @@ class HCWorldModule : HCModule
                     Print("[HC Shelters] move_row_invalid");
                     continue;
                 }
+                if (row.MovedUtc <= 0 || row.From == vector.Zero)
+                {
+                    row.MovedUtc = 0;
+                    row.From = vector.Zero;
+                }
                 seen.Set(row.Id, true);
                 clean.Insert(row);
             }
@@ -443,6 +449,8 @@ class HCWorldModule : HCModule
         }
         if (!found)
         {
+            // A fallback pick never becomes the remembered site, or the next deterministic pick reads as a move.
+            if (!qualifies) { return null; }
             if (pools.Sites.Count() >= 128 || pools.Sites.Count() >= HCShelterCatalog.Count()) { return null; }
             found = new HCWorldShelterSite;
             found.Id = id;

@@ -1365,7 +1365,8 @@ class HCShelterModule : HCModule
         if (!world) { return; }
         int now = HCWorldClock.UTC();
         string reason = world.HCShelterPoolsReason();
-        bool qualifies = reason == "salt" || reason == "seeded" || entry.VarietyTried == 1;
+        // Same-salt boots qualify only on the deterministic pick, so a fallback pick never reads as a move.
+        bool qualifies = reason == "salt" || entry.VarietyTried == 1;
         HCWorldShelterSite row = world.HCShelterSiteRecord(HCVarietyId(entry), entry.Position, qualifies, now);
         if (!row) { return; }
         m_MoveRecorded++;
