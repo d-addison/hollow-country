@@ -191,11 +191,41 @@ def traced_sha(path):
         return 'missing'
 
 
+_IGNORED = {}
+
+
+def git_ignored(path, names):
+    """Names in directory `path` that git ignores (never tracked ones); empty outside a work tree.
+
+    Ignored entries (__pycache__, local excludes) differ between worktrees of the same commit, so a
+    listing that counted them would stale receipts on a clean release tree (2026-12-05, bundle 221).
+    """
+    key = (str(path), tuple(names))
+    if key not in _IGNORED:
+        # The directory itself goes first: inside an ignored directory every name counts, or the
+        # listing would be empty and blind to change.
+        self_query = '../' + path.name + '/'
+        query = [self_query] + [name + '/' if (path / name).is_dir() else name for name in names]
+        try:
+            done = subprocess.run(['git', '-C', str(path), 'check-ignore', '--stdin', '-z'], capture_output=True,
+                                  input='\0'.join(query).encode() + b'\0', check=False)
+        except OSError:
+            done = None
+        hits = set()
+        if done is not None and done.returncode == 0:
+            hits = {raw.decode() for raw in done.stdout.split(b'\0') if raw}
+            hits = set() if self_query in hits else {hit.rstrip('/') for hit in hits}
+        _IGNORED[key] = hits
+    return _IGNORED[key]
+
+
 def listing_sha(path):
     try:
-        return sha(json.dumps(sorted(os.listdir(path)), separators=(',', ':')).encode())
+        names = sorted(os.listdir(path))
     except FileNotFoundError:
         return 'missing'
+    ignored = git_ignored(Path(path), names) if names else set()
+    return sha(json.dumps([name for name in names if name not in ignored], separators=(',', ':')).encode())
 
 
 class InputTrace:
