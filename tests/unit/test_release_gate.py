@@ -312,6 +312,7 @@ class ReleaseGateTests(unittest.TestCase):
         steps = gate.NativeSteps(args)
         calls = Mock()
         steps.install, steps.boot, steps.stop_server = calls.install, calls.boot, calls.stop
+        steps.previous_boot = calls.previous_boot
         steps.baseline_world = calls.baseline_world
         calls.baseline_world.return_value = SimpleNamespace(is_dir=lambda: True,
             rglob=lambda pattern: [SimpleNamespace(is_file=lambda: True)])
@@ -322,7 +323,7 @@ class ReleaseGateTests(unittest.TestCase):
         self.assertGreater(upgrade_minutes, 0)
         self.assertEqual(calls.mock_calls, [
             unittest.mock.call.baseline_world(), unittest.mock.call.install(Path('old')),
-            unittest.mock.call.boot(Path('old'), upgrade_minutes, startup_only=True),
+            unittest.mock.call.previous_boot(Path('old')),
             unittest.mock.call.stop(), unittest.mock.call.install(Path('new')),
             unittest.mock.call.boot(Path('new'), upgrade_minutes, startup_only=True), unittest.mock.call.stop()])
 

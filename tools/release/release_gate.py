@@ -105,6 +105,10 @@ def command(argv, timeout):
     return result.stdout
 
 
+# checkstart exit 7: readiness exceeded R4; accepted only for the previous-release world boot.
+PREVIOUS_NOT_READY_EXIT = 7
+
+
 def capture(function, argv, **kwargs):
     output = io.StringIO()
     try:
@@ -679,6 +683,55 @@ class NativeSteps:
         audit(path, startup_only=startup_only, targets=self.targets, entries=self.entries)
         return path
 
+    def previous_boot(self, bundle):
+        """Boot the previous release only to produce the world the candidate upgrades.
+
+        After a DayZ update the previous release may report modules not ready or log
+        script errors on the new engine build; that is the world a real server holds
+        when it upgrades, so it is recorded, never gated. A compile failure, crash,
+        stall, lost process or a boot that never enables player connect still refuses.
+        The candidate boots after the upgrade keep the full readiness and error bar."""
+        before = set(self.args.profiles.glob('*.RPT'))
+        if winproc.process_state(SERVER_IMAGE) != 'gone':
+            raise Refused('boot requires stopped server')
+        self.started = True
+        output = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                code = checkstart.main(['--bundle', friendcycle.windows_path(bundle), '--start',
+                                        '--server-root', self.args.server_root, '--profiles', str(self.args.profiles),
+                                        '--settle-minutes', '1', '--timeout-seconds', str(60 + 900)],
+                                       targets=self.targets, entries=self.entries)
+        except SystemExit:
+            raise Refused('tool arguments unsupported') from None
+        finally:
+            emit(output.getvalue())
+        if code not in (0, PREVIOUS_NOT_READY_EXIT):
+            raise Refused('upgrade previous-boot-failed checkstart_exit=%d' % code)
+        fresh = set(self.args.profiles.glob('*.RPT')) - before
+        if len(fresh) != 1:
+            raise Refused('fresh server RPT ambiguous or missing')
+        path = fresh.pop()
+        self.boot_rpt = path
+        self.boot_soak = None
+        summary = rpt_summary.Summary(path, targets=self.targets, entries=self.entries)
+        try:
+            summary.scan()
+            if summary.failures or not summary.connected:
+                raise Refused('upgrade previous-boot-failed reason=' + (
+                    ','.join(sorted(summary.failures)) or 'connect_not_enabled'))
+            not_ready = sorted(name for name, ready in summary.ready_last.items() if not ready)
+        finally:
+            summary.close()
+        script_errors = 0
+        for line in rpt_summary.lines(path):
+            if rpt_summary.COMPILE_MARKER.search(line):
+                raise Refused('upgrade previous-boot-failed reason=compile')
+            script_errors += bool(rpt_summary.SCRIPT_ERROR.search(line))
+        emit('upgrade previous_boot checkstart_exit=%d not_ready=%s script_errors=%d gated=no' % (
+            code, ','.join(not_ready) or 'none', script_errors))
+        return path
+
     def stop(self):
         # Close the client, stop the server gracefully, then restore the staged files.
         failure = None
@@ -830,7 +883,7 @@ class NativeSteps:
             self.install(self.args.previous_bundle)
         except Refused as error:
             raise Refused('upgrade previous-install-refused reason=' + str(error)) from None
-        self.boot(self.args.previous_bundle, 1, startup_only=True)
+        self.previous_boot(self.args.previous_bundle)
         self.stop_server()
         post_stop_check(self.boot_rpt)
         self.boot_rpt = None
