@@ -164,9 +164,46 @@ def receipt_times(doc):
     return result
 
 
+def affected_receipts(row, artefacts, mods):
+    """Map recorded identities to their installed provider, without reading installs."""
+    affected = []
+    for name, record in sorted(artefacts.items()):
+        installed = record.get('installed', {})
+        inputs = record.get('inputs', {})
+        listings = record.get('listings', {})
+        if row['kind'] == 'app':
+            if row['id'] == '830640':
+                match = 'ImageToPAA' in installed or 'config/dayz-build.json' in inputs
+            else:
+                match = ('config/dayz-build.json' in inputs or
+                         any(k.startswith('stock/') or k in {'provider/vanilla', 'geometry_addons',
+                             'characters_zombies.pbo'} for k in installed))
+        else:
+            mod = next((m for m in mods if str(m.get('id')) == row['id']), {})
+            folder = mod.get('folder', '')
+            keys = {'provider/' + row['id'], 'provider/' + folder}
+            # Provider aliases are shared with the installed config reader.
+            from tools.package.inventory_sources import WORKSHOP_FOLDERS
+            keys.update('provider/' + alias for alias, actual in WORKSHOP_FOLDERS.items() if actual in {folder, row['id']})
+            match = bool(keys & installed.keys())
+            if 'road_source' in installed and 'Expansion-AI' in folder:
+                match = True
+            if 'verification_report' in installed:
+                match |= ((name == 'snafu_optional' and 'snafu' in folder.lower()) or
+                          (name == 'tactical_flava_optional' and 'tactical' in folder.lower()))
+            # A declared/traced manifest binds the dependency roster as a whole.
+            match |= 'tools/setup/workshop_mods.json' in inputs
+            match |= any(row['id'] in path or (folder and folder in path)
+                         for path in (*inputs, *listings))
+        if match:
+            affected.append(name)
+    return affected
+
+
 def check(args):
     pin = dayz_build.pin_record()
-    ids = [str(row['id']) for row in json.loads((ROOT / 'tools/setup/workshop_mods.json').read_text())['mods'] if row.get('id')]
+    mods = json.loads((ROOT / 'tools/setup/workshop_mods.json').read_text())['mods']
+    ids = [str(row['id']) for row in mods if row.get('id')]
     remote, workshop = {}, {}
     errors = []
     notes = []
@@ -222,11 +259,20 @@ def check(args):
         rows.append(dict(kind='workshop', id=ident, name=row.get('title', 'Workshop ' + ident), installed=client.get(ident),
                          server=server.get(ident), public=latest, experimental=None, pinned=None,
                          state=workshop_state(client.get(ident), server.get(ident), latest)))
+    try:
+        artefacts = json.loads((ROOT / 'config/generated-digests.json').read_bytes())['artefacts']
+    except (OSError, ValueError, KeyError):
+        artefacts = {}
+        notes.append('generated receipts unavailable; affected receipts unknown')
+    for row in rows:
+        if row['state'] in ('update-available', 'installed-not-pinned', 'experimental-only'):
+            row['receipts'] = affected_receipts(row, artefacts, mods)
     action = any(row['state'] in ('update-available', 'installed-not-pinned', 'experimental-only') for row in rows)
     failed = bool(errors) or any(row['state'] == 'unknown(network)' for row in rows)
     code = 2 if failed else 10 if action else 0
     result = dict(schema=1, build=dayz_build.pinned(), offline=args.offline, rows=rows,
-                  notes=notes, errors=errors, action_needed=action, exit_code=code)
+                  notes=notes, errors=errors, action_needed=action, exit_code=code,
+                  refresh_command='python3 -B -m tools.package.generated_digests --update --all')
     if args.json_out:
         output = Path(args.json_out)
         no_links(output.absolute())
@@ -244,6 +290,10 @@ def check(args):
             if row['kind'] == 'workshop':
                 installed += ' / ' + str(row.get('server') or '?')
             print(' | '.join(str(value or '?') for value in (label, installed, row['pinned'], row['public'], row['experimental'], row.get('version'), row['state'])))
+        for row in rows:
+            if 'receipts' in row:
+                print(safe(row['name']) + ' receipts: ' + (', '.join(row['receipts']) or 'none recorded'))
+        print(result['refresh_command'])
         for note in notes + errors:
             print('Note: ' + note)
     return (0 if code == 10 else code) if args.json_out else code

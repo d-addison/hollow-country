@@ -188,7 +188,7 @@ def run_check(module, arguments):
         # 21 generators outgrew 600 s on the full tree (2026-11-24: launch/timeout
         # in preland while a direct run passed 21/0/0); match the digest budget.
         timeout = 1800
-    if ('--require-installed' in arguments and '--geometry-addons' not in arguments
+    if ('--geometry-addons' not in arguments
             and environment.get('HC_GENERATED_GEOMETRY_ADDONS')):
         if module == 'tools.package.regenerate_all':
             timeout += sum(GEOMETRY_COMPARE_TIMEOUTS.values())
@@ -316,7 +316,9 @@ def main(argv=None):
         print('preland: cannot read changed files; check base revision')
         return 1
     # Explicitly absent directories make generator coverage independent of host installs.
-    with tempfile.TemporaryDirectory(prefix='hc-preland-') as scratch:
+    scratch_root = ROOT / '.scratch'
+    scratch_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='preland-', dir=scratch_root) as scratch:
         return execute(args, paths, Path(scratch))
 
 
@@ -385,6 +387,8 @@ def execute(args, paths, scratch):
             arguments = ['--no-native'] if ci else ['--native-scripts', str(args.native_scripts.expanduser())]
         elif name in {'regenerate_all', 'generated_digests'}:
             arguments = ['--check']
+            if name == 'generated_digests':
+                arguments += ['--lead-refresh'] if args.changed else ['--full', '--reuse-verified']
             for census in getattr(args, 'native_census', []):
                 arguments += ['--native-census', str(census.expanduser().resolve())]
             if os.environ.get('HC_NO_DAYZ_TOOLS') == '1':

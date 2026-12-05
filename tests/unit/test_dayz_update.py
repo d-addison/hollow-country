@@ -21,6 +21,10 @@ def pbo(path, entries):
     path.write_bytes(header + b'\0' + bytes(20) + body)
 
 
+def setUpModule():
+    (Path(__file__).resolve().parents[2] / '.scratch').mkdir(exist_ok=True)
+
+
 class UpdateTests(unittest.TestCase):
     def test_acf_nested_comments_and_escapes(self):
         doc = update.parse_acf('// comment\n"AppWorkshop" { "WorkshopItemsInstalled" { "12" { "timeupdated" "100" } } }')
@@ -30,7 +34,7 @@ class UpdateTests(unittest.TestCase):
                 update.parse_acf(text)
 
     def test_manifest_roots_and_tools_fallback(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             app = root / 'appmanifest_830640.acf'
             app.write_text('"AppState" { "appid" "830640" "buildid" "123" "installdir" "DayZ Tools" }')
@@ -69,8 +73,28 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual({}, update.receipt_times({'schema': 1, 'files': [{'path': '@CF/addons/cf.pbo'}]}))
         self.assertEqual({'12': 100}, update.receipt_times({'mods': [{'id': '12', 'time_updated': 100}]}))
 
+    def test_receipt_impact_uses_installed_providers_and_traced_inputs(self):
+        records = {
+            'stock': {'installed': {'stock/db/types.xml': 'hash'}},
+            'converter': {'installed': {'ImageToPAA': 'hash'}},
+            'pack': {'installed': {'provider/12': 'hash'}},
+            'pin': {'inputs': {'config/dayz-build.json': 'hash'}},
+            'roster': {'inputs': {'tools/setup/workshop_mods.json': 'hash'}},
+            'unrelated': {'inputs': {'config/other.json': 'hash'}}}
+        mods = [{'id': '12', 'folder': '@Fixture'}]
+        self.assertEqual(['pin', 'stock'], update.affected_receipts({'kind': 'app', 'id': '223350'}, records, mods))
+        self.assertEqual(['converter', 'pin'], update.affected_receipts({'kind': 'app', 'id': '830640'}, records, mods))
+        self.assertEqual(['pack', 'roster'], update.affected_receipts({'kind': 'workshop', 'id': '12'}, records, mods))
+        self.assertEqual(['roster'], update.affected_receipts({'kind': 'workshop', 'id': '99'}, records, mods))
+
+    def test_receipt_impact_resolves_restricted_inventory_provider_aliases(self):
+        records = {'inventory_sizes': {'installed': {'provider/@WeaponPackA': 'hash'}}}
+        row = {'kind': 'workshop', 'id': '2646817942'}
+        mods = [{'id': row['id'], 'folder': '@SnafuWeapons'}]
+        self.assertEqual(['inventory_sizes'], update.affected_receipts(row, records, mods))
+
     def test_extraction_refuses_paths_compression_and_budgets(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             archive = root / 'scripts.pbo'
             for name, method in [('../escape.c', 0), ('/absolute.c', 0), ('C:\\escape.c', 0), ('..\\escape.c', 0), ('3_Game/a.c', 1)]:
@@ -90,7 +114,7 @@ class UpdateTests(unittest.TestCase):
                 update.extract_scripts(archive, destination)
 
     def test_extraction_atomic_reuse_and_different_cache(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             archive, cache = root / 'scripts.pbo', root / 'cache'
             pbo(archive, [('3_Game/test.c', 0, b'class Test {}')])
@@ -136,7 +160,7 @@ class UpdateTests(unittest.TestCase):
         self.assertTrue(json.loads(output.getvalue())['offline'])
 
     def test_signature_diff_includes_native_return_types_and_overloads(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             layer = root / '3_Game'
             layer.mkdir()
@@ -164,7 +188,7 @@ class UpdateTests(unittest.TestCase):
         extract.assert_not_called()
 
     def test_bump_requires_lint_or_recorded_force_and_checks_generation(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             pin = root / 'pin.json'
             pin.write_text(json.dumps({'schema': 1, 'build': '1.30.164289', 'steam': {},
@@ -192,7 +216,7 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(['--check'], run.call_args.args[1])
 
     def test_check_old_receipt_exit_codes_and_json_out(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             (root / 'tools/setup').mkdir(parents=True)
             (root / 'tools/setup/workshop_mods.json').write_text('{"mods": [{"id": "12"}]}')
@@ -221,7 +245,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_workshop_copy_timestamp_receipt(self):
         from tools.setup import workshop_sync as sync
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             workshop = Path(temp) / 'workshop'
             content = workshop / 'content/221100'
             content.mkdir(parents=True)
@@ -233,7 +257,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_install_records_source_acf_timestamp(self):
         from tools.setup import workshop_sync as sync
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             content = root / 'workshop/content/221100'
             item = sync.select(sync.load_manifest(sync.DEFAULT_MANIFEST), ['snafu'])[0]
@@ -265,7 +289,7 @@ class UpdateTests(unittest.TestCase):
                 update.allowed_url(url)
 
     def test_dependency_pin_refresh(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             (root / 'config').mkdir()
             for name in ('hollow-country-variant-dependencies.json', 'hollow-country-winter-terrain.json'):
@@ -280,7 +304,7 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual('observed 164289:14', doc['citation'])
 
     def test_notify_local_only_and_timer_dry_run(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             event = root / 'event.json'
             event.write_text(json.dumps({'kind': 'dayz_update', 'source': 'dayz-update',
@@ -311,7 +335,7 @@ class UpdateTests(unittest.TestCase):
                 self.assertTrue(all(call.args[0][0] == 'git' for call in run.call_args_list))
 
     def test_force_requires_reason_and_prepare_report(self):
-        with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stderr(io.StringIO()):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(2, update.main(['bump', '--build', dayz_build.pinned(), '--report-root', temp, '--force', 'reason']))
 
 

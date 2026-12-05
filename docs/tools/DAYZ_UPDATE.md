@@ -197,3 +197,15 @@ remain separate owner steps.
 `config-dayz-update.yaml` (daemon port and the DayZ-update reaction) into `.banso/config.yaml`, then
 run `banso workflow validate` and `banso config show` to confirm the effective daemon port.
 The timer runs in the main checkout, so install it only once this tool is on `main`.
+
+Receipt impact is included in `check`: each drifted app or Workshop row lists
+receipts referencing its recorded installed identities or repository inputs.
+The JSON form includes `receipts` on those rows and `refresh_command`. The
+read-only check prints this single refresh command:
+
+```sh
+python3 -B -m tools.package.generated_digests --update --all
+```
+
+Review output mismatches before refreshing; receipt updates never change generator
+outputs. Missing installed inputs keep their existing SKIP handling.
