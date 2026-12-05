@@ -172,6 +172,8 @@ class HCShelterVariety
 
 class HCShelterEntry
 {
+    vector MovedFrom;
+    int MovedUtc;
     ref HCShelterRegionalScene Scene;
     ref HCShelterRegionalSite Site;
     ref array<ref HCShelterRegionalSite> SitePool = new array<ref HCShelterRegionalSite>;

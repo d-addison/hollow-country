@@ -35,10 +35,42 @@ class HCGroupPinPolicy
         int historyLength = 61 - shelter.Name.Length();
         if (historyLength > shelter.History.Length()) { historyLength = shelter.History.Length(); }
         if (historyLength > 0) { pin.Name = shelter.Name + ": " + shelter.History.Substring(0, historyLength); }
+        if (MoveActive(shelter))
+        {
+            string movedLabel = ": moved from " + HCMissionBeacon.Grid(shelter.MovedFrom[0], shelter.MovedFrom[2]);
+            string shortName = shelter.Name;
+            int nameLimit = 63 - movedLabel.Length();
+            if (shortName.Length() > nameLimit) { shortName = shortName.Substring(0, nameLimit); }
+            pin.Name = shortName + movedLabel;
+        }
         pin.Position = shelter.Position;
         pin.Radius = HCGCCampGroupConfig.Get().TrailRadiusMeters;
         if (!HCGroupRules.PlaceValid(pin)) { return null; }
         return pin;
+    }
+
+    static bool MoveActive(HCShelterEntry shelter)
+    {
+        if (!shelter || !shelter.Placed || shelter.MovedUtc < 1) { return false; }
+        int now = HCWorldClock.UTC();
+        return now >= shelter.MovedUtc && now - shelter.MovedUtc < 259200;
+    }
+
+    // Native EnMath.c:399 Atan2, :16 RAD2DEG; north is positive world Z.
+    static string MoveBearing(vector from, vector at)
+    {
+        float angle = Math.Atan2(at[0] - from[0], at[2] - from[2]) * Math.RAD2DEG;
+        if (angle < 0) { angle += 360; }
+        int octant = Math.Floor((angle + 22.5) / 45);
+        octant = octant % 8;
+        if (octant == 0) { return "north"; }
+        if (octant == 1) { return "northeast"; }
+        if (octant == 2) { return "east"; }
+        if (octant == 3) { return "southeast"; }
+        if (octant == 4) { return "south"; }
+        if (octant == 5) { return "southwest"; }
+        if (octant == 6) { return "west"; }
+        return "northwest";
     }
 
     static HCGroupPlace LeadPin(HCWorldLead lead, int now)
@@ -69,6 +101,12 @@ class HCGroupPins : HCModule
 
     static HCGroupPins Get() { return s_Instance; }
     override string GetName() { return "MapPins"; }
+
+    override void RegisterUses()
+    {
+        super.RegisterUses();
+        HCModuleReadiness.HCRegisterUse("MapPins", "move_lead");
+    }
 
     // Wave 16: started = this module is the registered pin source (s_Instance), never hard-coded.
     override HCOperationalStatus HCGetOperationalStatus()
@@ -137,7 +175,12 @@ class HCGroupPins : HCModule
             HCShelterEntry placedShelter = HCShelterCatalog.Get(shelterIndex);
             if (!placedShelter || !placedShelter.Placed) { continue; }
             HCGroupPlace trailPin = HCGroupPinPolicy.TrailPin(placedShelter);
-            if (trailPin && trails.Has(trailPin.Id)) { output.Insert(trailPin); HCModuleReadiness.HCUse("MapPins", "pins_published"); }
+            if (trailPin && trails.Has(trailPin.Id))
+            {
+                output.Insert(trailPin);
+                HCModuleReadiness.HCUse("MapPins", "pins_published");
+                if (HCGroupPinPolicy.MoveActive(placedShelter)) { HCModuleReadiness.HCUse("MapPins", "move_lead"); }
+            }
         }
     }
 
@@ -151,6 +194,7 @@ class HCGroupPins : HCModule
         {
             hcPlayers = HCGroupService.HCBuildPlayers();
             groups.HCPinsDiscover(hcPlayers);
+            groups.HCPinsMoveNotices(hcPlayers);
         }
         HCReached.Mark("map_pins.refresh");
         // Refresh FULL through the existing group path, including newly
@@ -189,6 +233,9 @@ class HCGroupPins : HCModule
 
 modded class HCGroupService
 {
+    protected int m_HCMoveNoticeCursor;
+    protected ref map<string, bool> m_HCMoveNotices = new map<string, bool>;
+    protected bool m_HCMoveNoticesFull;
     protected int m_HCPinsCursor;
     protected int m_HCPinsLogCursor;
     // Id + session, not the peer: a logout or reconnect drops the peer (only m_Peers holds it) while the
@@ -213,6 +260,47 @@ modded class HCGroupService
         if (!pins.HCPublish(group, uid, identity.GetName(), player.GetPosition())) { return; }
         Print("[HollowCountry] V2 map pins death group=" + group.Id.ToString());
         Broadcast(hcPlayers);
+    }
+
+    // Own cursor: exactly one authenticated explorer per tick. Peers include
+    // ungrouped players. Dedupe survives reconnects for this service lifetime.
+    void HCPinsMoveNotices(map<string, PlayerBase> hcPlayers)
+    {
+        if (!m_Healthy || m_HCMoveNoticesFull || m_Peers.Count() == 0) { return; }
+        if (m_HCMoveNoticeCursor >= m_Peers.Count()) { m_HCMoveNoticeCursor = 0; }
+        HCGroupPeer explorer = m_Peers.Get(m_HCMoveNoticeCursor);
+        m_HCMoveNoticeCursor++;
+        PlayerBase player;
+        if (explorer) { player = HCPlayerOf(hcPlayers, explorer.Id); }
+        if (!Live(explorer, hcPlayers) || !player.IsAlive() || player.IsUnconscious()) { return; }
+        HCGroupRecord group = HCGroupRules.FindGroup(m_State, explorer.Id);
+        HCGroupStringIndex trails;
+        if (group && group.HCTrailPlaceIds) { trails = new HCGroupStringIndex(group.HCTrailPlaceIds); }
+        vector actual = player.GetPosition();
+        int count = Math.Min(HCShelterCatalog.Count(), 128);
+        for (int index = 0; index < count; index++)
+        {
+            HCShelterEntry shelter = HCShelterCatalog.Get(index);
+            if (!HCGroupPinPolicy.MoveActive(shelter)) { continue; }
+            string key = explorer.Id + ":" + shelter.Name;
+            if (m_HCMoveNotices.Contains(key)) { continue; }
+            float dx = actual[0] - shelter.MovedFrom[0];
+            float dz = actual[2] - shelter.MovedFrom[2];
+            float radius = HCGCCampGroupConfig.Get().TrailRadiusMeters;
+            if (dx * dx + dz * dz > radius * radius) { continue; }
+            if (m_HCMoveNotices.Count() >= 256)
+            {
+                m_HCMoveNoticesFull = true;
+                Print("[HC Shelters] move_notice reason=dedupe_full");
+                return;
+            }
+            string pinId = "hc-found:" + shelter.Name;
+            string note = "People moved on, " + HCGroupPinPolicy.MoveBearing(shelter.MovedFrom, shelter.Position);
+            if (trails && trails.Has(pinId)) { note = "They moved to " + HCMissionBeacon.Grid(shelter.Position[0], shelter.Position[2]); }
+            m_HCMoveNotices.Set(key, true);
+            NotificationSystem.SendNotificationToPlayerExtended(player, 10, shelter.Name, note);
+            HCModuleReadiness.HCUse("MapPins", "move_lead");
+        }
     }
 
     void HCPinsDiscover(map<string, PlayerBase> hcPlayers)

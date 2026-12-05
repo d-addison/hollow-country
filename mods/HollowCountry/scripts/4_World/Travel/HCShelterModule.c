@@ -84,8 +84,28 @@ class HCShelterBoundsJob : HCBoundedJob
     }
 }
 
+class HCShelterRemnant
+{
+    int MovedUtc;
+    bool Counted;
+    ref array<Object> Props = new array<Object>;
+}
+
 class HCShelterModule : HCModule
 {
+    protected int m_MoveRecorded;
+    protected int m_MoveActive;
+    protected int m_RemnantCursor;
+    protected int m_RemnantExpiryCursor;
+    protected ref array<ref HCShelterRemnant> m_Remnants = new array<ref HCShelterRemnant>;
+    protected int m_RemnantSets;
+    protected int m_RemnantLiveCursor;
+    protected int m_RemnantSlot;
+    protected int m_RemnantPropLiveCursor;
+    protected bool m_RemnantMode;
+    protected bool m_MovesReported;
+    protected ref HCShelterEntry m_RemnantEntry;
+    protected ref map<string, bool> m_RemnantMissingClasses = new map<string, bool>;
     protected string m_StatusLogLine;
     protected float m_StatusLogAt;
     protected bool m_Started;
@@ -218,6 +238,7 @@ class HCShelterModule : HCModule
 
     override void RegisterUses()
     {
+        HCModuleReadiness.HCRegisterUse("Shelters", "move_remnant");
         HCModuleReadiness.HCRegisterUse("Shelters", "variety_pick");
         HCModuleReadiness.HCRegisterUse("Shelters", "variety_wide_pick");
         HCModuleReadiness.HCRegisterUse("Shelters", "shelter_placed");
@@ -393,7 +414,9 @@ class HCShelterModule : HCModule
         regionalWorld.ToLower();
         if (regionalWorld != "chernarusplus") { return; }
         if (!m_PlacementStarted) { return; }
+        bool shelterQueuePending = HCStartupPending();
         HCPumpRegional();
+        if (!shelterQueuePending) { HCRemnantTick(); }
         if (m_UseCursor >= HCShelterCatalog.Count()) { m_UseCursor = 0; }
         HCShelterEntry useEntry = HCShelterCatalog.Get(m_UseCursor);
         m_UseCursor++;
@@ -460,6 +483,16 @@ class HCShelterModule : HCModule
         m_RegionalFailed = 0;
         m_RegionalPlaced = 0;
         m_RegionalRemaining = 0;
+        m_RemnantEntry = null;
+        m_RemnantMode = false;
+        m_RemnantCursor = 0;
+        m_RemnantSets = 0;
+        m_Remnants.Clear();
+        m_RemnantExpiryCursor = 0;
+        m_MovesReported = false;
+        m_MoveRecorded = 0;
+        m_MoveActive = 0;
+        m_RemnantMissingClasses.Clear();
         m_RegionalNearbyRetries = 0;
         m_RegionalSummarySeconds = 0;
         m_RegionalRefusals.Clear();
@@ -1139,6 +1172,7 @@ class HCShelterModule : HCModule
 
     protected void HCRegionalBuildingRefused(HCShelterEntry entry, string reason)
     {
+        if (m_RemnantMode) { HCRemnantSkip(reason); HCClearRegionalJob(); m_RemnantEntry = null; m_RemnantMode = false; return; }
         if (HCVarietyAdvance(entry)) { m_RegionalCursor--; return; }
         HCRegionalRefuse(entry, reason);
     }
@@ -1297,6 +1331,7 @@ class HCShelterModule : HCModule
         m_Placed = m_Placed + 1;
         entry.Position = position;
         entry.Placed = true;
+        HCRecordMove(entry);
         HCModuleReadiness.HCUse("Shelters", "shelter_placed");
         entry.PlacementAnchor = fireSpot;
         if (m_RingCandidate >= 0)
@@ -1321,6 +1356,181 @@ class HCShelterModule : HCModule
     // Each retained resolve/prop/update/rollback step costs configured units.
     // Observer veto leaves the same candidate pending; placement refusals advance
     // through at most HC_REGIONAL_LAYOUTS candidates across separate ticks.
+    protected void HCRecordMove(HCShelterEntry entry)
+    {
+        entry.MovedUtc = 0;
+        entry.MovedFrom = vector.Zero;
+        if (!m_VarietyEnabled || m_VarietyEpoch < 1) { return; }
+        HCWorldModule world = HCWorldModule.Get();
+        if (!world) { return; }
+        int now = HCWorldClock.UTC();
+        string reason = world.HCShelterPoolsReason();
+        bool qualifies = reason == "salt" || reason == "seeded" || entry.VarietyTried == 1;
+        HCWorldShelterSite row = world.HCShelterSiteRecord(HCVarietyId(entry), entry.Position, qualifies, now);
+        if (!row) { return; }
+        m_MoveRecorded++;
+        if (row.From != vector.Zero && row.MovedUtc > 0 && now >= row.MovedUtc && now - row.MovedUtc < 259200)
+        {
+            entry.MovedFrom = row.From;
+            entry.MovedUtc = row.MovedUtc;
+            m_MoveActive++;
+        }
+    }
+
+    protected void HCRemnantSkip(string reason, string id = "")
+    {
+        if (reason == "static_class_missing")
+        {
+            if (m_RemnantMissingClasses.Contains(m_PropType)) { return; }
+            m_RemnantMissingClasses.Set(m_PropType, true);
+            reason = "class";
+        }
+        string line = "[HC Shelters] remnant_skipped reason=" + reason;
+        if (m_RemnantEntry) { id = m_RemnantEntry.Name; }
+        if (id != "") { line += " id=" + id; }
+        Print("" + line);
+    }
+
+    // Vanilla class-index CfgVehicles rows: all direct HouseNoDestruct children.
+    // Same bounded regional stages/flags; no anchor, discovery or durable objects.
+    protected string HCRemnantClass(HCShelterEntry entry, int slot)
+    {
+        string key = entry.Name + ":" + entry.MovedUtc.ToString();
+        int look = key.Hash() % 2;
+        if (slot == 2)
+        {
+            if (look == 0) { return "StaticObj_Garbage_Pile1"; }
+            return "StaticObj_Garbage_GroundSq_3m_NoLC";
+        }
+        if (look == 0)
+        {
+            if (slot == 0) { return "StaticObj_Furniture_PaperBox_01_small_ransacked"; }
+            return "StaticObj_Misc_WoodPile1";
+        }
+        if (slot == 0) { return "StaticObj_Wreck_Decal_Small2_DE"; }
+        return "StaticObj_Furniture_fireplace_grill";
+    }
+
+    protected void HCRemnantPublish(HCShelterEntry entry)
+    {
+        if (m_RegionalBatch.Count() > 0)
+        {
+            HCShelterRemnant remnant = new HCShelterRemnant;
+            remnant.MovedUtc = entry.MovedUtc;
+            foreach (Object remnantProp : m_RegionalBatch)
+            {
+                m_Objects.Insert(remnantProp);
+                remnant.Props.Insert(remnantProp);
+            }
+            m_Remnants.Insert(remnant);
+        }
+        HCClearRegionalJob();
+        m_RemnantEntry = null;
+        m_RemnantMode = false;
+    }
+
+    protected void HCRemnantTick()
+    {
+        HCShelterRegionalConfig config = HCShelterCatalog.HCRegionalConfig();
+        if (!config || (m_MovesReported && m_Remnants.Count() == 0)) { return; }
+        if (!HCServer.HCTickWork().HCTakeFor(HCUnitBudget.HC_WORK_SHELTER, config.WorkUnits)) { return; }
+        // One set per visit, one expired prop per admission. Deferred use proof
+        // survives the init guard until a player connects/summary unlocks it.
+        if (m_Remnants.Count() > 0)
+        {
+            if (m_RemnantExpiryCursor >= m_Remnants.Count()) { m_RemnantExpiryCursor = 0; }
+            HCShelterRemnant existing = m_Remnants[m_RemnantExpiryCursor];
+            int now = HCWorldClock.UTC();
+            if (now >= existing.MovedUtc && now - existing.MovedUtc >= 259200)
+            {
+                if (existing.Props.Count() > 0)
+                {
+                    int last = existing.Props.Count() - 1;
+                    Object expired = existing.Props[last];
+                    DeleteProp(expired);
+                    existing.Props.RemoveOrdered(last);
+                    return;
+                }
+                m_Remnants.RemoveOrdered(m_RemnantExpiryCursor);
+                return;
+            }
+            if (!existing.Counted && existing.Props.Count() > 0)
+            {
+                existing.Counted = HCModuleReadiness.HCUseGuarded("Shelters", "move_remnant", existing.Props[0]);
+            }
+            m_RemnantExpiryCursor++;
+        }
+        if (m_MovesReported) { return; }
+        if (m_RemnantEntry)
+        {
+            if (m_RemnantLiveCursor < HCShelterCatalog.Count())
+            {
+                HCShelterEntry live = HCShelterCatalog.Get(m_RemnantLiveCursor);
+                m_RemnantLiveCursor++;
+                vector liveAt = live.Position;
+                if (live.PlacementAnchor) { liveAt = live.PlacementAnchor.GetPosition(); }
+                if (live.Placed && vector.DistanceSq(liveAt, m_RemnantEntry.Position) < 625)
+                {
+                    HCRemnantSkip("site_live");
+                    m_RemnantEntry = null;
+                }
+                return;
+            }
+            m_RemnantMode = true;
+            // The old site can be clear while an individual yard slot is near a
+            // live shelter. Check each slot, one live anchor per admission.
+            if (m_RegionalPropStep == HCShelterPropStage.OCCUPIED_QUERY && m_RemnantPropLiveCursor < HCShelterCatalog.Count())
+            {
+                HCShelterEntry nearby = HCShelterCatalog.Get(m_RemnantPropLiveCursor);
+                m_RemnantPropLiveCursor++;
+                vector nearbyAt = nearby.Position;
+                if (nearby.PlacementAnchor) { nearbyAt = nearby.PlacementAnchor.GetPosition(); }
+                // Horizontal clearance remains safe after either ground snap.
+                nearbyAt[1] = m_RegionalPoint[1];
+                if (nearby.Placed && vector.DistanceSq(nearbyAt, m_RegionalPoint) < 625)
+                {
+                    m_RefusalReason = "site_live";
+                    HCRegionalBatchRefused(m_RemnantEntry);
+                }
+                return;
+            }
+            HCPlaceRegional(m_RemnantEntry);
+            return;
+        }
+        if (m_RemnantCursor >= HCShelterCatalog.Count())
+        {
+            if (!m_MovesReported)
+            {
+                HCWorldModule world = HCWorldModule.Get();
+                int rows;
+                if (world) { rows = world.HCShelterSiteRows(); }
+                string line = "[HC Shelters] moves recorded=" + m_MoveRecorded.ToString() + " active=" + m_MoveActive.ToString();
+                Print(line + " rows=" + rows.ToString());
+                m_MovesReported = true;
+            }
+            return;
+        }
+        HCShelterEntry source = HCShelterCatalog.Get(m_RemnantCursor);
+        m_RemnantCursor++;
+        int sourceNow = HCWorldClock.UTC();
+        if (!source.Placed || source.MovedUtc < 1 || sourceNow < source.MovedUtc || sourceNow - source.MovedUtc >= 259200) { return; }
+        if (m_RemnantSets >= 32) { HCRemnantSkip("cap", HCVarietyId(source)); return; }
+        HCShelterRegionalSite oldSite;
+        foreach (HCShelterRegionalSite site : source.SitePool)
+        {
+            if (vector.DistanceSq(source.MovedFrom, HCInteriorTemplates.AsVector(site.Position)) <= 1) { oldSite = site; break; }
+        }
+        if (!oldSite) { HCRemnantSkip("site_unknown", HCVarietyId(source)); return; }
+        m_RemnantEntry = new HCShelterEntry;
+        m_RemnantEntry.Name = HCVarietyId(source);
+        m_RemnantEntry.Position = source.MovedFrom;
+        m_RemnantEntry.MovedUtc = source.MovedUtc;
+        m_RemnantEntry.Site = oldSite;
+        m_RemnantLiveCursor = 0;
+        m_RemnantSlot = 0;
+        m_RemnantSets++;
+    }
+
     protected void HCRegionalTick()
     {
         HCShelterRegionalConfig config = HCShelterCatalog.HCRegionalConfig();
@@ -1462,6 +1672,15 @@ class HCShelterModule : HCModule
 
     protected void HCRegionalBatchRefused(HCShelterEntry entry)
     {
+        if (m_RemnantMode)
+        {
+            HCRemnantSkip(m_RefusalReason);
+            if (m_RegionalProp) { DeleteProp(m_RegionalProp); }
+            m_RegionalProp = null;
+            m_RegionalPropStep = HCShelterPropStage.PREPARE;
+            m_RemnantSlot++;
+            return;
+        }
         // Delete at most one partial prop on each later admission. OnStop
         // alone drains the remaining bounded batch synchronously.
         if (m_RegionalProp || m_RegionalBatch.Count() > 0) { m_RegionalRollingBack = true; return; }
@@ -1538,6 +1757,13 @@ class HCShelterModule : HCModule
         if (!m_RegionalHouse || m_RegionalHouse.IsPendingDeletion())
         {
             m_RefusalReason = "building_unresolved_or_tilted";
+            if (m_RemnantMode)
+            {
+                HCRemnantSkip(m_RefusalReason);
+                if (m_RegionalProp) { DeleteProp(m_RegionalProp); }
+                HCRemnantPublish(entry);
+                return;
+            }
             HCRegionalBatchRefused(entry);
             return;
         }
@@ -1577,14 +1803,27 @@ class HCShelterModule : HCModule
         m_StepKind = "validate_handles";
         // A retained handle can disappear between visits (for example during
         // administrative cleanup); never publish a partially missing scene.
-        foreach (Object pendingProp : m_RegionalBatch)
+        for (int propCheckIndex = 0; propCheckIndex < m_RegionalBatch.Count(); propCheckIndex++)
         {
+            Object pendingProp = m_RegionalBatch[propCheckIndex];
             if (!pendingProp || pendingProp.IsPendingDeletion())
             {
+                if (m_RemnantMode)
+                {
+                    m_RegionalBatch.RemoveOrdered(propCheckIndex);
+                    HCRemnantSkip("create_failed");
+                    return;
+                }
                 m_RefusalReason = "create_failed";
                 HCRegionalBatchRefused(entry);
                 return;
             }
+        }
+        if (m_RemnantMode)
+        {
+            if (m_RemnantSlot < 3) { HCRegionalPropStep(entry); return; }
+            HCRemnantPublish(entry);
+            return;
         }
         if (m_RegionalBatch.Count() < 3)
         {
@@ -1612,6 +1851,7 @@ class HCShelterModule : HCModule
         foreach (Object regionalProp : m_RegionalBatch) { m_Objects.Insert(regionalProp); }
         entry.PlacementAnchor = m_RegionalBatch.Get(0);
         entry.Placed = true;
+        HCRecordMove(entry);
         HCVarietyReport(entry);
         int placedSide = entry.PlacementVariant / HC_REGIONAL_LAYOUTS_PER_SIDE;
         Print("[HC Shelters] regional_placed=" + HCVarietyId(entry) + " variant=" + entry.PlacementVariant.ToString() + " side=" + placedSide.ToString() + " pick=" + entry.VarietyPick.ToString() + " point=" + HCVarietyPointText(entry.Position) + " runtime=PENDING");
@@ -1644,10 +1884,13 @@ class HCShelterModule : HCModule
         if (m_RegionalPropStep == HCShelterPropStage.PREPARE)
         {
             m_StepKind = "prop_prepare";
+            m_RemnantPropLiveCursor = 0;
             int propSlot = m_RegionalBatch.Count();
+            if (m_RemnantMode) { propSlot = m_RemnantSlot; }
             m_PropType = "StaticObj_Furniture_fireplace_grill";
             if (propSlot == 1) { m_PropType = "StaticObj_Misc_Chair_Camp1"; }
             if (propSlot == 2) { m_PropType = "StaticObj_Furniture_PaperBox_01_small_closed"; }
+            if (m_RemnantMode) { m_PropType = HCRemnantClass(entry, propSlot); }
             m_KeepoutCheck = "";
             m_BlockingClass = "none";
             m_QueryObjects = 0;
@@ -1871,6 +2114,7 @@ class HCShelterModule : HCModule
         }
         m_StepKind = "prop_complete";
         m_RegionalBatch.Insert(m_RegionalProp);
+        if (m_RemnantMode) { m_RemnantSlot++; }
         m_RegionalProp = null;
         m_RegionalPropStep = HCShelterPropStage.PREPARE;
         m_RegionalNearby.Clear();
