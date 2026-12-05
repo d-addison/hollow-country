@@ -550,5 +550,37 @@ class DigestTests(unittest.TestCase):
         self.assertEqual(digests.file_sha(census), identities['native_census/0'])
 
 
+class ListingTests(unittest.TestCase):
+    def test_git_ignored_entries_do_not_change_a_listing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(['git', 'init', '-q', str(root)], check=True)
+            (root / '.gitignore').write_text('__pycache__/\nlocal.yaml\n')
+            data = root / 'data'
+            data.mkdir()
+            (data / 'policy.json').write_text('{}')
+            clean = digests.listing_sha(data)
+            (data / '__pycache__').mkdir()
+            (data / 'local.yaml').write_text('x')
+            digests._IGNORED.clear()
+            self.assertEqual(clean, digests.listing_sha(data))
+            (data / 'new.json').write_text('{}')
+            self.assertNotEqual(clean, digests.listing_sha(data))
+            ignored = root / '__pycache__' / 'inner'
+            ignored.mkdir(parents=True)
+            before = digests.listing_sha(ignored)
+            (ignored / 'local.yaml').write_text('x')
+            self.assertNotEqual(before, digests.listing_sha(ignored))
+
+    def test_outside_a_work_tree_every_name_counts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            data = Path(temp) / 'data'
+            data.mkdir()
+            (data / 'a.json').write_text('{}')
+            before = digests.listing_sha(data)
+            (data / '__pycache__').mkdir()
+            self.assertNotEqual(before, digests.listing_sha(data))
+
+
 if __name__ == '__main__':
     unittest.main()
