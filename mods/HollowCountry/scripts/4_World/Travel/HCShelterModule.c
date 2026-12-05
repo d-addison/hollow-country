@@ -1092,7 +1092,7 @@ class HCShelterModule : HCModule
     {
         // Unavailable/disabled seed keeps today's behaviour: the authored building,
         // and for a legacy barn its surveyed terrain alternates in authored order.
-        if (!m_VarietyEnabled || m_VarietyEpoch <= 0 || entry.PoolCount <= 1)
+        if (!m_VarietyEnabled || m_VarietyEpoch <= 0 || (m_PoolsGen == 2 && entry.PoolCount <= 1))
         {
             if (entry.Scene || entry.VarietyTried >= HCShelterVariety.HC_VARIETY_TRIES) { return false; }
             if (entry.VarietyTried > entry.AlternatePositions.Count()) { return false; }
@@ -1105,7 +1105,8 @@ class HCShelterModule : HCModule
         if (entry.VarietyTried >= HCShelterVariety.HC_VARIETY_TRIES || entry.VarietyTried >= entry.PoolCount) { return false; }
         entry.VarietyPick = (entry.VarietyStart + entry.VarietyTried) % entry.PoolCount;
         entry.VarietyTried++;
-        if (entry.VarietyTried == HCShelterVariety.HC_VARIETY_TRIES && !entry.ZeroTried) { entry.VarietyPick = 0; }
+        // Gen 1 preserves #380 order (e.g. 1,2,3); only Gen 2 forces zero last.
+        if (m_PoolsGen == 2 && entry.VarietyTried == HCShelterVariety.HC_VARIETY_TRIES && !entry.ZeroTried) { entry.VarietyPick = 0; }
         entry.PlacementVariant = 0;
         entry.Attempted = false;
         HCVarietyPoint(entry);
@@ -1158,8 +1159,8 @@ class HCShelterModule : HCModule
             m_RegionalRemaining++;
             return;
         }
-        // Startup only: retain bounded legacy layouts/rings. Seeded pools retry
-        // site refusals; authored terrain alternates retain their old policy.
+        // Gen 1 preserves #380 terrain-only refusal retries; only seeded Gen 2
+        // broadens site refusals. Startup retains bounded legacy layouts/rings.
         bool terrainOnly = true;
         int alternateIndex = 0;
         while (alternateIndex < HCShelterVariety.HC_VARIETY_TRIES)
@@ -1176,7 +1177,7 @@ class HCShelterModule : HCModule
                 HCVarietyReport(entry);
                 return;
             }
-            bool authoredAlternates = !m_VarietyEnabled || m_VarietyEpoch <= 0 || entry.PoolCount <= 1;
+            bool authoredAlternates = m_PoolsGen != 2 || !m_VarietyEnabled || m_VarietyEpoch <= 0 || entry.PoolCount <= 1;
             if (authoredAlternates && (!terrainOnly || m_RefusalReason != "terrain")) { break; }
             if (!HCVarietyAdvance(entry)) { break; }
             alternateIndex++;
