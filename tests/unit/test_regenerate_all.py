@@ -12,6 +12,10 @@ from tools.package import regenerate_all as regen
 from tools.release.ship_inputs import ADDONS
 
 
+def setUpModule():
+    (Path(__file__).resolve().parents[2] / '.scratch').mkdir(exist_ok=True)
+
+
 class RegenerateAllTests(unittest.TestCase):
     def invoke(self, args=(), **patches):
         patches.setdefault('check_names_index', {'return_value': ('PASS', 'names index current')})
@@ -79,7 +83,7 @@ class RegenerateAllTests(unittest.TestCase):
         self.assertIn(f'checked={len(regen.GENERATORS) + 1} failed=1 skipped=0', output)
 
     def test_names_index_without_the_cache_is_needs_host_check_not_a_pass(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             status, reason = regen.check_names_index({'native_scripts': Path(temp) / 'absent'})
         self.assertEqual('SKIP', status)
         self.assertIn('needs-host-check', reason)
@@ -88,7 +92,7 @@ class RegenerateAllTests(unittest.TestCase):
         self.assertEqual(1, code)
 
     def test_missing_installed_input_skips_without_launching(self):
-        with tempfile.TemporaryDirectory() as temp, patch.object(regen.subprocess, 'run') as run:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp, patch.object(regen.subprocess, 'run') as run:
             values = {'addons': Path(temp) / 'absent'}
             generator = next(g for g in regen.GENERATORS if g.name == 'inventory_sizes')
             self.assertEqual('SKIP', regen.check_generator(generator, values, 2)[0])
@@ -97,7 +101,7 @@ class RegenerateAllTests(unittest.TestCase):
         self.assertIn('snafu report', regen.missing_inputs(generator, {'source': regen.ROOT, 'snafu_report': None}))
 
     def test_child_commands_use_real_check_clis_and_bounded_subprocesses(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             values = dict(addons=Path(temp), workshop=Path(temp), source=Path(temp),
                           snafu_report=Path(temp) / 'snafu.json', tactical_flava_report=Path(temp) / 'tf.json')
             current = [None]
@@ -120,9 +124,50 @@ class RegenerateAllTests(unittest.TestCase):
                 for generator in regen.GENERATORS:
                     current[0] = generator
                     self.assertEqual('PASS', regen.check_generator(generator, values, 7)[0])
-            expected = sum(bool(g.arguments) + bool(g.digest) for g in regen.GENERATORS) + sum(
+            expected = sum((bool(g.arguments) and g.name not in regen.REPRODUCTION_CHECKS) + bool(g.digest) for g in regen.GENERATORS) + sum(
                 revision is not None for _, revision in regen.LOOT_REVISIONS)
             self.assertEqual(expected, child.call_count)
+
+    def test_reproduction_only_clis_use_one_receipt_check(self):
+        for generator in regen.GENERATORS:
+            if generator.name not in regen.REPRODUCTION_CHECKS:
+                continue
+            with self.subTest(generator=generator.name), \
+                    patch.object(regen, 'missing_inputs', return_value=None), \
+                    patch.object(regen.subprocess, 'run', return_value=subprocess.CompletedProcess(
+                        [], 0, 'PASS ' + generator.name + ' unchanged since verified receipt\n', '')) as child:
+                self.assertEqual('PASS', regen.check_generator(generator, {}, 60)[0])
+                child.assert_called_once()
+                self.assertIn('--compare', child.call_args.args[0])
+
+    def test_memory_exit_retries_only_the_failed_artefact_once(self):
+        generator = next(g for g in regen.GENERATORS if g.name == 'economy')
+        results = [subprocess.CompletedProcess([], 137, '', ''),
+                   subprocess.CompletedProcess([], 0, 'PASS economy verified', '')]
+        with patch.object(regen, 'missing_inputs', return_value=None), \
+                patch.object(regen.subprocess, 'run', side_effect=results) as child, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual('PASS', regen.check_generator(generator, {}, 60)[0])
+        self.assertEqual(2, child.call_count)
+        self.assertIn('RETRY economy exit 137', output.getvalue())
+
+    def test_memory_exit_in_existing_validation_retries_before_digest_check(self):
+        generator = next(g for g in regen.GENERATORS if g.name == 'military_loot')
+        results = [subprocess.CompletedProcess([], 137, '', ''),
+                   subprocess.CompletedProcess([], 0, '', ''),
+                   subprocess.CompletedProcess([], 0, 'PASS military_loot verified', '')]
+        with patch.object(regen, 'missing_inputs', return_value=None), \
+                patch.object(regen.subprocess, 'run', side_effect=results) as child, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual('PASS', regen.check_generator(generator, {}, 60)[0])
+        self.assertEqual(3, child.call_count)
+
+    def test_cache_diagnostic_before_skip_never_turns_skip_into_pass(self):
+        generator = next(g for g in regen.GENERATORS if g.name == 'economy')
+        result = subprocess.CompletedProcess([], 0, 'cache-miss reason=corrupt economy\nSKIP economy fixture unavailable\n', '')
+        with patch.object(regen, 'missing_inputs', return_value=None), \
+                patch.object(regen.subprocess, 'run', return_value=result):
+            self.assertEqual(('SKIP', 'fixture unavailable'), regen.check_generator(generator, {}, 60))
 
     def test_generator_timeout_only_raises_the_global_default(self):
         measured = [g for g in regen.GENERATORS if g.timeout]
@@ -147,7 +192,7 @@ class RegenerateAllTests(unittest.TestCase):
         self.assertIn('historical prior input unavailable', reason)
 
     def test_preservation_candidate_reads_repo_bytes_without_git(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temp:
             root = Path(temp)
             path = root / regen.LOOT_CANDIDATE
             path.parent.mkdir(parents=True)

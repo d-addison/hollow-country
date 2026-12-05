@@ -14,7 +14,10 @@ and FAIL; skipped inputs never count as current. Any FAIL exits nonzero.
 of `pass` with skips means only the available checks passed.
 Children have a 60-second timeout each (`--timeout` overrides it), and failure
 diagnostics use the shared privacy filter. The existing validation CLI runs
-first where available; a passing validation alone cannot establish freshness.
+first where it checks independent invariants; a passing validation alone cannot
+establish freshness. Reproduction-only CLIs (routes, loot slack, inventory sizes,
+variety packs and weapon deltas) use the receipt adapter directly, so they do not
+regenerate once in their CLI and again for the receipt.
 
 The `GENERATORS` table and `generated_digests.contracts()` cover admin world
 catalogue, military loot, inventory sizing (both addon configs and the pack
@@ -49,14 +52,23 @@ larger explicit timeout than the default.
 
 ## Input-digest receipts
 
-`config/generated-digests.json` records SHA-256 hashes of repository inputs,
-the generator and its transitively imported repository source modules, the
-comparison adapters, and each output. Repository JSON/XML policy data under
-`config`, `mission/hollow-country` and `tools/package` are conservatively
-shared inputs: changing, adding or removing a policy invalidates all receipts.
-This intentionally prefers extra review over missing a composed policy input.
-The receipt file itself is excluded. Files with generated and authored sections
-also bind the complete current file as an input.
+Each artefact in `config/generated-digests.json` carries a versioned receipt.
+Inputs combine the contract's declarations, transitive repository Python imports,
+and repository files opened during generation (including import-time reads).
+`sys.addaudithook` observes `open`, `os.listdir`, `os.scandir` and `glob.glob`;
+listed directories bind the hash of their sorted entry names. Unread, unlisted
+JSON elsewhere no longer invalidates every receipt. Complete output files also
+remain inputs when they contain authored sections. Scratch outputs are excluded.
+Subprocess readers (`inventory_sizes` and `gui_icons`) retain declared inputs;
+the audit hook cannot observe child reads. Adapter semantic changes require a
+receipt schema bump; adapters are no longer blanket input files.
+
+Admin catalogue reproduction is offline: installed `cfgeventspawns.xml` must
+match the stock SHA-256 pinned in its committed header; otherwise regeneration
+reports SKIP. The fast check needs no CE file, because that pinned hash is part
+of the hashed catalogue output. Supply `HC_GENERATED_OFFICIAL_CE` (or `generated_digests --official-ce`)
+when that pinned XML is separate from the current stock mission. All aggregate
+children inherit this read-only source override. No adapter may access the network.
 
 Installed content is never copied into this file. Stable identities record
 stock input hashes, the pinned official CE URL, the inventory providers'
@@ -69,17 +81,41 @@ Run these commands after reviewing the generation workflow:
 
 ```sh
 python3 -B -m tools.package.generated_digests --check
-python3 -B -m tools.package.generated_digests --update
+python3 -B -m tools.package.generated_digests --update --all
+python3 -B -m tools.package.generated_digests --check --full
 python3 -B -m tools.package.generated_digests --update --artefact admin_world_catalog
 ```
 
-`--update` only replaces an artefact's receipt after fresh generation exactly
-matches every committed output. Failed or unavailable artefacts retain their
-previous receipt. Other artefacts can still update; any FAIL returns nonzero.
-The same installed-input flags are available as in the aggregate. Pending
-records (`verified: false`) contain current input/output hashes for inspection,
-not certification, and always refuse release. A changed input with unchanged
-fresh output can safely receive a new receipt; a stale output cannot.
+`--check` hashes recorded inputs, listings, installed identities and committed
+outputs. An unchanged receipt prints `PASS <name> unchanged since verified receipt`
+without generation. Old receipts report `stale-receipt-schema`. `--full` forces
+fresh reproduction and still fails stale receipts even when the regenerated
+bytes match. Committed outputs are compared with their committed bytes (an
+earlier run); install-time deltas without committed bytes are generated twice,
+and a second-run difference fails without writing a receipt.
+
+`--update --all` leaves current receipts alone and byte-verifies only stale ones.
+It writes no receipt on a byte mismatch. Failed/unavailable artefacts retain their
+previous entries; installed-input SKIP reasons remain unchanged, but a SKIP whose
+retained receipt is already stale on repository inputs is a FAIL. An unchanged
+second update leaves the receipt file byte-identical.
+
+Byte-verified records are shared across worktrees under
+`~/.cache/hollow-country/receipts/`. Each filename contains the SHA-256 of the
+canonical complete record (inputs, listings, installed and output hashes, schema
+and contract). Writes use a temporary file, fsync and atomic rename. Consumers
+validate both the key and every current hash; a valid reuse prints `cache-hit`.
+Corrupt entries print `cache-miss reason=corrupt` and regeneration replaces them.
+An unwritable cache prints `cache-unavailable`; byte verification still applies,
+but no reuse is possible. `regenerate_all` populates the same cache. It also reuses a current verified
+receipt, seeding the cache from that complete map without repeating generation.
+
+With `preland --changed`, reproduced bytes with a stale receipt report
+`stale-receipt (lead refresh)`; the lead refreshes once per wave. Full preland
+passes `--full` and retains stale-receipt failures. Its internal
+`--reuse-verified` option allows reuse of results already verified by the earlier
+aggregate, avoiding another reproduction on identical inputs. Standalone
+`--check --full` always regenerates.
 
 The production boundaries are not one generator per similarly named file:
 
