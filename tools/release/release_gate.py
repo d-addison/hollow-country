@@ -338,6 +338,7 @@ def audit(path, *, client=False, startup_only=False, targets=None, entries=None,
     unclassified = counts[0]
     if oversized or unclassified:
         raise Refused(f'R3 incomplete RPT census unclassified={unclassified} oversized={oversized}')
+    emit('R3 census unclassified=0 oversized=0')
     for category, count in totals.items():
         ceiling = targets['rpt_category_ceilings'][str(category)]
         if ceiling is None:
@@ -417,6 +418,7 @@ class ScriptedClient:
         self.error = None
         self.run_id = None
         self.build_hash = None
+        self.server_staged = False
         self.stager = self.campaign.Stager(self.server, self.client_root, self.folder / "server-staging", win=self.win)
 
     def ours(self):
@@ -455,7 +457,16 @@ class ScriptedClient:
         addon = self.folder / self.campaign.TEST_MOD
         self.arguments = self.campaign.client_arguments([self.win(path) for path in paths] + [self.win(addon)],
                                                         self.win(self.profile))
-        self.stager.stage_server_addon(addon)
+        try:
+            self.stager.stage_server_addon(addon, step_script=json.loads(
+                (self.profile / self.campaign.STEP_REL).read_text(encoding='utf-8')))
+        finally:
+            receipt = self.stager.load()
+            self.server_staged = bool(receipt and any(
+                row['root'] == 'server' and row['rel'] == self.campaign.TEST_MOD
+                for row in receipt['created']) and (self.server / self.campaign.TEST_MOD).exists())
+            if self.server_staged:
+                emit('server=candidate+test_addon')
 
     def start(self, profiles, before):
         """Launch the client from a watcher once the fresh server RPT says connect enabled."""
@@ -466,6 +477,7 @@ class ScriptedClient:
     def watch(self, profiles, before):
         deadline = self.clock() + SCRIPTED_READY_SECONDS
         follow = {'path': None, 'offset': 0}
+        joined = False
         try:
             while not self.halt.is_set():
                 fresh = sorted(set(profiles.glob('*.RPT')) - before)
@@ -473,24 +485,42 @@ class ScriptedClient:
                     if follow['path'] != fresh[-1]:
                         follow.update(path=fresh[-1], offset=0)
                     lines, follow['offset'] = self.campaign.tail_lines(follow['path'], follow['offset'])
-                    if any(self.campaign.CONNECT_ENABLED in line for line in lines):
-                        # Record ownership first: a lost interop reply may hide a launch that happened.
-                        self.launched = True
-                        self.host.launch_client(self.win(self.client_root), self.arguments)
-                        emit('scripted client: launched after server connect enabled')
+                    for line in lines:
+                        kick = re.search(r'kicked from server:\s*([0-9]{1,5})\b', line, re.I)
+                        if kick:
+                            raise ClientRefused('client kicked code=' + kick[1])
+                        if self.launched and self.campaign.SERVER_PLAYER_CONNECTED.search(line):
+                            joined = True
+                        if not self.launched and self.campaign.CONNECT_ENABLED in line:
+                            # Ownership and deadline precede interop: launch can take time or lose its reply.
+                            self.launched = True
+                            deadline = self.clock() + self.campaign.CLIENT_JOIN_SECONDS
+                            self.host.launch_client(self.win(self.client_root), self.arguments)
+                            emit('scripted client: launched after server connect enabled')
+                    if joined:
+                        emit('scripted client: joined (non-server GAME LOADED)')
                         return
                 if self.clock() >= deadline:
+                    if self.launched:
+                        raise ClientRefused('client never joined')
                     self.error = 'server connect enabled not seen'
                     return
                 self.halt.wait(self.poll)
-        except Exception as error:  # the thread reports through self.error; never echo raw text
+        except Exception as error:  # Never echo raw player identities or interop text.
             self.error = str(error) if isinstance(error, (Refused, self.campaign.Refused)) else failure_reason(error)
+            # End checkstart's synchronous soak promptly through the shared graceful stop path.
+            # The outer finally verifies both processes and restores the staged bytes.
+            for image in (self.campaign.CLIENT_IMAGE, SERVER_IMAGE):
+                with contextlib.suppress(Exception):
+                    self.host.stop(image)
 
     def require_launched(self):
         if self.thread is not None:
             self.thread.join(timeout=SCRIPTED_JOIN_SECONDS)
         if self.error:
-            raise Refused('scripted client launch failed: ' + self.error)
+            raise ClientRefused(self.error)
+        if self.thread is not None and self.thread.is_alive():
+            raise ClientRefused('client never joined')
         if not self.launched:
             raise Refused('scripted client was never launched')
 
@@ -627,10 +657,14 @@ class NativeSteps:
             raise Refused('boot requires stopped server')
         # Record ownership before launch: an interop failure may hide a successful start.
         self.started = True
-        capture(checkstart.main, ['--bundle', friendcycle.windows_path(bundle), '--start',
-                '--server-root', self.args.server_root, '--profiles', str(self.args.profiles),
-                '--settle-minutes', str(minutes), '--timeout-seconds', str(minutes * 60 + 900)],
-                targets=self.targets, entries=self.entries)
+        try:
+            capture(checkstart.main, ['--bundle', friendcycle.windows_path(bundle), '--start',
+                    '--server-root', self.args.server_root, '--profiles', str(self.args.profiles),
+                    '--settle-minutes', str(minutes), '--timeout-seconds', str(minutes * 60 + 900)],
+                    targets=self.targets, entries=self.entries)
+        finally:
+            if self.scripted is not None and self.scripted.error:
+                raise ClientRefused(self.scripted.error)
         fresh = set(self.args.profiles.glob('*.RPT')) - before
         if len(fresh) != 1:
             raise Refused('fresh server RPT ambiguous or missing')
@@ -774,9 +808,12 @@ class NativeSteps:
         self.client_before = set(self.client_dir.glob('*.RPT'))
         self.install(self.args.bundle)
         if self.scripted is not None:
-            self.scripted.stage_server()
-            self.evidence.update(server='candidate+test_addon', staged_settings='EnableSmokeFixtures',
-                                 test_addon_sha256=self.scripted.build_hash)
+            try:
+                self.scripted.stage_server()
+            finally:
+                if self.scripted.server_staged:
+                    self.evidence.update(server='candidate+test_addon', staged_settings='EnableSmokeFixtures',
+                                         test_addon_sha256=self.scripted.build_hash)
         emit(self.checklist())
         if self.scripted is not None:
             self.scripted.start(self.args.profiles, set(self.args.profiles.glob('*.RPT')))
