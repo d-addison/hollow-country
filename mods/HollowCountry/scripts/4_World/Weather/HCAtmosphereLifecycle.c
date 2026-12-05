@@ -1,7 +1,7 @@
 // HCServer is authored (4_World/Core/HCServer.c); no HCModule registration.
 // Native snapshot: ~/.cache/hollow-country/native-scripts/scripts-1.30.164289/
-// 3_Game/Global/Game.c:932 GetWorldName(out string), :1093 GetMission;
-// 1_Core/proto/EnString.c:171 ToLower; 3_Game/gameplay.c:742 GetWorldData;
+// 3_Game/Global/Game.c:1093 GetMission; 3_Game/gameplay.c:742 GetWorldData;
+// world owner via HCWorldProfile.AtmosphereOwner (3_Game, authored);
 // 1_Core/proto/EnScript.c:94 Class.Cast;
 // 5_Mission/mission/missionBase.c:188 implementation returns the world instance.
 // Native MissionServer.OnInit loads cfgGameplay before core startup:
@@ -17,12 +17,10 @@ modded class HCServer
             Print("[HollowCountry][Atmosphere] not started: qualification gates not admitted (see the Atmosphere reason line above when a gate refused); vanilla weather retained");
             return;
         }
-        string atmosphereWorld;
-        GetGame().GetWorldName(atmosphereWorld);
-        atmosphereWorld.ToLower();
-        if (atmosphereWorld != "chernarusplus")
+        // Map-agnostic B.5: no reviewed atmosphere owner means vanilla weather stays in charge.
+        if (!HCAtmosphereQualification.OwnerReviewed())
         {
-            Print("[HollowCountry][Atmosphere] BLOCKED unsupported map; ChernarusPlus only");
+            Print("[HollowCountry][Atmosphere] not started: reason=world_unreviewed; vanilla weather retained");
             return;
         }
         Mission atmosphereMission = GetGame().GetMission();

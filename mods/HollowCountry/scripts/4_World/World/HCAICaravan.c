@@ -131,9 +131,13 @@ class HCCaravanCorridor
     // Includes the current trip; only oldest terminal receipts can be evicted.
     int MaxTripHistory = 16;
 
+    // Map-agnostic B.2: empty means the legacy map's data and is accepted only there.
+    string WorldName;
     // Read the installed Expansion data in bounded slices. No redistributed
     // road geometry, invented survey hash or native verdict in mission data.
-    string RoadDataPath = "DayZExpansion/AI/Scripts/Data/Roads/ChernarusPlus.roads";
+    // The road pin is per world (HCWorldProfile.RoadFile); the header values
+    // below are the legacy network's and apply only on the legacy map.
+    string RoadDataPath = HCCaravanCorridor.HCRoadPin();
     int RoadMapWidth = 14200;
     int RoadMapHeight = 15500;
     int MaxRoadNodes = 40000;
@@ -145,12 +149,38 @@ class HCCaravanCorridor
     float MaxJourneyMeters = 250;
     int ReturnTimeoutSeconds = 600;
 
+    // Installed Expansion road file for the running world; "" when the world is unknown.
+    static string HCRoadPin()
+    {
+        string roadFile = HCWorldProfile.RoadFile();
+        if (roadFile == "") { return ""; }
+        string pin = "DayZExpansion/AI/Scripts/Data/Roads/";
+        pin += roadFile;
+        return pin;
+    }
+
+    // world_data_mismatch: a named file for another world, or an unnamed file off the legacy map.
+    bool HCWorldMismatch()
+    {
+        if (WorldName == "") { return !HCWorldProfile.IsLegacy(); }
+        return WorldName != HCWorldProfile.WorldName();
+    }
+
     void HCApplyDefaults(string encoded)
     {
         if (!HCJsonFields.Has(encoded, "ReturnTimeoutSeconds")) { ReturnTimeoutSeconds = 600; }
-        if (!HCJsonFields.Has(encoded, "RoadDataPath")) { RoadDataPath = "DayZExpansion/AI/Scripts/Data/Roads/ChernarusPlus.roads"; }
-        if (!HCJsonFields.Has(encoded, "RoadMapWidth")) { RoadMapWidth = 14200; }
-        if (!HCJsonFields.Has(encoded, "RoadMapHeight")) { RoadMapHeight = 15500; }
+        if (!HCJsonFields.Has(encoded, "RoadDataPath")) { RoadDataPath = HCCaravanCorridor.HCRoadPin(); }
+        bool legacyRoads = HCWorldProfile.IsLegacy();
+        if (!HCJsonFields.Has(encoded, "RoadMapWidth"))
+        {
+            RoadMapWidth = 0;
+            if (legacyRoads) { RoadMapWidth = 14200; }
+        }
+        if (!HCJsonFields.Has(encoded, "RoadMapHeight"))
+        {
+            RoadMapHeight = 0;
+            if (legacyRoads) { RoadMapHeight = 15500; }
+        }
         if (!HCJsonFields.Has(encoded, "MaxRoadNodes")) { MaxRoadNodes = 40000; }
         if (!HCJsonFields.Has(encoded, "MaxRoadDegree")) { MaxRoadDegree = 8; }
         if (!HCJsonFields.Has(encoded, "RoadNodesPerWorkUnit")) { RoadNodesPerWorkUnit = 8; }
@@ -161,8 +191,19 @@ class HCCaravanCorridor
     }
     bool HCNetworkValid()
     {
-        if (RoadDataPath != "DayZExpansion/AI/Scripts/Data/Roads/ChernarusPlus.roads") { return false; }
-        if (RoadMapWidth != 14200 || RoadMapHeight != 15500) { return false; }
+        string roadPin = HCCaravanCorridor.HCRoadPin();
+        if (roadPin == "" || RoadDataPath != roadPin) { return false; }
+        if (HCWorldProfile.IsLegacy())
+        {
+            if (RoadMapWidth != 14200 || RoadMapHeight != 15500) { return false; }
+        }
+        else
+        {
+            // Another world's header comes from its generated data, bounded by the loose world edge.
+            float roadLimit = HCWorldProfile.LooseMax();
+            if (RoadMapWidth < 1 || RoadMapHeight < 1) { return false; }
+            if (RoadMapWidth > roadLimit || RoadMapHeight > roadLimit) { return false; }
+        }
         if (MaxRoadNodes < 1 || MaxRoadNodes > 50000 || MaxRoadDegree < 1 || MaxRoadDegree > 16) { return false; }
         if (RoadWorkPerTick < 1 || RoadWorkPerTick > 512 || MaxRouteNodes < 2 || MaxRouteNodes > 256) { return false; }
         if (RoadNodesPerWorkUnit < 1 || RoadNodesPerWorkUnit > 16) { return false; }
@@ -423,7 +464,16 @@ class HCAICaravan
             HCLog(); return;
         }
         Print(HCV2Admission.Line("AICaravan", true, "HC36-WALKING-CORRIDOR", false));
-        string encoded = HCWorldStore.Read("$mission:hollow-country/ai/caravans.json");
+        // Map-agnostic B.3: the corridor is world-bound; another world needs its own file.
+        string caravanPath = HCWorldProfile.MissionData("ai/caravans.json");
+        if (!HCWorldProfile.IsLegacy() && (caravanPath == "" || !FileExist(caravanPath)))
+        {
+            m_State.Refusal = "world_data_missing";
+            m_Status.HCPublish("refused", m_State.Refusal);
+            HCLog();
+            return;
+        }
+        string encoded = HCWorldStore.Read(caravanPath);
         string error;
         bool parsed = false;
         if (encoded.Length() > 0 && encoded.Length() <= 4096)
@@ -431,6 +481,13 @@ class HCAICaravan
             parsed = JsonFileLoader<HCCaravanCorridor>.LoadData(encoded, m_Corridor, error);
         }
         if (parsed && m_Corridor) { m_Corridor.HCApplyDefaults(encoded); }
+        if (parsed && m_Corridor && m_Corridor.HCWorldMismatch())
+        {
+            m_State.Refusal = "world_data_mismatch";
+            m_Status.HCPublish("refused", m_State.Refusal);
+            HCLog();
+            return;
+        }
         if (!parsed || !m_Corridor || !m_Corridor.HCValid() || !m_Corridor.HCNetworkValid())
         {
             m_State.Refusal = "CARAVAN_CONFIG_INVALID";

@@ -1,6 +1,6 @@
 // HC-6 / #150. Bounded 2048-byte config/state, no saved wall-clock baseline.
 // Native scripts-1.30.164289 (root ~/.cache/hollow-country/native-scripts/scripts-1.30.164289):
-// 1_Core/proto/EnSystem.c:397 FileExist; 3_Game/Global/Game.c:934 GetWorldName;
+// 1_Core/proto/EnSystem.c:397 FileExist; world via HCWorldProfile (3_Game, authored);
 // 3_Game/gameplay.c:636 GetGame; 1_Core/proto/EnDebug.c:96 Print.
 // Delegates: HCV2ThreatStore/HCGroupJson/HCGroupIO use EnSystem.c:417,425,443,462
 // OpenFile/ReadFile/CloseFile/FPrint; :525,528,531 MakeDirectory/DeleteFile/CopyFile;
@@ -70,7 +70,9 @@ class HCVisualSeasonIO
 
     static bool HCValid(HCVisualSeasonState state)
     {
-        if (!state || state.Version != 1 || state.WorldName != "chernarusplus") { return false; }
+        if (!state || state.Version != 1) { return false; }
+        string stateWorld = HCWorldProfile.WorldName();
+        if (stateWorld == "" || state.WorldName != stateWorld) { return false; }
         if (state.ElapsedSeconds < 0 || state.ElapsedSeconds > 2000000000) { return false; }
         // A saved remainder may round to 1 in JSON; accept it rather than refusing every later boot.
         return state.RemainderSeconds >= 0 && state.RemainderSeconds <= 1;
@@ -78,9 +80,9 @@ class HCVisualSeasonIO
 
     static HCVisualSeasonState HCLoadState()
     {
-        string world = GetGame().GetWorldName();
-        world.ToLower();
-        if (world != "chernarusplus") { return null; }
+        // Map-agnostic B.5: only a reviewed atmosphere owner keeps a season clock.
+        if (!HCAtmosphereQualification.OwnerReviewed()) { return null; }
+        string world = HCWorldProfile.WorldName();
         if (!HCV2ThreatStore<HCVisualSeasonState>.CanOpen(STATE_PATH)) { return null; }
         HCVisualSeasonState state;
         if (FileExist(STATE_PATH))
@@ -89,12 +91,17 @@ class HCVisualSeasonIO
             string error;
             if (!HCGroupIO.Read(STATE_PATH, LIMIT, image) || !JsonFileLoader<HCVisualSeasonState>.LoadData(image, state, error)) { return null; }
             if (!HCFieldsPresent(image)) { return null; }
+            if (state && state.Version == 1 && state.WorldName != "" && state.WorldName != world)
+            {
+                Print("[HC Plan] HC-6 season=unavailable elapsed=0 clock=server-uptime state=refused reason=world_data_mismatch count=0 runtime=PENDING");
+                return null;
+            }
         }
         else
         {
             state = new HCVisualSeasonState;
             state.Version = 1;
-            state.WorldName = "chernarusplus";
+            state.WorldName = world;
             state.ElapsedSeconds = 0;
             state.RemainderSeconds = 0;
         }

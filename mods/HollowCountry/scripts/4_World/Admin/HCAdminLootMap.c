@@ -1,7 +1,7 @@
 // #168 request 5: request-only, server-owned ground observations. runtime=PENDING.
 // Installed scripts-1.30.164289 API evidence (not runtime qualification):
 // 3_Game/Global/Game.c:923 GetObjectsAtPosition (circle output; NO cursor/cap),
-// :931,934 GetWorld/GetWorldName, :612 ConfigIsExisting, :1120 IsServer;
+// :931 GetWorld (world name via HCWorldProfile), :612 ConfigIsExisting, :1120 IsServer;
 // Global/World.c:82 GetWorldSize; Entities/Object.c:287,467 GetPosition/GetType;
 // Entities/EntityAI.c:885,888 GetHierarchyParent/GetEconomyProfile;
 // CE/CentralEconomy.c:746 GetCEApi, :754 CEItemProfile.GetNominal.
@@ -29,7 +29,7 @@ class HCAdminLootMapLimits
     // Square sub-cell edge for one query. The query circle is its half diagonal,
     // so each tick's native circle (354 m radius) is about an eighth of the former 1000 m one.
     // Named config, not a gameplay range. GetWorldSize() / 500 cells across (31 -> 961 cells on
-    // chernarusplus) must stay <= MaxCells.
+    // the legacy map) must stay <= MaxCells on every world.
     int SubCellM = 500;
     int MaxPositionsPerReply = 128;
     // Row-unit budget per tick. A rejected class costs 1 unit (type string compare
@@ -243,8 +243,8 @@ class HCAdminLootMap
         if (tickMs < 1 || tickMs > m_Limits.MaxTickIntervalMs) { HCFinish("tick_interval_exceeds_job_budget"); return false; }
         m_Document.time = HCGroupClock.Utc();
         if (m_Document.time < 0) { HCFinish("clock_unavailable"); return false; }
-        m_Document.world = GetGame().GetWorldName();
-        m_Document.world.ToLower();
+        // Map-agnostic: the document is labelled with the running world; bounds come from GetWorldSize.
+        m_Document.world = HCWorldProfile.WorldName();
         bool forcePrefix = false;
         if (filter.Length() > 1 && filter.Get(filter.Length() - 1) == "*")
         {
@@ -259,7 +259,7 @@ class HCAdminLootMap
         exactClass = exactClass || GetGame().ConfigIsExisting("CfgMagazines " + filter);
         if (!forcePrefix && exactClass) { m_Document.mode = "exact"; }
         if (!GetCEApi() || !GetGame().GetWorld()) { HCFinish("ce_world_enumeration_unavailable"); return false; }
-        if (m_Document.world != "chernarusplus") { HCFinish("unsupported_map"); return false; }
+        if (m_Document.world == "") { HCFinish("unsupported_map"); return false; }
         m_Size = GetGame().GetWorld().GetWorldSize();
         if (!(m_Size > 0)) { HCFinish("world_bounds_unavailable"); return false; }
         m_Across = HCAdminLootMap.HCCellsAcross(m_Size, m_Limits.SubCellM);
