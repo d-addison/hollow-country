@@ -1,0 +1,5 @@
+{
+  "world": "chernarusplus",
+  "note": "Legacy world: takes no waivers. Any enabled=true ready=false line fails the boot verdict, world_data_missing included (design B.5).",
+  "expected_missing": []
+}

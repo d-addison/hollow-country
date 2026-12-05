@@ -37,6 +37,7 @@ import signal
 import sys
 import time
 
+from tools.package import world as worlds
 from tools.release.host_lock import LockRefused
 from tools.setup.winproc import InteropError
 
@@ -939,7 +940,9 @@ def sha(data):
 class Stager:
     """Stage and restore the test profile. Receipt and byte backups live in the state folder."""
 
-    def __init__(self, server_root, client_root, state=STATE, *, win=default_win, linux=default_linux):
+    def __init__(self, server_root, client_root, state=STATE, *, win=default_win, linux=default_linux, world=None):
+        # world None keeps the legacy pick (a single mission, else dayzOffline.chernarusplus).
+        self.world = world
         self.server = Path(server_root)
         self.mission = None
         self.client_parent = self.server.parent
@@ -970,6 +973,15 @@ class Stager:
 
     def mission_dir(self):
         found = sorted(p for p in (self.server / 'mpmissions').glob('*') if (p / GAMEPLAY).is_file())
+        if self.world is not None:
+            # A named world takes only a mission of that world (the folder suffix names the
+            # world the server loads); several candidates prefer the stock dayzOffline.<world>.
+            found = [p for p in found if p.name.lower().endswith('.' + self.world)]
+            if len(found) != 1:
+                found = [p for p in found if p.name == worlds.mission(self.world)]
+            if len(found) != 1:
+                raise Refused('refused world_mission_missing=' + worlds.mission(self.world))
+            return found[0]
         if len(found) != 1:
             names = [p.name for p in found]
             preferred = [p for p in found if p.name == 'dayzOffline.chernarusplus']
@@ -2011,6 +2023,7 @@ def main(argv=None, *, host=None, out=None):
     parser.add_argument('--changed', metavar='REF', help='targeted: counters of the mods/**/*.c files changed since REF')
     parser.add_argument('--modules', default='', help='targeted: comma-separated modules to drive')
     parser.add_argument('--only-phases', default='', help='targeted: comma-separated phases to drive')
+    worlds.add_world_arg(parser)
     args = parser.parse_args(argv)
     try:
         if not 0 <= args.min_duration_minutes < float('inf'):
@@ -2035,7 +2048,8 @@ def main(argv=None, *, host=None, out=None):
         if args.mode == 'report':
             return command_report(phases, args.state_dir, out)
         server, client = local_roots(args)
-        stager = Stager(server, client, args.state_dir)
+        stager = Stager(server, client, args.state_dir,
+                        **({'world': args.world} if args.world_explicit else {}))
         host = host or WindowsHost()
         if args.mode == 'restore':
             with host_lock('soak_campaign'):
@@ -2044,6 +2058,8 @@ def main(argv=None, *, host=None, out=None):
             return 0
         if client is None:
             raise Refused('the DayZ client install was not found; pass --client-root')
+        if args.world_explicit:
+            stager.mission_dir()  # refuse world_mission_missing before any build or staging
         from tools.testing import test_addon
         script = step_script(selection['phases'] if selection else PHASE_ORDER)
         if args.mode == 'stage':

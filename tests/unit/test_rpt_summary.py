@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from tools.release import rpt_summary as rpt
 
@@ -146,3 +147,85 @@ class ReadinessTimingTests(unittest.TestCase):
         self.assertEqual(self.timing(lines)['pending'], ['Pending'])
         lines.append('12:00:02 [HC Ready] module=Pending enabled=true ready=true')
         self.assertEqual(self.timing(lines)['status'], 'passed')
+
+
+WAIVED = '12:00:01 [HC Ready] module=Ecology enabled=true ready=false reason=world_data_missing runtime=PENDING\n'
+ECOLOGY = frozenset({('Ecology', 'world_data_missing')})
+
+
+class WorldWaiverTests(unittest.TestCase):
+    """Design B.5: a listed (module, world_data_missing|world_unreviewed) passes only off Chernarus."""
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.path = Path(temporary.name) / 'server.RPT'
+        self.path.write_text(MISSION + READY + WAIVED + CONNECT)
+
+    def summary(self, **options):
+        summary = rpt.Summary(self.path, **options)
+        self.addCleanup(summary.close)
+        return summary.scan()
+
+    def printed(self, summary):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            summary.print()
+        return output.getvalue().splitlines()
+
+    def test_listed_waiver_passes_on_enoch_and_is_printed(self):
+        summary = self.summary(world='enoch', waivers=ECOLOGY)
+        self.assertEqual(summary.outcome, 'connect_enabled')
+        lines = self.printed(summary)
+        self.assertEqual(lines[:3], ['outcome=connect_enabled', 'world=enoch expected_missing=1',
+                                     'waived module=Ecology reason=world_data_missing'])
+
+    def test_same_line_fails_without_world_and_on_chernarus(self):
+        for options in ({}, dict(world='chernarusplus', waivers=ECOLOGY), dict(world='enoch')):
+            with self.subTest(options=options):
+                self.assertEqual(self.summary(**options).outcome, 'not_ready')
+
+    def test_unlisted_reason_fails_on_enoch(self):
+        self.path.write_text(MISSION + WAIVED.replace('world_data_missing', 'source_pages') + CONNECT)
+        self.assertEqual(self.summary(world='enoch', waivers=ECOLOGY).outcome, 'not_ready')
+
+    def test_later_ready_true_clears_the_waiver(self):
+        self.path.write_text(MISSION + WAIVED + READY.replace('Events', 'Ecology') + CONNECT)
+        summary = self.summary(world='enoch', waivers=ECOLOGY)
+        self.assertEqual(summary.outcome, 'connect_enabled')
+        self.assertEqual(summary.waived_lines(), [])
+
+    def test_r4_pending_excludes_waived_modules(self):
+        timing = rpt.ReadinessTiming(ECOLOGY)
+        for line in ('12:00:00 ' + rpt.HIVE_FINISHED, READY.strip(), WAIVED.strip()):
+            timing.observe(line)
+        result = timing.result(30)
+        self.assertEqual((result['pending'], result['waived']), ([], ['Ecology']))
+        self.assertNotIn('waived', rpt.ReadinessTiming().result(30))
+
+    def test_cli_without_world_prints_no_world_line(self):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            code = rpt.main([str(self.path)])
+        self.assertEqual(code, 4)
+        self.assertNotIn('world=', output.getvalue())
+        self.assertNotIn('waived', output.getvalue())
+
+    def test_cli_invalid_world_config_refuses_with_input_error(self):
+        from tools.package import world as worlds
+        invalid = worlds.WorldConfigInvalid('enoch', 'detail=missing')
+        with mock.patch.object(worlds, 'load_waivers', side_effect=invalid), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            code = rpt.main([str(self.path), '--world', 'enoch'])
+        self.assertEqual(code, 6)
+        self.assertEqual(output.getvalue(), 'refused world_config_invalid world=enoch detail=missing\n')
+
+    def test_cli_enoch_with_listed_waiver_passes(self):
+        from tools.package import world as worlds
+        with mock.patch.object(worlds, 'load_waivers', return_value=ECOLOGY), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            code = rpt.main([str(self.path), '--world', 'enoch'])
+        self.assertEqual(code, 0)
+        self.assertIn('waived module=Ecology reason=world_data_missing\n', output.getvalue())
+
+    def test_cli_unknown_world_exits_2(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            rpt.main([str(self.path), '--world', 'atlantis'])
+        self.assertEqual(error.exception.code, 2)
