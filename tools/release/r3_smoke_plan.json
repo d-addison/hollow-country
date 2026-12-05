@@ -1386,6 +1386,16 @@
       "steps": "Keep ShelterVariety=true. Fresh world: require pools_gen=2 reason=fresh, variety_wide_pick count>=1 and Shelters ready=true. Repeat the same profile and compare picks. Upgrade an existing world without ShelterPools: require pools_gen=1 reason=missing and identical #380 picks, then restart and verify the saved marker. Salt change selects Gen 2; invalid Gen repairs to Gen 1. Inspect regional_scene_placement_failed and variety_pool_invalid lines. Confirm discovery pins follow shelter names with one client. All native evidence pending.",
       "est_minutes": 5,
       "prerequisites": "Fresh and persisted world profiles; lead native compile to Mission and one-client smoke."
+    },
+    {
+      "module": "World",
+      "feature": "world_profile_resolved",
+      "source": "mods/HollowCountry/scripts/4_World/Core/HCServer.c",
+      "trigger": "Server start resolves the running world through HCWorldProfile and registers the counter once the world name is known.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: timer:1m, code:HCServer.c. Observe World/world_profile_resolved count>0. Registration at count=0 is not evidence. Exercise remains unverified.",
+      "est_minutes": 1,
+      "prerequisites": "Owner module admitted and ready; normal feature conditions must hold."
     }
   ]
 }

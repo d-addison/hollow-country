@@ -2252,6 +2252,13 @@
     "timer:20m",
     "code:HCShelterModule.c"
    ]
+  },
+  "World/world_profile_resolved": {
+   "phase": "join",
+   "how": [
+    "timer:1m",
+    "code:HCServer.c"
+   ]
   }
  }
 }
