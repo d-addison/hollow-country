@@ -1,0 +1,5 @@
+{
+  "world": "sakhal",
+  "note": "Frostline (sakhal) boot waivers (design B.5). Each row is a listed waiver, never acceptance: module, reason (world_data_missing or world_unreviewed) and tracking issue. Phase 2 fills it; Phase 4 shrinks it.",
+  "expected_missing": []
+}

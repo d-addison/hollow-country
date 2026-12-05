@@ -16,10 +16,15 @@ DEFAULT_WORLD = 'chernarusplus'
 
 # None marks a value not yet verified for that world; never guess. Tools that need a
 # None value must refuse rather than fall back to the Chernarus number.
+# archive: the world archive relative to the game or server root; archive_kind 'ebo'
+# is encrypted and must never be read offline (require_plain_archive refuses it).
+# size: world edge in metres, from the areaflags.map header (gridW, gridH, worldX,
+# worldZ, bits); not capped at 16000 (nasdara is 16384).
 WORLDS = {
     'chernarusplus': {
         'mission': 'dayzOffline.chernarusplus',
-        'pbo': 'worlds_chernarusplus.pbo',
+        'archive': 'addons/worlds_chernarusplus.pbo',
+        'archive_kind': 'pbo',
         'wrp': 'ChernarusPlus.wrp',
         'roads': 'ChernarusPlus.roads',
         'size': 15360,
@@ -29,16 +34,41 @@ WORLDS = {
         # Verified by listing the installed server: mpmissions/dayzOffline.enoch/init.c
         # and addons/worlds_enoch.pbo exist (no file was read or copied).
         'mission': 'dayzOffline.enoch',
-        'pbo': 'worlds_enoch.pbo',
-        # Unverified: the WRP path inside worlds_enoch.pbo was not decoded.
+        'archive': 'addons/worlds_enoch.pbo',
+        'archive_kind': 'pbo',
+        # Unverified here: the WRP member path is not pinned by this table yet.
         'wrp': None,
         # Unverified: no enoch road file exists; Expansion generates it at runtime and
         # where Save() lands is unobserved.
         'roads': None,
-        # Unverified: no mapSize in config; comes later from a pinned measurement.
-        'size': None,
+        # Measured from the areaflags.map header (OPRW header agrees: 256 x 50 m).
+        'size': 12800,
         # Our own layout decision (design B.2), not a measurement.
         'data_root': 'worlds/enoch/',
+    },
+    'sakhal': {
+        # Frostline DLC. Verified by listing: dayzOffline.sakhal and an encrypted world EBO.
+        'mission': 'dayzOffline.sakhal',
+        'archive': 'sakhal/addons/worlds_sakhal.ebo',
+        'archive_kind': 'ebo',
+        # Unverified: the WRP lives inside the encrypted EBO.
+        'wrp': None,
+        'roads': None,
+        # Measured from the areaflags.map header.
+        'size': 15360,
+        'data_root': 'worlds/sakhal/',
+    },
+    'nasdara': {
+        # Verified by listing: dayzOffline.nasdara and an encrypted world EBO.
+        'mission': 'dayzOffline.nasdara',
+        'archive': 'nasdara/addons/worlds_nasdara.ebo',
+        'archive_kind': 'ebo',
+        # Unverified: the WRP lives inside the encrypted EBO.
+        'wrp': None,
+        'roads': None,
+        # Measured from the areaflags.map header; larger than 16000.
+        'size': 16384,
+        'data_root': 'worlds/nasdara/',
     },
 }
 
@@ -106,6 +136,19 @@ def require_mission(server_root, name):
     if not init.is_file():
         raise ValueError('refused world_mission_missing=' + mission(name))
     return init.parent
+
+
+def archive_path(root, name):
+    """Path of the world archive (PBO or EBO) under a game or server root."""
+    return Path(root) / world(name)['archive']
+
+
+def require_plain_archive(name):
+    """Refuse world_archive_encrypted before any offline read of an EBO world archive."""
+    entry = world(name)
+    if entry['archive_kind'] != 'pbo':
+        raise ValueError('refused world_archive_encrypted=' + entry['archive'])
+    return entry['archive']
 
 
 def config_path(name, root=None):

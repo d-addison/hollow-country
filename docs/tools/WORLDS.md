@@ -13,18 +13,23 @@ Tools that take it: `tools.release.compile_gate`, `tools.setup.wine_compile_prob
 (stages `dayzOffline.<world>`), `tools.testing.native_server` (run/control),
 `tools.testing.soak_campaign` (mission pick), `tools.release.rpt_summary` and
 `tools.release.checkstart` (boot verdict). The one Chernarus compile gate stays the
-merge gate; `--world enoch` is an extra run, not a replacement.
+merge gate; `--world enoch|sakhal|nasdara` is an extra run, not a replacement.
 
 ## World table (`tools/package/world.py`)
 
-| world | mission | pbo | wrp | roads | size | data_root |
+| world | mission | archive (kind) | wrp | roads | size | data_root |
 |---|---|---|---|---|---|---|
-| chernarusplus | dayzOffline.chernarusplus | worlds_chernarusplus.pbo | ChernarusPlus.wrp | ChernarusPlus.roads | 15360 | (repo root) |
-| enoch | dayzOffline.enoch | worlds_enoch.pbo | None | None | None | worlds/enoch/ |
+| chernarusplus | dayzOffline.chernarusplus | addons/worlds_chernarusplus.pbo (pbo) | ChernarusPlus.wrp | ChernarusPlus.roads | 15360 | (repo root) |
+| enoch (Livonia) | dayzOffline.enoch | addons/worlds_enoch.pbo (pbo) | None | None | 12800 | worlds/enoch/ |
+| sakhal (Frostline) | dayzOffline.sakhal | sakhal/addons/worlds_sakhal.ebo (ebo) | None | None | 15360 | worlds/sakhal/ |
+| nasdara | dayzOffline.nasdara | nasdara/addons/worlds_nasdara.ebo (ebo) | None | None | 16384 | worlds/nasdara/ |
 
 `None` means not yet verified; a tool needing that value must refuse, never fall back
-to the Chernarus number. The enoch mission and PBO names were checked by listing an
-installed server only. The stock mission is never copied into the repo.
+to the Chernarus number. Mission and archive names were checked by listing installs
+only. Sizes come from the `areaflags.map` headers; no world is capped at 16000 m
+(nasdara is 16384). An `ebo` archive is encrypted: any offline reader calls
+`require_plain_archive` and refuses `world_archive_encrypted`. Stock missions are never
+copied into the repo.
 
 ## Boot waivers (`config/worlds/<world>.json`, design B.5)
 
@@ -48,3 +53,4 @@ installed server only. The stock mission is never copied into the repo.
 | `world_mission_missing=dayzOffline.<world>` | no stock `init.c` for the world | compile_gate exit 1, probe/native_server ValueError, soak_campaign exit 2; before any staging |
 | `world_config_invalid world=<w> detail=<d>` | config missing, not JSON, unknown keys, wrong world, bad row, reason not waivable, duplicate, legacy row | rpt_summary exit 6, checkstart exit 9 (`boot_verdict=input_error`), before the install check |
 | `world_mode_unsupported=<w>` | probe fixture/diagnostic modes on a non-legacy world | ValueError |
+| `world_archive_encrypted=<archive>` | an offline read of an `ebo` world archive (sakhal, nasdara) | ValueError |
