@@ -193,8 +193,15 @@ class HCWorldLimits
 
 }
 
+class HCWorldShelterPools
+{
+    int Gen;
+    int Salt;
+}
+
 class HCWorldMeta
 {
+    ref HCWorldShelterPools ShelterPools;
     // Unix UTC seconds; Day() is zero-based, downtime counts.
     int SchemaVersion;
     int Epoch;

@@ -17,6 +17,7 @@ class HCWorldModule : HCModule
     protected bool m_ReadWaiting;
     protected bool m_AdmissionPrinted;
     protected bool m_Dirty;
+    protected bool m_ShelterPoolsFresh;
     protected float m_StepSeconds;
     protected ref HCWorldSaveJob m_SaveJob;
     protected int m_CheckpointGeneration;
@@ -135,6 +136,9 @@ class HCWorldModule : HCModule
         m_Refusal = "";
         m_Data = m_Store.Data();
         m_Data.Escalation.Day = HCWorldClock.Day(m_Data, now);
+        // Store.Fresh clears after a checkpoint; retain the load disposition
+        // until Shelters resolves its marker, including deferred startup.
+        m_ShelterPoolsFresh = m_Store.Fresh();
         m_Dirty = m_Store.Fresh();
         foreach (HCWorldParty restartedParty : m_Data.Parties)
         {
@@ -354,6 +358,32 @@ class HCWorldModule : HCModule
     }
 
     int WorldDay() { return Day(); }
+
+    // Running-world accessor only: absent old markers never invalidate the store.
+    // Dirty publication uses the existing scheduler and staged world snapshot.
+    int HCShelterPoolsGen(int salt)
+    {
+        if (!m_Running || !m_Data || !m_Data.Meta) { return 0; }
+        HCWorldShelterPools marker = m_Data.Meta.ShelterPools;
+        int gen = 1;
+        string reason;
+        if (!marker)
+        {
+            if (m_ShelterPoolsFresh) { gen = 2; reason = "fresh"; }
+            else { reason = "missing"; }
+        }
+        else if (marker.Gen != 1 && marker.Gen != 2) { reason = "repair"; }
+        else if (marker.Salt != salt) { gen = 2; reason = "salt"; }
+        else { return marker.Gen; }
+        ref HCWorldShelterPools replacement = new HCWorldShelterPools;
+        replacement.Gen = gen;
+        replacement.Salt = salt;
+        m_Data.Meta.ShelterPools = replacement;
+        m_Dirty = true;
+        m_SaveJob.HCDirty = true;
+        Print("[HC Shelters] pools_gen=" + gen.ToString() + " reason=" + reason);
+        return gen;
+    }
 
     int Epoch()
     {

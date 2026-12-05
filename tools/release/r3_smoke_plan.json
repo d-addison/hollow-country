@@ -1371,11 +1371,21 @@
       "module": "Shelters",
       "feature": "variety_pick",
       "source": "mods/HollowCountry/scripts/4_World/Travel/HCShelterModule.c",
-      "trigger": "A completed or finally refused shelter selection has pick!=0 or pool count>1.",
+      "trigger": "A placed shelter has a pool count greater than one.",
       "exercise": "server_soak",
       "steps": "Keep ShelterVariety=true. Read [HC Shelters] variety id=... pick=<k>/<n> tried=<t> seed=<epoch> salt=0 and require Shelters/variety_pick count>0. Compare all final picks with a second boot of the same profile; they must match. Boot with ShelterSeedSalt=1 and require changed picks among multi-site pools. Read completed point= lines for discovery. A fresh world.json reshuffles; a DayZ storage-only wipe does not. Native evidence pending.",
       "est_minutes": 5,
       "prerequisites": "Owner module admitted and ready; normal feature conditions must hold."
+    },
+    {
+      "module": "Shelters",
+      "feature": "variety_wide_pick",
+      "source": "mods/HollowCountry/scripts/4_World/Travel/HCShelterModule.c",
+      "trigger": "A shelter selected from Sites finishes placement on a Gen 2 world.",
+      "exercise": "server_soak",
+      "steps": "Keep ShelterVariety=true. Fresh world: require pools_gen=2 reason=fresh, variety_wide_pick count>=1 and Shelters ready=true. Repeat the same profile and compare picks. Upgrade an existing world without ShelterPools: require pools_gen=1 reason=missing and identical #380 picks, then restart and verify the saved marker. Salt change selects Gen 2; invalid Gen repairs to Gen 1. Inspect regional_scene_placement_failed and variety_pool_invalid lines. Confirm discovery pins follow shelter names with one client. All native evidence pending.",
+      "est_minutes": 5,
+      "prerequisites": "Fresh and persisted world profiles; lead native compile to Mission and one-client smoke."
     }
   ]
 }
