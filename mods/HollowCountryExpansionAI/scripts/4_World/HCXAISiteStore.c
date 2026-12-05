@@ -398,8 +398,9 @@ class HCXAISiteStorage : HCXAISiteBase
 
     override void Stop()
     {
-        // Stop's existing synchronous flush writes any outstanding intent. A
-        // restart then adopts without stock, exactly like interruption mid-wait.
+        // Nothing was created yet: revert the pending intent so Stop's synchronous
+        // flush never persists a "seeding" row without a crate (read back as looted).
+        if (m_HCHoldoutSeed) { this.HCHoldoutSeedCancel("stop"); }
         m_HCHoldoutSeed = null;
         m_HCHoldoutSeedMemo = null;
         super.Stop();
@@ -916,7 +917,12 @@ class HCXAISiteStorage : HCXAISiteBase
     }
     override void HCQueueCaches()
     {
-        if (m_CacheSave) { m_CacheSave.HCChanged(); m_CacheSave.HCUrgent = true; }
+        if (!m_CacheSave) { return; }
+        // A faulted job is rearmed the way the old barrier did (HCBusy), so results
+        // queued after a transient write failure still persist.
+        if (m_CacheSave.HCFaulted) { m_CacheSave.HCBusy(); }
+        m_CacheSave.HCChanged();
+        m_CacheSave.HCUrgent = true;
     }
     override void HCQueueOwned()
     {
