@@ -221,8 +221,14 @@ class HCSceneChains
 
     static HCSceneCatalog LoadCatalog()
     {
-        string path = "$mission:hollow-country/events/scene-chains.json";
-        if (!FileExist(path)) { return Defaults(); }
+        // Legacy root on chernarusplus; worlds/<w>/ elsewhere, "" when the world is unknown.
+        string path = HCWorldProfile.MissionData("events/scene-chains.json");
+        if (!FileExist(path))
+        {
+            // Compiled-in defaults are Chernarus review; another world needs its own file.
+            if (!HCWorldProfile.IsLegacy()) { return null; }
+            return Defaults();
+        }
         string text;
         string error;
         HCSceneCatalog catalog;
@@ -236,7 +242,7 @@ class HCSceneChains
     {
         if (!CatalogValid(catalog) || now < 1 || now > 999000000) { return null; }
         HCSceneChainState state = new HCSceneChainState;
-        state.WorldName = "chernarusplus";
+        state.WorldName = HCWorldProfile.WorldName();
         state.LastNow = now;
         state.Catalog = catalog;
         foreach (HCSceneChainDefinition plan : catalog.Chains)
@@ -260,7 +266,7 @@ class HCSceneChains
 
     static bool StateValid(HCSceneChainState state)
     {
-        if (!state || state.Version != 1 || state.WorldName != "chernarusplus" || state.Revision < 0 || state.Revision > 999999999 || state.LastNow < 1 || state.LastNow > 999000000) { return false; }
+        if (!state || state.Version != 1 || state.WorldName != HCWorldProfile.WorldName() || state.Revision < 0 || state.Revision > 999999999 || state.LastNow < 1 || state.LastNow > 999000000) { return false; }
         if (!HCStoryPolicy.HCValid(state)) { return false; }
         if (!CatalogValid(state.Catalog, state.Stories != null) || !state.Chains || state.Chains.Count() != state.Catalog.Chains.Count()) { return false; }
         for (int index = 0; index < state.Chains.Count(); index++)

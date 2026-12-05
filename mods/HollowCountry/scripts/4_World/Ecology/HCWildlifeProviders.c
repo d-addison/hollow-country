@@ -325,7 +325,7 @@ class HCWildlifeProviders
         if (!HCOperatorSettingsRegistry.HCValid("WildlifeProviders.PairCooldownMs", config.PairCooldownMs)) { return false; }
         if (!HCOperatorSettingsRegistry.HCValid("WildlifeProviders.MaxPlayerChecks", config.MaxPlayerChecks)) { return false; }
         if (!HCOperatorSettingsRegistry.HCValid("WildlifeProviders.MinPlayerDistanceM", config.MinPlayerDistanceM)) { return false; }
-        if (config.WorldName != "chernarusplus") { return false; }
+        if (config.WorldName != HCWorldProfile.WorldName()) { return false; }
         // Only the inspected stock red deer body; no arbitrary operator loot class.
         if (config.CarcassClass != "Animal_CervusElaphus") { return false; }
         if (config.Sites.Count() < 1 || config.Sites.Count() > config.MaxCarcasses) { return false; }
@@ -392,9 +392,14 @@ class HCWildlifeProviders
     {
         if (!enabled || FileExist("$profile:HollowCountry/acceptance/wildlife_providers.disable")) { HCStop(); return false; }
         if (m_Running || m_Fault) { return m_Running && !m_Fault; }
-        string text = HCEcologyRuntimeIO.Read("$mission:hollow-country/ecology/HCWildlife-providers.json", 16384);
+        // Legacy root on chernarusplus; worlds/<w>/ elsewhere, "" when the world is unknown.
+        string providerPath = HCWorldProfile.MissionData("ecology/HCWildlife-providers.json");
+        bool legacyWorld = HCWorldProfile.IsLegacy();
+        if (!legacyWorld && (providerPath == "" || !FileExist(providerPath))) { return HCRefuse("world_data_missing"); }
+        string text = HCEcologyRuntimeIO.Read(providerPath, 16384);
         string error;
         if (text == "" || !JsonFileLoader<HCWildlifeProviderConfig>.LoadData(text, m_Config, error)) { return HCRefuse("provider_config_unreadable"); }
+        if (!legacyWorld && m_Config && m_Config.WorldName != HCWorldProfile.WorldName()) { return HCRefuse("world_data_mismatch"); }
         // Explicit false remains distinct from omitted booleans zero-filled by JSON.
         if (!HCJsonFields.Every(text, "Enabled", 1) || !HCJsonFields.Every(text, "CarcassesEnabled", 1) || !HCJsonFields.Every(text, "TargetPairsEnabled", 1)) { return HCRefuse("provider_flags_missing"); }
         if (!HCJsonFields.Has(text, "SeasonalRoutesEnabled") || !HCJsonFields.Has(text, "CluesEnabled") || !HCJsonFields.Has(text, "InteractionObservationEnabled")) { return HCRefuse("ecosystem_flags_missing"); }

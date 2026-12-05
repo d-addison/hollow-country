@@ -44,6 +44,8 @@ class HCWildlifeRoutes
         if (!HCEcologyNative.Authority()) { return -1; }
         Mission mission = GetGame().GetMission();
         if (!mission) { return -1; }
+        // Cast only when HC owns the weather through ChernarusPlusData; other worlds have no HC season.
+        if (HCWorldProfile.AtmosphereOwner() != HCWorldProfile.LEGACY_WORLD) { return -1; }
         ChernarusPlusData data = ChernarusPlusData.Cast(mission.GetWorldData());
         if (!data) { return -1; }
         return data.HCSeasonPhaseCode();

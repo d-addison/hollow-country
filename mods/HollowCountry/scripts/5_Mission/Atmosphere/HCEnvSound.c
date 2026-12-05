@@ -70,8 +70,8 @@ class HCEnvSound
 
     bool Forest(string surface)
     {
-        surface.ToLower();
-        return surface.IndexOf("cp_conifer_") == 0 || surface.IndexOf("cp_broadleaf_") == 0;
+        // Chernarus prefixes live in HCWorldProfile; other worlds have no reviewed forest surfaces yet.
+        return HCWorldProfile.SurfaceIs(surface, "conifer") || HCWorldProfile.SurfaceIs(surface, "broadleaf");
     }
 
     void Update(float timeslice)
