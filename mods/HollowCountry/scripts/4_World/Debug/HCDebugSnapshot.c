@@ -270,8 +270,9 @@ class HCDebugSnapshot
 
     static bool HCPositionValid(vector pos)
     {
-        bool validX = pos[0] >= 0 && pos[0] <= 15360;
-        bool validZ = pos[2] >= 0 && pos[2] <= 15360;
+        float worldSize = HCWorldProfile.Size();
+        bool validX = pos[0] >= 0 && pos[0] <= worldSize;
+        bool validZ = pos[2] >= 0 && pos[2] <= worldSize;
         return validX && validZ;
     }
 

@@ -27,7 +27,7 @@ class HCLODPolicy
     static const int MAX_HEAD = 64;
     static const int MAX_TRACKED = 24;
     static const int MAX_BUDGET = 24;
-    static const float WORLD_SIZE = 15360.0;
+    // Herd bounds come from HCWorldProfile.Size(), which replaced the former WORLD_SIZE constant.
 
     // Unknown (negative) distance never degrades: it stays full AI.
     static int Tier(float distance, float fullRange, float idleRange)
@@ -115,8 +115,9 @@ class HCLODPolicy
 
     static bool ValidHerd(float x, float z, float radius, int headCount, int alive)
     {
-        if (!(x >= 0) || !(x <= HCLODPolicy.WORLD_SIZE)) { return false; }
-        if (!(z >= 0) || !(z <= HCLODPolicy.WORLD_SIZE)) { return false; }
+        float worldSize = HCWorldProfile.Size();
+        if (!(x >= 0) || !(x <= worldSize)) { return false; }
+        if (!(z >= 0) || !(z <= worldSize)) { return false; }
         if (!(radius >= 10) || !(radius <= 200)) { return false; }
         if (headCount < 1 || headCount > HCLODPolicy.MAX_HEAD) { return false; }
         return alive >= 0 && alive <= headCount;

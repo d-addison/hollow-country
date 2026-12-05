@@ -326,7 +326,10 @@ class HCXAISiteBase : Managed
         if (reason != "") { return false; }
         reason = HCXAIQualification.ProviderProblem();
         if (reason != "") { return false; }
-        if (!HCXAIRules.Token(proposalId) || proposalId.Length() > 96 || !HCXAIRules.PositionValid(placePos, 16000) || placePos[0] < 1 || placePos[2] < 1 || placePos[0] > 15950 || placePos[2] > 15950) { reason = "invalid transient id or place anchor"; return false; }
+        // Place anchors stay 50 m inside the loose world bound (15950 on chernarusplus).
+        float looseMax = HCWorldProfile.LooseMax();
+        float placeMax = looseMax - 50;
+        if (!HCXAIRules.Token(proposalId) || proposalId.Length() > 96 || !HCXAIRules.PositionValid(placePos, looseMax) || placePos[0] < 1 || placePos[2] < 1 || placePos[0] > placeMax || placePos[2] > placeMax) { reason = "invalid transient id or place anchor"; return false; }
         foreach (HCXAISiteState existing : m_States)
         {
             if (existing.ProposalId == proposalId) { reason = "duplicate transient proposal"; return false; }

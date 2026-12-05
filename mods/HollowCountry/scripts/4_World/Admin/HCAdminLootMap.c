@@ -28,7 +28,8 @@ class HCAdminLootMapLimits
 {
     // Square sub-cell edge for one query. The query circle is its half diagonal,
     // so each tick's native circle (354 m radius) is about an eighth of the former 1000 m one.
-    // Named config, not a gameplay range. 15360 m / 500 = 31 -> 961 cells <= MaxCells.
+    // Named config, not a gameplay range. GetWorldSize() / 500 cells across (31 -> 961 cells on
+    // chernarusplus) must stay <= MaxCells.
     int SubCellM = 500;
     int MaxPositionsPerReply = 128;
     // Row-unit budget per tick. A rejected class costs 1 unit (type string compare

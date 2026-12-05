@@ -700,7 +700,7 @@ class HCXAISiteSurvey : HCXAISiteStorage
                 m_CacheSamples++;
                 vector point = cached.Waypoints[state.HCCacheCursor];
                 float maxCachedLeg = m_Policy.MaxLegLength * 2 + 32;
-                if (!HCXAIRules.PositionValid(point, 16000)) { cacheProblem = "waypoint_bounds"; }
+                if (!HCXAIRules.PositionValid(point, HCWorldProfile.LooseMax())) { cacheProblem = "waypoint_bounds"; }
                 else if (state.HCCacheCursor > 0 && vector.DistanceSq(cached.Waypoints[state.HCCacheCursor - 1], point) > maxCachedLeg * maxCachedLeg) { cacheProblem = "waypoint_leg"; }
                 else if (state.HCCacheCursor == cached.Waypoints.Count() - 1 && !cached.OpenRoute && state.Site.Behaviour == "LOOP" && vector.DistanceSq(point, cached.Waypoints[0]) > maxCachedLeg * maxCachedLeg) { cacheProblem = "closing_leg"; }
                 else
