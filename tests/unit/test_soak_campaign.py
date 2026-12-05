@@ -461,6 +461,20 @@ class StagerTests(Tmp):
         self.stager.restore(log=lambda line: None)
         self.assertEqual(self.snapshot(), self.original)
 
+    def test_r3_step_file_restores_existing_bytes_after_failure(self):
+        step = self.server / 'profiles' / camp.STEP_REL
+        step.parent.mkdir(parents=True, exist_ok=True)
+        step.write_bytes(b'prior step\r\n')
+        before = self.snapshot()
+        try:
+            self.stager.stage_server_addon(self.addon, step_script={'steps': []})
+            self.assertEqual(json.loads(step.read_bytes()), {'steps': []})
+            raise RuntimeError('simulated failure')
+        except RuntimeError:
+            self.stager.restore(log=lambda _: None)
+        self.stager.restore(log=lambda _: None)
+        self.assertEqual(self.snapshot(), before)
+
     def test_r3_settings_refused_before_any_staging(self):
         settings = self.server / 'profiles/HollowCountry/settings.json'
         for raw in (None, b'[]', b'null', b'42', b'"text"', b'{invalid'):

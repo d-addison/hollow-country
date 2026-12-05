@@ -122,20 +122,39 @@ gate's own. A watcher launches one real client through the BattlEye launcher
 the fresh soak RPT says `Player connect enabled`. The client loads the
 candidate's mods from the server root, the Workshop dependencies by id (the
 campaign's dependency parity check refuses a mismatch before anything starts)
-and the test addon last; the server runs the installed candidate unchanged and
-never loads the test addon. The client RPT is read from the staged profile.
+and the test addon last. `ScriptedClient.stage_server` reuses the campaign's
+receipt-backed `Stager.stage_server_addon` to add the same addon beside the
+candidate's PBOs and keys, append it to the server mod line, enable smoke fixtures,
+and write the step file to `profiles/HollowCountry/acceptance/client_driver.json`
+for the server driver. The gate log prints `server=candidate+test_addon`; the
+verdict records the same server value. The client RPT is read from the staged profile.
+The join watcher requires `-> GAME LOADED` for a non-server identity, using the
+campaign's `SERVER_PLAYER_CONNECTED` rule. Six minutes after client launch starts,
+missing proof refuses with `client never joined`; a kick refuses with
+`client kicked code=<code>` without names or raw log text. Both paths gracefully
+stop the processes and restore instead of waiting through the full soak.
 The scripted client opens the M map (map and group controls), the inventory and
 the admin window, then walks on foot from outside into one AI site activation
 radius and one published mission zone, in, out and in again until the server's
 own radius receipt arrives (docs/tools/AUTOPLAYER.md). It stays connected
 through activity validation. Cleanup closes the client first (the campaign's
 graceful CloseMainWindow path), confirms `DayZ_BE.exe` and `DayZ_x64.exe` are
-gone, removes the folder, then stops the server. A client that cannot be
+gone, then stops the server and restores the server staging before removing the
+marked folder. Restore returns edited files (including `start-server.bat` and any
+prior step file) to their original bytes and removes created files. Failed removal
+reports `restore incomplete path=<rel>` and keeps the receipt for a retry. A client that cannot be
 confirmed gone leaves the folder in place and fails the verdict. The verdict
 records `client_mode` and `client` (`scripted client`). Pass `--client-root`
 for a client install the campaign cannot discover. The test addon is built from
 the checkout running the gate; it is never part of the bundle. The two-step
 route takes up to 55 minutes, so give the client step `--client-timeout 3600`.
+The scripted upgrade uses `NativeSteps.baseline_world` before installing the
+previous bundle, moving `storage_1` and the HC profile aside. For R3 evidence,
+look for the client's `-> GAME LOADED`, `[HC Driver]` step receipts,
+`scripted client: joined (non-server GAME LOADED)`, `server=candidate+test_addon`,
+`soak_duration_seconds=<measured seconds>` and `R3 census unclassified=0 oversized=0`.
+RPT fractional fields are integer milliseconds (`.55` precedes `.454`); the census
+treats only `items loaded. (0 failed)` as noise, retaining nonzero failures.
 
 `--client-mode human` keeps the one-tester path below (`--client-profiles`
 belongs to it).

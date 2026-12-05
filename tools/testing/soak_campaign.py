@@ -87,6 +87,7 @@ FRESH_WORLD_SKIP = frozenset(
     for suffix in (('', '.tmp', '.bak') if path.endswith('.json') else ('',)))
 # Receipt rows are only ever removed or restored for these names; a tampered receipt is refused.
 CREATED_ALLOWED = {('server', PROFILE_COPY), ('server', TEST_MOD), ('server', CFG_COPY), ('server', BAT_COPY),
+                   ('server', 'profiles/' + STEP_REL), ('server', 'profiles/HollowCountry/acceptance'),
                    ('client', CLIENT_PROFILE), ('mission', GEAR_REL), ('mission', 'storage_' + INSTANCE_ID),
                    ('mission', 'storage_0')}
 # The 2026-11-23 test boot (instance 99) also left an empty storage_0/communityframework folder; it is
@@ -108,7 +109,7 @@ UNREADABLE_POLLS = 20
 PROCESS_APPEAR_SECONDS = 180
 APPEAR_POLL_SECONDS = 5
 EDITED_ALLOWED = {('server', 'start-server.bat'), ('mission', GAMEPLAY),
-                  ('server', 'profiles/HollowCountry/settings.json')}
+                  ('server', 'profiles/HollowCountry/settings.json'), ('server', 'profiles/' + STEP_REL)}
 CONNECT_ENABLED = 'Player connect enabled'
 # A script error before connect enabled means the soak can only fail; the shipped gate never compiles the test
 # addon, so its compile errors first show here (2026-11-23 soak 178: Unknown operator '%' in the test addon,
@@ -1080,7 +1081,7 @@ class Stager:
         step.write_text(json.dumps(step_script, indent=1) + '\n', encoding='utf-8')
         return self.summary()
 
-    def stage_server_addon(self, addon_dir):
+    def stage_server_addon(self, addon_dir, *, step_script=None):
         """R3: append the signed test addon and enable smoke fixtures, with byte backups."""
         if self.load() is not None:
             raise Refused('a staged test profile exists; run restore first')
@@ -1088,7 +1089,11 @@ class Stager:
         # Validate every collision before recording or creating any installed file.
         for rel in (TEST_MOD, BAT_COPY):
             if (self.server / rel).exists() or (self.server / rel).is_symlink():
-                raise Refused(rel + ' exists and is not ours; move it away first')
+                raise Refused(('test addon folder' if rel == TEST_MOD else rel) + ' exists and is not ours; move it away first')
+        if step_script is not None:
+            step = self.server / 'profiles' / STEP_REL
+            if step.is_symlink() or step.parent.is_symlink() or (step.exists() and not step.is_file()):
+                raise Refused('server driver step file is not a regular file')
         settings_rel = 'profiles/HollowCountry/settings.json'
         settings = self.server / settings_rel
         if not settings.is_file():
@@ -1102,6 +1107,16 @@ class Stager:
         shutil.copytree(addon_dir, self._created('server', TEST_MOD, True))
         self._edit('server', 'start-server.bat', lambda raw: bat)
         self._edit('server', settings_rel, lambda raw: staged_settings)
+        if step_script is not None:
+            rel = 'profiles/' + STEP_REL
+            data = (json.dumps(step_script, indent=1) + '\n').encode('utf-8')
+            parent = 'profiles/HollowCountry/acceptance'
+            if not (self.server / parent).exists():
+                self._created('server', parent, True).mkdir()
+            if (self.server / rel).exists():
+                self._edit('server', rel, lambda raw: data)
+            else:
+                self._write_new('server', rel, data)
 
     def summary(self):
         rows = [('server', 'profile folders copied to ' + PROFILE_COPY + ' (smoke fixtures, cellar marker, initial-spawn marker)'),

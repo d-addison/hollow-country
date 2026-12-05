@@ -365,6 +365,33 @@ class ReleaseGateTests(unittest.TestCase):
         with patch.object(gate, 'emit'), self.assertRaisesRegex(gate.Refused, 'six distinct'):
             steps.client()
 
+    def test_boot_preserves_join_refusal_from_early_soak_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            steps = gate.NativeSteps(self.args(profiles=Path(tmp), server_root='synthetic'))
+            steps.scripted = SimpleNamespace(error=None)
+
+            def early_exit(*args, **kwargs):
+                steps.scripted.error = 'client never joined'
+                raise gate.Refused('RPT boot/error/readiness check failed')
+
+            with patch.object(gate.winproc, 'process_state', return_value='gone'), \
+                    patch.object(gate.friendcycle, 'windows_path', return_value='synthetic'), \
+                    patch.object(gate, 'capture', side_effect=early_exit), \
+                    self.assertRaisesRegex(gate.ClientRefused, '^client never joined$'):
+                steps.boot(Path('bundle'), 30)
+            self.assertTrue(steps.started)  # outer finally still owns graceful cleanup
+
+    def test_partial_server_stage_retains_verdict_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            steps = gate.NativeSteps(self.args(client_mode='scripted', bundle=Path('bundle')))
+            steps.scripted = Mock(profile=root, server_staged=True, build_hash='b' * 64)
+            steps.scripted.stage_server.side_effect = gate.Refused('simulated staging failure')
+            with patch.object(steps, 'install'), \
+                    self.assertRaisesRegex(gate.Refused, 'simulated staging failure'):
+                steps.soak()
+            self.assertEqual(steps.evidence['server'], 'candidate+test_addon')
+
     def test_failed_graceful_stop_never_escalates(self):
         steps = gate.NativeSteps(self.args())
         steps.started = True
@@ -647,6 +674,8 @@ class ScriptedClientTests(unittest.TestCase):
         self.host.state.return_value = 'gone'
         self.campaign = SimpleNamespace(
             Stager=__import__('tools.testing.soak_campaign', fromlist=['Stager']).Stager,
+            SERVER_PLAYER_CONNECTED=__import__('tools.testing.soak_campaign', fromlist=['SERVER_PLAYER_CONNECTED']).SERVER_PLAYER_CONNECTED,
+            CLIENT_JOIN_SECONDS=360,
             TEST_MOD='@HollowCountryTest', STEP_REL='HollowCountry/acceptance/client_driver.json',
             CONNECT_ENABLED='Player connect enabled', LAUNCHER_IMAGE='DayZ_BE.exe', CLIENT_IMAGE='DayZ_x64.exe',
             Refused=type('SoakRefused', (ValueError,), {}),
@@ -693,7 +722,14 @@ class ScriptedClientTests(unittest.TestCase):
             self.client.stage()  # marker + receipt: restore before staging again
             self.assertEqual((self.server / 'start-server.bat').read_bytes(), before[Path('start-server.bat')])
             self.client.stage_server()
-            self.client.restore()
+            server_step = self.server / 'profiles' / self.campaign.STEP_REL
+            self.assertEqual(server_step.read_bytes(),
+                             (self.client.profile / self.campaign.STEP_REL).read_bytes())
+            try:
+                raise KeyboardInterrupt()
+            except KeyboardInterrupt:
+                self.client.restore()
+            self.client.restore()  # idempotent after interrupted run
         after = {p.relative_to(self.server): p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
         self.assertEqual(before, after)
         self.assertEqual(self.campaign.require_dependency_parity.call_count, 2)
@@ -718,12 +754,39 @@ class ScriptedClientTests(unittest.TestCase):
         self.host.launch_client.assert_not_called()
         self.assertEqual(self.client.error, 'server connect enabled not seen')
         self.client.error = None
-        fresh.write_text('Player connect enabled')
+        fresh.write_text('Player connect enabled\nServer: SetClientState dpid=1 id=synthetic name=Test MISSION RECEIVED -> GAME LOADED')
         with patch.object(gate, 'emit'):
             self.client.watch(self.profiles, before)
         self.host.launch_client.assert_called_once()
         self.assertTrue(self.client.launched)
         self.client.require_launched()
+
+    def test_join_deadline_ignores_server_identity_and_unauthenticated_clients(self):
+        for state in ('name=__SERVER__ MISSION RECEIVED -> GAME LOADED',
+                      'name=Test CREATED -> CONNECTED'):
+            with self.subTest(state=state):
+                self.client.launched = False
+                self.client.error = None
+                self.host.reset_mock()
+                fresh = self.profiles / 'fresh.RPT'
+                fresh.write_text('Player connect enabled\nServer: SetClientState dpid=1 id=synthetic ' + state)
+                now = [0]
+                self.client.clock = lambda: now[0]
+                self.client.halt = Mock(is_set=Mock(return_value=False))
+                self.client.halt.wait.side_effect = lambda _: now.__setitem__(0, now[0] + 5)
+                with patch.object(gate, 'emit'):
+                    self.client.watch(self.profiles, set())
+                self.assertEqual(now[0], 360)
+                self.assertEqual(self.client.error, 'client never joined')
+                self.assertEqual(self.host.stop.call_args_list,
+                                 [call('DayZ_x64.exe'), call(gate.SERVER_IMAGE)])
+                with self.assertRaisesRegex(gate.ClientRefused, '^client never joined$'):
+                    self.client.require_launched()
+
+    def test_watch_kick_refuses_with_only_code(self):
+        (self.profiles / 'fresh.RPT').write_text('Player Secret kicked from server: 119 (private path)')
+        self.client.watch(self.profiles, set())
+        self.assertEqual(self.client.error, 'client kicked code=119')
 
     def test_stop_closes_the_client_then_restores(self):
         with patch.object(gate, 'emit'):
@@ -746,7 +809,7 @@ class ScriptedClientTests(unittest.TestCase):
 
     def test_launch_failure_is_reported_without_raw_text(self):
         self.client.error = 'server connect enabled not seen'
-        with self.assertRaisesRegex(gate.Refused, 'launch failed: server connect enabled not seen'):
+        with self.assertRaisesRegex(gate.Refused, 'server connect enabled not seen'):
             self.client.require_launched()
         self.client.error = None
         with self.assertRaisesRegex(gate.Refused, 'never launched'):
