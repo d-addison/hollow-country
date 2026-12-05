@@ -145,6 +145,10 @@ class HCXAISiteBase : Managed
     protected int m_RunStage;
     protected string m_HCTickHeavy;
     protected int m_HCTickHeavyTicks;
+    protected int m_HCSiteLabelTicks;
+    protected bool m_HCSurveyPathDeferred;
+    // Bundle 224 measured native_path at 6 ms; provisional until the R3 soak.
+    static const float HCX_SURVEY_PATH_HEAVY_MS = 6;
     protected int m_WaitStage;
     protected ref HCXAISiteAdmission m_WaitAdmission;
     protected int m_TransientCursor;
@@ -165,7 +169,19 @@ class HCXAISiteBase : Managed
     }
     protected void HCSiteStageCost(string stage, int began)
     {
-        int elapsed = TickCount(began);
+        int elapsed = Math.Max(0, TickCount(began));
+        this.HCSiteLabelCost(stage, elapsed);
+    }
+    // Parent spans subtract already labelled children; raw ticks: 10000 = 1 ms.
+    protected void HCSiteSpanCost(string stage, int began, int labelledBefore)
+    {
+        int elapsed = Math.Max(0, TickCount(began));
+        int children = Math.Max(0, m_HCSiteLabelTicks - labelledBefore);
+        this.HCSiteLabelCost(stage, Math.Max(0, elapsed - children));
+    }
+    protected void HCSiteLabelCost(string stage, int elapsed)
+    {
+        m_HCSiteLabelTicks += elapsed;
         // The heaviest label is tracked for every stage (the int compare runs first, so the prefix
         // string is built only when a stage beats the current heaviest): a >= 4 ms tick made of
         // smaller stages still names its slowest stage. Peaks and prints stay above the threshold.
@@ -308,6 +324,7 @@ class HCXAISiteBase : Managed
     protected HCXAISiteState HCSurveyState(HCXAISite site) { return null; }
     protected HCXAISiteState HCNearbySurveyState() { return null; }
     protected void HCStepSurvey() {  }
+    protected void HCStepSurveyBody() {  }
     protected bool HCStepRouteUpgrade() { return false; }
     protected void HCClearRouteUpgrade() {  }
     protected void HCApplyRouteUpgrade(HCXAISiteState state) {  }
@@ -595,6 +612,8 @@ class HCXAISiteBase : Managed
         if (!GetGame() || !GetGame().IsServer()) { return; }
         m_HCTickHeavy = "";
         m_HCTickHeavyTicks = 0;
+        m_HCSiteLabelTicks = 0;
+        m_HCSurveyPathDeferred = false;
         m_Ticks++;
         if (!m_OwnedSaved && m_Ticks % 60 == 0) { this.HCQueueOwned(); }
         int saveBegan = TickCount(0);
@@ -864,6 +883,7 @@ class HCXAISiteBase : Managed
     protected HCXAIRouteRow RouteRow(string siteId) { return null; }
     protected void StepQualify() {  }
     protected void QualifyStep(HCXAISiteState state, bool cacheOnly = false) {  }
+    protected void HCQualifySurveyStep(HCXAISiteState state, bool cacheOnly) {  }
     protected void HCFinishPath(HCXAISiteState state) {  }
     protected vector NavSample(vector wanted, float radius, PGFilter filter) { return vector.Zero; }
     protected vector GroundSample(vector probe, float radius) { return vector.Zero; }

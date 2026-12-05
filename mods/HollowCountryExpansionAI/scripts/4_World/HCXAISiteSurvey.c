@@ -144,6 +144,13 @@ class HCXAISiteSurvey : HCXAISiteStorage
     }
     override protected void HCStepSurvey()
     {
+        int began = TickCount(0);
+        int labelledBefore = m_HCSiteLabelTicks;
+        this.HCStepSurveyBody();
+        this.HCSiteSpanCost("sites_unlabelled", began, labelledBefore);
+    }
+    override protected void HCStepSurveyBody()
+    {
         if (m_SurveyCursor >= m_Policy.Sites.Count()) { return; }
         if (!this.HCTakeSiteUnits(64)) { return; }
         int nowMs = GetGame().GetTime();
@@ -155,7 +162,9 @@ class HCXAISiteSurvey : HCXAISiteStorage
         }
         if (!this.HCSurveyReady()) { return; }
         m_SurveyWork.HCReset(64, Math.Min(HCPerfConfig.HCGet().SliceMs, 2));
+        int nearbyBegan = TickCount(0);
         HCXAISiteState nearby = this.HCNearbySurveyState();
+        this.HCSiteStageCost("survey_nearby", nearbyBegan);
         while (m_SurveyCursor < m_Policy.Sites.Count() && m_SurveyWork.HCContinue())
         {
             HCXAISiteState state = nearby;
@@ -173,10 +182,17 @@ class HCXAISiteSurvey : HCXAISiteStorage
                 state.Reason = "checkpoint encounters disabled";
                 continue;
             }
-            if (!state.Bound) { this.Bind(state); continue; }
+            if (!state.Bound)
+            {
+                int bindBegan = TickCount(0);
+                int bindLabels = m_HCSiteLabelTicks;
+                this.Bind(state);
+                this.HCSiteSpanCost("survey_bind", bindBegan, bindLabels);
+                continue;
+            }
             int calls = state.PathCalls;
             this.QualifyStep(state);
-            if (state.PathCalls > calls) { break; }
+            if (state.PathCalls > calls || m_HCSurveyPathDeferred) { break; }
         }
         if (m_SurveyCursor >= m_Policy.Sites.Count())
         {
@@ -423,7 +439,7 @@ class HCXAISiteSurvey : HCXAISiteStorage
                 this.HCQueueRouteUpgrade(activeId);
                 return true;
             }
-            if (m_UpgradeShadow.PathCalls > calls || m_RingPathTick == m_Ticks) { break; }
+            if (m_UpgradeShadow.PathCalls > calls || m_RingPathTick == m_Ticks || m_HCSurveyPathDeferred) { break; }
         }
         if (!m_UpgradeShadow.Qualified && !m_UpgradeShadow.Failed) { return true; }
         HCXAISiteState completedLive = this.HCUpgradeLive(activeId);
@@ -624,7 +640,7 @@ class HCXAISiteSurvey : HCXAISiteStorage
             int callsBefore = state.PathCalls;
             this.QualifyStep(state);
             work++;
-            if (state.PathCalls > callsBefore) { return; }
+            if (state.PathCalls > callsBefore || m_HCSurveyPathDeferred) { return; }
         }
         if (m_Cursor < m_States.Count()) { return; }
         int qualified = 0;
@@ -638,6 +654,14 @@ class HCXAISiteSurvey : HCXAISiteStorage
         m_Cursor = 0;
     }
     override protected void QualifyStep(HCXAISiteState state, bool cacheOnly = false)
+    {
+        if (m_HCSurveyPathDeferred) { return; }
+        int began = TickCount(0);
+        int labelledBefore = m_HCSiteLabelTicks;
+        this.HCQualifySurveyStep(state, cacheOnly);
+        this.HCSiteSpanCost("survey_qualify_tail", began, labelledBefore);
+    }
+    override protected void HCQualifySurveyStep(HCXAISiteState state, bool cacheOnly)
     {
         if (cacheOnly && (state.Qualified || !state.HCCachedRoute || state.HCPathReady)) { this.HCCacheVerdict(state.Site.Id, state.Cached); return; }
         if (state.HCPathReady) { this.HCFinishPath(state); return; }
@@ -662,6 +686,9 @@ class HCXAISiteSurvey : HCXAISiteStorage
         {
             state.HCCachedRoute = this.RouteRow(state.Site.Id);
             state.HCRouteCacheChecked = true;
+            // Cache resolution is its own visit: a later path admission refusal
+            // must leave every survey field untouched.
+            return;
         }
         HCXAIRouteRow cached = state.HCCachedRoute;
         if (cached)
@@ -839,7 +866,12 @@ class HCXAISiteSurvey : HCXAISiteStorage
             }
             passed.Waypoints.Copy(state.PatrolPoints);
             if (m_PolicySiteIds.Contains(state.Site.Id) && !m_RouteResults.Contains(state.Site.Id)) { m_Requalified++; }
-            if (m_RouteValidity != "") { this.Remember(passed); }
+            if (m_RouteValidity != "")
+            {
+                int rememberBegan = TickCount(0);
+                this.Remember(passed);
+                this.HCSiteStageCost("survey_remember", rememberBegan);
+            }
             int legs = state.Kept - 1;
             if (state.Closed) { legs++; }
             string sampling = "navmesh";
@@ -858,6 +890,12 @@ class HCXAISiteSurvey : HCXAISiteStorage
         vector legFrom = state.PatrolPoints[state.PatrolPoints.Count() - 1];
         vector legTo = state.Sampled[(state.Leg + 1) % authoredCount];
         if (closing) { legTo = state.PatrolPoints[0]; }
+        if (state == m_UpgradeShadow && m_RingPathTick == m_Ticks) { return; }
+        if (!HCWorkBudget.HCHeavyAdmit("hcx_survey_path", HCX_SURVEY_PATH_HEAVY_MS))
+        {
+            m_HCSurveyPathDeferred = true;
+            return;
+        }
         if (state.ChainSteps == 0)
         {
             state.ChainFrom = legFrom;
@@ -866,7 +904,6 @@ class HCXAISiteSurvey : HCXAISiteStorage
             state.ClosestGap = vector.Distance(legFrom, legTo);
             state.AttemptPoints.Clear();
         }
-        if (state == m_UpgradeShadow && m_RingPathTick == m_Ticks) { return; }
         if (state == m_UpgradeShadow) { m_UpgradePathTick = m_Ticks; }
         state.HCPath.Clear();
         int nativeBegan = TickCount(0);
@@ -1000,6 +1037,7 @@ class HCXAISiteSurvey : HCXAISiteStorage
     override protected void HCOutdoorStep(HCXAISiteState state)
     {
         int outdoorBegan = TickCount(0);
+        int outdoorLabels = m_HCSiteLabelTicks;
         int index = state.Sampled.Count();
         vector wanted = state.Points[index];
         vector found = vector.Zero;
@@ -1039,14 +1077,14 @@ class HCXAISiteSurvey : HCXAISiteStorage
             found = this.NavSample(wanted, 12, m_Filter);
             if (found == vector.Zero)
             {
-                this.HCSiteStageCost("outdoor_sample", outdoorBegan);
+                this.HCSiteSpanCost("outdoor_sample", outdoorBegan, outdoorLabels);
                 this.Refuse(state, HCXAISiteRules.LegProblem(false, false, 0, 0, 0, 0));
                 return;
             }
             pointDone = true;
             state.IndoorFallback++;
         }
-        this.HCSiteStageCost("outdoor_sample", outdoorBegan);
+        this.HCSiteSpanCost("outdoor_sample", outdoorBegan, outdoorLabels);
         if (!pointDone) { return; }
         state.HCOutdoorProbe = 0;
         state.HCOutdoorBest = vector.Zero;
@@ -1065,7 +1103,12 @@ class HCXAISiteSurvey : HCXAISiteStorage
         failed.Qualified = false;
         failed.ValidityKey = m_RouteValidity;
         failed.Reason = text;
-        if (m_RouteValidity != "") { this.Remember(failed); }
+        if (m_RouteValidity != "")
+        {
+            int rememberBegan = TickCount(0);
+            this.Remember(failed);
+            this.HCSiteStageCost("survey_remember", rememberBegan);
+        }
         Print("[HC Expansion AI] site " + state.Site.Id + " route refused: " + text);
     }
     override protected void HCReusedRoute(HCXAISiteState state)

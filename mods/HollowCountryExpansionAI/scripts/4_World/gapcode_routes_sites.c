@@ -92,7 +92,10 @@ modded class HCXAISiteDirector
     }
     override protected bool HCSurveyReady()
     {
-        return !m_GapcodeRoutes || !m_GapcodeRoutes.HCNeedsWork();
+        int began = TickCount(0);
+        bool ready = !m_GapcodeRoutes || !m_GapcodeRoutes.HCNeedsWork();
+        this.HCSiteStageCost("survey_ready", began);
+        return ready;
     }
     override protected void Bind(HCXAISiteState state)
     {
