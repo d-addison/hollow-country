@@ -2244,6 +2244,14 @@
     "timer:20m",
     "code:HCShelterModule.c"
    ]
+  },
+  "Shelters/variety_wide_pick": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCShelterModule.c"
+   ]
   }
  }
 }

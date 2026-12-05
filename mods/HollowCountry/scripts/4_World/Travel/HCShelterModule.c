@@ -92,6 +92,9 @@ class HCShelterModule : HCModule
     protected bool m_VarietyEnabled;
     protected int m_VarietySalt;
     protected int m_VarietyEpoch;
+    protected int m_PoolsGen;
+    protected int m_UseCursor;
+    protected bool m_WorldExpected;
     protected bool m_PlacementStarted;
     protected bool m_CandidateSurveyReported;
     protected int m_RegionalCursor;
@@ -108,7 +111,7 @@ class HCShelterModule : HCModule
     // Each side retains the same finite yard envelope and per-grant substeps.
     static const int HC_REGIONAL_LAYOUTS_PER_SIDE = 35;
     static const int HC_REGIONAL_LAYOUTS = 140;
-    protected ref HCShelterRegionalScene m_RegionalScene;
+    protected ref HCShelterRegionalSite m_RegionalScene;
     // One retained regional transaction: resolve/layout, one prop substep, or one
     // pathgraph update per SHELTER admission. Publish the anchor only at end.
     protected ref HCShelterEntry m_RegionalJobEntry;
@@ -215,6 +218,8 @@ class HCShelterModule : HCModule
 
     override void RegisterUses()
     {
+        HCModuleReadiness.HCRegisterUse("Shelters", "variety_pick");
+        HCModuleReadiness.HCRegisterUse("Shelters", "variety_wide_pick");
         HCModuleReadiness.HCRegisterUse("Shelters", "shelter_placed");
         HCModuleReadiness.HCRegisterUse("Shelters", "pathgraph_refresh");
     }
@@ -262,6 +267,9 @@ class HCShelterModule : HCModule
         {
             HCRegionalMeasuredStep();
             if (m_StepKind == "idle") { break; }
+            // Normal module ticks admit at most one configured WorkUnits
+            // grant. Only the shared startup pump may spend a bounded slice.
+            if (!HCStartupPump.HCInSlice()) { break; }
         }
         int sliceTicks = TickCount(sliceStart);
         m_StepTicks++;
@@ -317,8 +325,10 @@ class HCShelterModule : HCModule
         m_Started = true;
         m_PlacementStarted = false;
         m_VarietyEpoch = 0;
+        m_PoolsGen = 0;
+        m_UseCursor = 0;
         Print(HCV2Admission.Line("Shelters", true, "EXP-T5", HCV2Gates.Qualified("EXP-T5")));
-        HCModuleReadiness.HCRegisterUse("Shelters", "variety_pick");
+        m_WorldExpected = settings.EnableWorld;
         m_VarietyEnabled = settings.ShelterVariety;
         m_VarietySalt = settings.ShelterSeedSalt;
     }
@@ -326,11 +336,34 @@ class HCShelterModule : HCModule
     override void OnAllModulesStarted()
     {
         if (!m_Started || m_PlacementStarted) { return; }
-        m_PlacementStarted = true;
         // HCServer calls this after every OnStart and before readiness capture.
-        // Read the persisted epoch once; an unavailable world stays candidate zero.
+        // Wait for the authoritative world load before resolving the marker or picks.
         HCWorldModule world = HCWorldModule.Get();
-        if (world) { m_VarietyEpoch = world.Epoch(); }
+        if (!world && m_WorldExpected)
+        {
+            // Same deferred-load seam as World.HCRetryRead; do not run the
+            // synchronous legacy startup layouts from the gameplay tick.
+            GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(this.OnAllModulesStarted, 1000, false);
+            return;
+        }
+        if (world)
+        {
+            m_PoolsGen = world.HCShelterPoolsGen(m_VarietySalt);
+            if (m_PoolsGen == 0)
+            {
+                GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(this.OnAllModulesStarted, 1000, false);
+                return;
+            }
+            m_VarietyEpoch = world.Epoch();
+        }
+        HCStartPlacements();
+    }
+
+    protected void HCStartPlacements()
+    {
+        // Publish the once-per-lifecycle latch before any catalog/layout work.
+        if (m_PlacementStarted) { return; }
+        m_PlacementStarted = true;
         string worldName = GetGame().GetWorldName();
         worldName.ToLower();
         if (worldName == "chernarusplus")
@@ -359,7 +392,12 @@ class HCShelterModule : HCModule
         string regionalWorld = GetGame().GetWorldName();
         regionalWorld.ToLower();
         if (regionalWorld != "chernarusplus") { return; }
+        if (!m_PlacementStarted) { return; }
         HCPumpRegional();
+        if (m_UseCursor >= HCShelterCatalog.Count()) { m_UseCursor = 0; }
+        HCShelterEntry useEntry = HCShelterCatalog.Get(m_UseCursor);
+        m_UseCursor++;
+        HCCountVariety(useEntry);
         m_RegionalSummarySeconds += deltaTime;
         if (m_RegionalSummarySeconds >= 300)
         {
@@ -387,6 +425,7 @@ class HCShelterModule : HCModule
     // screen and HC_RING_ATTEMPTS ring placements. Regional retries are finite.
     override void OnStop()
     {
+        GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).Remove(this.OnAllModulesStarted);
         if (!m_Started) return;
         HCStartupPump.HCFinish(m_Startup);
         if (m_Startup) { m_Startup.Module = null; }
@@ -765,7 +804,7 @@ class HCShelterModule : HCModule
         return point;
     }
 
-    protected vector HCRegionalSidePoint(HCShelterRegionalScene scene, vector point, int variant)
+    protected vector HCRegionalSidePoint(HCShelterRegionalSite scene, vector point, int variant)
     {
         int side = variant / HC_REGIONAL_LAYOUTS_PER_SIDE;
         if (side == 0) { return point; }
@@ -1028,14 +1067,21 @@ class HCShelterModule : HCModule
     protected void HCVarietyPoint(HCShelterEntry entry)
     {
         entry.Position = entry.VarietyPool[entry.VarietyPick];
-        if (entry.Scene) { entry.Scene.Position = Coordinates(entry.Position); }
+        entry.Site = entry.SitePool[entry.VarietyPick];
+        if (entry.VarietyPick == 0) { entry.ZeroTried = true; }
     }
 
     protected void HCVarietyBegin(HCShelterEntry entry)
     {
         if (entry.VarietyPool.Count() == 0) { entry.VarietyPool.Insert(entry.Position); }
+        if (entry.SitePool.Count() == 0) { HCShelterVariety.LoadSites(entry, null); }
+        entry.PoolCount = entry.LegacyPoolCount;
+        if (m_PoolsGen == 2) { entry.PoolCount = entry.SitePool.Count(); }
+        entry.ZeroTried = false;
+        entry.VarietyCounted = false;
+        entry.RegionalQueued = false;
         entry.VarietyStart = 0;
-        if (m_VarietyEnabled) { entry.VarietyStart = HCShelterVariety.Start(m_VarietyEpoch, m_VarietySalt, HCVarietyId(entry), entry.VarietyPool.Count()); }
+        if (m_VarietyEnabled) { entry.VarietyStart = HCShelterVariety.Start(m_VarietyEpoch, m_VarietySalt, HCVarietyId(entry), entry.PoolCount); }
         entry.VarietyPick = entry.VarietyStart;
         entry.VarietyTried = 1;
         entry.VarietyReported = false;
@@ -1046,7 +1092,7 @@ class HCShelterModule : HCModule
     {
         // Unavailable/disabled seed keeps today's behaviour: the authored building,
         // and for a legacy barn its surveyed terrain alternates in authored order.
-        if (!m_VarietyEnabled || m_VarietyEpoch <= 0)
+        if (!m_VarietyEnabled || m_VarietyEpoch <= 0 || (m_PoolsGen == 2 && entry.PoolCount <= 1))
         {
             if (entry.Scene || entry.VarietyTried >= HCShelterVariety.HC_VARIETY_TRIES) { return false; }
             if (entry.VarietyTried > entry.AlternatePositions.Count()) { return false; }
@@ -1056,9 +1102,11 @@ class HCShelterModule : HCModule
             entry.Attempted = false;
             return true;
         }
-        if (entry.VarietyTried >= HCShelterVariety.HC_VARIETY_TRIES || entry.VarietyTried >= entry.VarietyPool.Count()) { return false; }
-        entry.VarietyPick = (entry.VarietyStart + entry.VarietyTried) % entry.VarietyPool.Count();
+        if (entry.VarietyTried >= HCShelterVariety.HC_VARIETY_TRIES || entry.VarietyTried >= entry.PoolCount) { return false; }
+        entry.VarietyPick = (entry.VarietyStart + entry.VarietyTried) % entry.PoolCount;
         entry.VarietyTried++;
+        // Gen 1 preserves #380 order (e.g. 1,2,3); only Gen 2 forces zero last.
+        if (m_PoolsGen == 2 && entry.VarietyTried == HCShelterVariety.HC_VARIETY_TRIES && !entry.ZeroTried) { entry.VarietyPick = 0; }
         entry.PlacementVariant = 0;
         entry.Attempted = false;
         HCVarietyPoint(entry);
@@ -1073,10 +1121,20 @@ class HCShelterModule : HCModule
         if (!m_VarietyEnabled) { seed = "disabled"; }
         else if (m_VarietyEpoch <= 0) { seed = "unavailable"; }
         string line = "[HC Shelters] variety id=" + HCVarietyId(entry) + " pick=" + entry.VarietyPick.ToString();
-        line += "/" + entry.VarietyPool.Count().ToString() + " tried=" + entry.VarietyTried.ToString() + " seed=" + seed;
+        line += "/" + entry.PoolCount.ToString() + " tried=" + entry.VarietyTried.ToString() + " seed=" + seed;
         line += " salt=" + m_VarietySalt.ToString();
         Print("" + line);
-        if (m_VarietyEnabled && m_VarietyEpoch > 0 && entry.VarietyPool.Count() > 1) { HCModuleReadiness.HCUse("Shelters", "variety_pick"); }
+    }
+
+    // A bounded tick reader also counts legacy placements made during startup,
+    // after HCUseInitActive has cleared. Never count a finally refused entry.
+    protected void HCCountVariety(HCShelterEntry entry)
+    {
+        if (!entry || entry.VarietyCounted || !entry.Placed) { return; }
+        if (!m_VarietyEnabled || m_VarietyEpoch <= 0 || entry.PoolCount <= 1) { return; }
+        if (!HCModuleReadiness.HCUseGuarded("Shelters", "variety_pick", entry.PlacementAnchor)) { return; }
+        entry.VarietyCounted = true;
+        if (entry.VarietyPick >= entry.LegacyPoolCount) { HCModuleReadiness.HCUseGuarded("Shelters", "variety_wide_pick", entry.PlacementAnchor); }
     }
 
     protected void HCRegionalBuildingRefused(HCShelterEntry entry, string reason)
@@ -1091,27 +1149,37 @@ class HCShelterModule : HCModule
         HCShelterEntry entry = HCShelterCatalog.Get(index);
         if (!entry) { return; }
         HCVarietyBegin(entry);
-        if (entry.Scene)
+        if (entry.Scene || entry.VarietyPick >= entry.LegacyPoolCount || entry.Site.BuildingClass != HCShelterCatalog.BUILDING_CLASS)
         {
+            entry.RegionalQueued = true;
             entry.Attempted = false;
             entry.PlacementVariant = 0;
             entry.Placed = false;
             entry.PlacementAnchor = null;
-            if (entry.Scene.Enabled) { m_RegionalRemaining++; }
+            m_RegionalRemaining++;
             return;
         }
-        // Startup only: each surveyed barn gets the existing bounded layout/ring
-        // work once. Any non-terrain placement refusal ends alternate admission.
+        // Gen 1 preserves #380 terrain-only refusal retries; only seeded Gen 2
+        // broadens site refusals. Startup retains bounded legacy layouts/rings.
         bool terrainOnly = true;
         int alternateIndex = 0;
         while (alternateIndex < HCShelterVariety.HC_VARIETY_TRIES)
         {
+            if (entry.VarietyPick >= entry.LegacyPoolCount || entry.Site.BuildingClass != HCShelterCatalog.BUILDING_CLASS)
+            {
+                entry.RegionalQueued = true;
+                entry.Attempted = false;
+                m_RegionalRemaining++;
+                return;
+            }
             if (HCTryLegacyShelter(entry, entry.Position, alternateIndex, terrainOnly))
             {
                 HCVarietyReport(entry);
                 return;
             }
-            if (!terrainOnly || m_RefusalReason != "terrain" || !HCVarietyAdvance(entry)) { break; }
+            bool authoredAlternates = m_PoolsGen != 2 || !m_VarietyEnabled || m_VarietyEpoch <= 0 || entry.PoolCount <= 1;
+            if (authoredAlternates && (!terrainOnly || m_RefusalReason != "terrain")) { break; }
+            if (!HCVarietyAdvance(entry)) { break; }
             alternateIndex++;
             Print("[HollowCountry] V2 shelter alternate name=" + entry.Name + " index=" + alternateIndex.ToString() + " reason=" + m_RefusalReason);
         }
@@ -1275,7 +1343,7 @@ class HCShelterModule : HCModule
         {
             if (m_RegionalCursor >= HCShelterCatalog.Count()) { m_RegionalCursor = 0; }
             entry = HCShelterCatalog.Get(m_RegionalCursor);
-            if (!entry || !entry.Scene || !entry.Scene.Enabled || entry.Attempted)
+            if (!entry || !entry.RegionalQueued || entry.Attempted)
             {
                 // One skipped entry per visit, with no shared work charge.
                 m_RegionalCursor++;
@@ -1360,10 +1428,10 @@ class HCShelterModule : HCModule
         HCVarietyReport(entry);
         m_RegionalFailed++;
         if (m_RegionalFailedSites != "") { m_RegionalFailedSites += ","; }
-        m_RegionalFailedSites += entry.Scene.Id;
+        m_RegionalFailedSites += HCVarietyId(entry);
         m_RegionalRemaining--;
         m_RegionalRefusals.Set(reason, m_RegionalRefusals.Get(reason) + 1);
-        Print("[HC Shelters] regional_refused=" + entry.Scene.Id + " reason=" + reason + " variant=" + entry.PlacementVariant.ToString() + " rise=" + m_GroundRise.ToString() + " rise_limit=0.25 runtime=PENDING");
+        Print("[HC Shelters] regional_refused=" + HCVarietyId(entry) + " reason=" + reason + " variant=" + entry.PlacementVariant.ToString() + " rise=" + m_GroundRise.ToString() + " rise_limit=0.25 runtime=PENDING");
         if (m_RegionalRemaining == 0 && m_PathgraphPending.Count() == 0) { HCRegionalSummary(); }
     }
 
@@ -1417,13 +1485,7 @@ class HCShelterModule : HCModule
             m_RegionalCursor--;
             return;
         }
-        bool terminalBuilding = m_RefusalReason == "building_unresolved_or_tilted" || m_RefusalReason == "building_bounds";
-        if (terminalBuilding || entry.PlacementVariant + 1 >= HC_REGIONAL_LAYOUTS)
-        {
-            HCRegionalBuildingRefused(entry, m_RefusalReason);
-            return;
-        }
-        HCRegionalRefuse(entry, m_RefusalReason);
+        HCRegionalBuildingRefused(entry, m_RefusalReason);
     }
 
     protected void HCPlaceRegional(HCShelterEntry entry)
@@ -1434,8 +1496,8 @@ class HCShelterModule : HCModule
             m_RegionalJobEntry = entry;
             m_RegionalBinding = new HCInteriorFurnishRow;
             m_RegionalBinding.SlotId = -1;
-            m_RegionalBinding.BuildingClass = entry.Scene.BuildingClass;
-            m_RegionalBinding.Position = entry.Scene.Position;
+            m_RegionalBinding.BuildingClass = entry.Site.BuildingClass;
+            m_RegionalBinding.Position = entry.Site.Position;
             m_RegionalResolve = new HCInteriorResolveCursor;
             m_RefusalReason = "";
             m_BlockingClass = "none";
@@ -1482,7 +1544,7 @@ class HCShelterModule : HCModule
         if (!m_RegionalLayout)
         {
             m_StepKind = "layout";
-            HCShelterRegionalScene scene = entry.Scene;
+            HCShelterRegionalSite scene = entry.Site;
             Object house = m_RegionalHouse;
             vector regionalClip[2];
             house.ClippingInfo(regionalClip);
@@ -1552,7 +1614,7 @@ class HCShelterModule : HCModule
         entry.Placed = true;
         HCVarietyReport(entry);
         int placedSide = entry.PlacementVariant / HC_REGIONAL_LAYOUTS_PER_SIDE;
-        Print("[HC Shelters] regional_placed=" + entry.Scene.Id + " variant=" + entry.PlacementVariant.ToString() + " side=" + placedSide.ToString() + " pick=" + entry.VarietyPick.ToString() + " point=" + HCVarietyPointText(entry.Position) + " runtime=PENDING");
+        Print("[HC Shelters] regional_placed=" + HCVarietyId(entry) + " variant=" + entry.PlacementVariant.ToString() + " side=" + placedSide.ToString() + " pick=" + entry.VarietyPick.ToString() + " point=" + HCVarietyPointText(entry.Position) + " runtime=PENDING");
         HCModuleReadiness.HCUse("Shelters", "shelter_placed");
         m_Placed = m_Placed + 1;
         m_RegionalPlaced++;
@@ -1593,8 +1655,8 @@ class HCShelterModule : HCModule
             m_CollisionCount = 0;
             m_GroundRise = 0;
             m_RefusalReason = "";
-            vector authoredOffset = HCInteriorTemplates.AsVector(entry.Scene.Slots[propSlot]) + HCRegionalShift(entry.PlacementVariant);
-            vector offset = HCRegionalSidePoint(entry.Scene, authoredOffset, entry.PlacementVariant);
+            vector authoredOffset = HCInteriorTemplates.AsVector(entry.Site.Slots[propSlot]) + HCRegionalShift(entry.PlacementVariant);
+            vector offset = HCRegionalSidePoint(entry.Site, authoredOffset, entry.PlacementVariant);
             m_RegionalPoint = m_RegionalHouse.ModelToWorld(offset);
             m_RegionalPoint[1] = GetGame().SurfaceY(m_RegionalPoint[0], m_RegionalPoint[2]);
             m_RefusalPoint = m_RegionalPoint;

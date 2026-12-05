@@ -29,8 +29,8 @@ class HCShelterVariety
         return result;
     }
 
-    // Called only after whole-file scene validation. Invalid individual rows
-    // cannot poison the valid file; the authored position is always the fallback.
+    // Preserve the #380 prefix, including when regional scenes are refused.
+    // Invalid individual rows retain the authored position as the fallback.
     static void LoadPool(HCShelterEntry entry, array<ref array<float>> rows)
     {
         entry.VarietyPool.Clear();
@@ -63,17 +63,129 @@ class HCShelterVariety
         }
         if (entry.VarietyPool.Count() == 0) { entry.VarietyPool.Insert(entry.Position); }
     }
+
+    static array<float> Floats(vector point)
+    {
+        ref array<float> values = new array<float>;
+        values.Insert(point[0]); values.Insert(point[1]); values.Insert(point[2]);
+        return values;
+    }
+
+    // Legacy prefix uses the existing west-yard envelope and base slots.
+    // Its normal Barn_Wood2 path retains the original layout/ring placement.
+    static HCShelterRegionalSite Template(HCShelterEntry entry, vector point)
+    {
+        HCShelterRegionalSite site = new HCShelterRegionalSite;
+        site.Position = Floats(point);
+        if (entry.Scene)
+        {
+            site.BuildingClass = entry.Scene.BuildingClass;
+            site.ClipMin = entry.Scene.ClipMin; site.ClipMax = entry.Scene.ClipMax;
+            site.AccessMin = entry.Scene.AccessMin; site.AccessMax = entry.Scene.AccessMax;
+            site.YardMin = entry.Scene.YardMin; site.YardMax = entry.Scene.YardMax;
+            site.Slots = entry.Scene.Slots;
+        }
+        else
+        {
+            site.BuildingClass = HCShelterCatalog.BUILDING_CLASS;
+            site.ClipMin = Floats("-8.48698 -5.7232 -15.659");
+            site.ClipMax = Floats("8.48698 5.7232 15.659");
+            site.AccessMin = Floats("-11.5 -20 -30");
+            site.AccessMax = Floats("10.5 20 30");
+            site.YardMin = Floats("-31 -20 -30"); site.YardMax = Floats("-11.5 20 30");
+            site.Slots = new array<ref array<float>>;
+            ref array<float> fire = Floats("-13.5 0 0");
+            ref array<float> chair = Floats("-13.5 0 -3");
+            ref array<float> box = Floats("-13.5 0 3");
+            site.Slots.Insert(fire); site.Slots.Insert(chair); site.Slots.Insert(box);
+        }
+        return site;
+    }
+
+    static void LoadSites(HCShelterEntry entry, array<ref HCShelterRegionalSite> rows)
+    {
+        entry.SitePool.Clear();
+        ref map<string, bool> positions = new map<string, bool>;
+        foreach (vector prefixPoint : entry.VarietyPool)
+        {
+            ref HCShelterRegionalSite prefix = Template(entry, prefixPoint);
+            entry.SitePool.Insert(prefix);
+            positions.Set(prefixPoint.ToString(), true);
+        }
+        entry.LegacyPoolCount = entry.SitePool.Count();
+        if (!rows) { return; }
+        string ident = entry.Name;
+        if (entry.Scene) { ident = entry.Scene.Id; }
+        for (int wideIndex = 0; wideIndex < rows.Count(); wideIndex++)
+        {
+            HCShelterRegionalSite site = rows[wideIndex];
+            int check = SiteCheck(site);
+            vector point;
+            if (check == 0)
+            {
+                point = HCInteriorTemplates.AsVector(site.Position);
+                if (positions.Contains(point.ToString())) { check = 20; }
+            }
+            if (check != 0)
+            {
+                Print("[HC Shelters] variety_pool_invalid=" + ident + " index=" + wideIndex.ToString() + " check=" + check.ToString());
+                continue;
+            }
+            if (entry.SitePool.Count() >= 6) { continue; }
+            entry.VarietyPool.Insert(point);
+            entry.SitePool.Insert(site);
+            positions.Set(point.ToString(), true);
+        }
+    }
+
+    static int SiteCheck(HCShelterRegionalSite site)
+    {
+        if (!site) { return 8; }
+        if (!HCShelterCatalog.HCRegionalBox(site.ClipMin, site.ClipMax) || !HCShelterCatalog.HCRegionalBox(site.AccessMin, site.AccessMax) || !HCShelterCatalog.HCRegionalBox(site.YardMin, site.YardMax)) { return 8; }
+        if (site.AccessMin[0] > site.ClipMin[0] - 1.999 || site.AccessMax[0] < site.ClipMax[0] + 1.999) { return 9; }
+        if (site.AccessMin[2] > site.ClipMin[2] - 1.999 || site.AccessMax[2] < site.ClipMax[2] + 1.999) { return 10; }
+        if (site.AccessMin[1] > -20 || site.AccessMax[1] < 20) { return 11; }
+        if (!site.Slots || site.Slots.Count() != 3) { return 12; }
+        array<ref array<float>> slots = site.Slots;
+        foreach (array<float> slot : slots)
+        {
+            if (!slot || slot.Count() != 3) { return 13; }
+            vector point = HCInteriorTemplates.AsVector(slot);
+            if (!HCInteriorRules.SaneVector(point, 30)) { return 14; }
+            if (point[0] + 1.5 >= site.AccessMin[0]) { return 15; }
+            if (point[0] - 1.5 <= site.YardMin[0] || point[0] + 1.5 >= site.YardMax[0]) { return 16; }
+            if (point[2] - 1.5 <= site.YardMin[2] || point[2] + 1.5 >= site.YardMax[2]) { return 17; }
+        }
+        string cls = site.BuildingClass;
+        bool allowed = cls == "Land_Barn_Wood1" || cls == "Land_Barn_Wood2" || cls == "Land_Barn_Brick1" || cls == "Land_Barn_Brick2";
+        allowed = allowed || cls == "Land_Farm_CowshedA" || cls == "Land_Farm_CowshedB" || cls == "Land_Farm_CowshedC" || cls == "Land_Shed_Closed";
+        allowed = allowed || cls == "Land_Misc_FeedShack" || cls == "Land_BusStop_City" || cls == "Land_BusStop_Village2";
+        if (!allowed) { return 18; }
+        if (!site.Position || site.Position.Count() != 3) { return 19; }
+        foreach (float coordinate : site.Position) { if (!HCObserverTransitionGate.Finite(coordinate)) { return 19; } }
+        if (site.Position[0] < 0 || site.Position[0] > 15360 || site.Position[2] < 0 || site.Position[2] > 15360) { return 19; }
+        if (site.Position[1] < -100 || site.Position[1] > 2000) { return 19; }
+        return 0;
+    }
+
 }
 
 class HCShelterEntry
 {
     ref HCShelterRegionalScene Scene;
+    ref HCShelterRegionalSite Site;
+    ref array<ref HCShelterRegionalSite> SitePool = new array<ref HCShelterRegionalSite>;
+    int LegacyPoolCount;
+    int PoolCount;
+    bool ZeroTried;
+    bool RegionalQueued;
     bool Attempted;
     ref array<vector> VarietyPool = new array<vector>;
     int VarietyStart;
     int VarietyPick;
     int VarietyTried;
     bool VarietyReported;
+    bool VarietyCounted;
     int PlacementVariant;
     string Name;
     vector Position;
@@ -288,19 +400,27 @@ class HCShelterCatalog
         string error;
         HCShelterRegionalConfig loaded;
         s_RegionalFault = "regional_scene_data_missing_or_invalid";
-        if (!JsonFileLoader<HCShelterRegionalConfig>.LoadData(content, loaded, error) || !loaded || !loaded.Scenes)
+        if (!JsonFileLoader<HCShelterRegionalConfig>.LoadData(content, loaded, error) || !loaded)
         {
             s_RegionalReason = "load length=" + content.Length().ToString() + " error=" + error;
             HCRegionalReport();
             return;
         }
-        int baseCount = loaded.Scenes.Count();
+        int baseCount = 0;
+        if (loaded.Scenes) { baseCount = loaded.Scenes.Count(); }
         int additionalCount = 0;
-        if (loaded.AdditionalScenes)
+        if (loaded.Scenes && loaded.AdditionalScenes)
         {
             array<ref HCShelterRegionalScene> additional = loaded.AdditionalScenes;
             additionalCount = additional.Count();
             foreach (HCShelterRegionalScene extraScene : additional) { loaded.Scenes.Insert(extraScene); }
+        }
+        foreach (HCShelterEntry legacyEntry : s_Entries)
+        {
+            array<ref array<float>> legacyRows;
+            if (loaded.LegacyBarnPools) { legacyRows = loaded.LegacyBarnPools.Get(legacyEntry.Name); }
+            HCShelterVariety.LoadPool(legacyEntry, legacyRows);
+            HCShelterVariety.LoadSites(legacyEntry, null);
         }
         // Validate the merged image, including every additional Enabled field.
         if (!HCRegionalValid(loaded)) { HCRegionalReport(); return; }
@@ -309,13 +429,13 @@ class HCShelterCatalog
         Print("[HC Shelters] regional_scenes base=" + baseCount.ToString() + " additional=" + additionalCount.ToString() + " runtime=PENDING");
         s_Regional = loaded;
         s_RegionalFault = "";
-        foreach (HCShelterEntry legacyEntry : s_Entries)
-        {
-            array<ref array<float>> legacyRows;
-            if (loaded.LegacyBarnPools) { legacyRows = loaded.LegacyBarnPools.Get(legacyEntry.Name); }
-            HCShelterVariety.LoadPool(legacyEntry, legacyRows);
-        }
         if (!loaded.Enabled) { return; }
+        foreach (HCShelterEntry wideBarn : s_Entries)
+        {
+            array<ref HCShelterRegionalSite> barnSites;
+            if (loaded.LegacyBarnSites) { barnSites = loaded.LegacyBarnSites.Get(wideBarn.Name); }
+            HCShelterVariety.LoadSites(wideBarn, barnSites);
+        }
         array<ref HCShelterRegionalScene> scenes = loaded.Scenes;
         foreach (HCShelterRegionalScene scene : scenes)
         {
@@ -326,6 +446,7 @@ class HCShelterCatalog
             regional.History = scene.History;
             regional.Scene = scene;
             HCShelterVariety.LoadPool(regional, scene.Candidates);
+            HCShelterVariety.LoadSites(regional, scene.Sites);
             s_Entries.Insert(regional);
         }
     }
@@ -397,13 +518,9 @@ class HCShelterCatalog
 
 // Mission-owned policy fields are explicit: missing numeric/array values fail
 // validation rather than inheriting defaults after JsonFileLoader zero-fill.
-class HCShelterRegionalScene
+class HCShelterRegionalSite
 {
-    string Id;
-    string Name;
     string BuildingClass;
-    string History;
-    bool Enabled;
     ref array<float> Position;
     ref array<float> ClipMin;
     ref array<float> ClipMax;
@@ -412,6 +529,14 @@ class HCShelterRegionalScene
     ref array<float> YardMin;
     ref array<float> YardMax;
     ref array<ref array<float>> Slots;
+}
+class HCShelterRegionalScene : HCShelterRegionalSite
+{
+    string Id;
+    string Name;
+    string History;
+    bool Enabled;
+    ref array<ref HCShelterRegionalSite> Sites;
     ref array<ref array<float>> Candidates;
 }
 class HCShelterRegionalConfig
@@ -424,4 +549,5 @@ class HCShelterRegionalConfig
     ref array<ref HCShelterRegionalScene> Scenes;
     ref array<ref HCShelterRegionalScene> AdditionalScenes;
     ref map<string, ref array<ref array<float>>> LegacyBarnPools;
+    ref map<string, ref array<ref HCShelterRegionalSite>> LegacyBarnSites;
 }
