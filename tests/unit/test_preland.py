@@ -23,6 +23,10 @@ def key(module, arguments=()):
     return module.rsplit('.', 1)[1]
 
 
+def setUpModule():
+    (Path(__file__).resolve().parents[2] / '.scratch').mkdir(exist_ok=True)
+
+
 class PrelandTests(unittest.TestCase):
     def invoke(self, args=(), codes=None, missing=(), outputs=None, assets=(('synthetic-asset',),),
                mission=True, mesh_gap=''):
@@ -45,7 +49,7 @@ class PrelandTests(unittest.TestCase):
         self.assertEqual([*preland.CHECKS, 'wb_compile'], [key(m, a) for m, a in calls])
         self.assertEqual(['--native-scripts', str(preland.NATIVE)], calls[0][1])
         self.assertIn(('tools.package.regenerate_all', ['--check']), calls)
-        self.assertIn(('tools.package.generated_digests', ['--check']), calls)
+        self.assertIn(('tools.package.generated_digests', ['--check', '--full', '--reuse-verified']), calls)
 
     def test_digest_failures_fail_even_with_zero_exit(self):
         self.assertEqual(1, self.invoke(missing={'generated_digests'})[0])
@@ -99,12 +103,12 @@ class PrelandTests(unittest.TestCase):
         self.assertEqual(paths, by_name['cfgconvert_check'])
         self.assertEqual([], by_name['layout_lint'])
         self.assertEqual(['--check'], by_name['regenerate_all'])
-        self.assertEqual(['--check'], by_name['generated_digests'])
+        self.assertEqual(['--check', '--lead-refresh'], by_name['generated_digests'])
         with patch.object(preland, 'changed_files', return_value=[]):
             _, calls, _ = self.invoke(['--changed', 'HEAD'])
         self.assertIn('tools.validate.enforce_perf', [m for m, _ in calls])
         self.assertIn(('tools.package.regenerate_all', ['--check']), calls)
-        self.assertIn(('tools.package.generated_digests', ['--check']), calls)
+        self.assertIn(('tools.package.generated_digests', ['--check', '--lead-refresh']), calls)
 
     def test_changed_query_keeps_deleted_includes_without_git_mutation(self):
         import subprocess
@@ -154,7 +158,7 @@ class PrelandTests(unittest.TestCase):
                 self.assertEqual(1, self.invoke(['--strict'], codes={name: preland.SKIPPED})[0])
         _, calls, _ = self.invoke(['--strict'])
         self.assertIn(('tools.package.regenerate_all', ['--check', '--require-installed']), calls)
-        self.assertIn(('tools.package.generated_digests', ['--check', '--require-installed']), calls)
+        self.assertIn(('tools.package.generated_digests', ['--check', '--full', '--reuse-verified', '--require-installed']), calls)
 
     def test_strict_rejects_zero_exit_coverage_gaps_without_changing_default(self):
         cases = {
@@ -314,7 +318,7 @@ class PrelandTests(unittest.TestCase):
                          audit.stock_route_candidates)
 
     def test_offline_wiring_retains_baseline_ratchet_and_strictness(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temporary:
             root = Path(temporary)
             (root / 'config').mkdir()
             (root / 'config/wiring-audit.json').write_text(json.dumps({'baseline': 'baseline.json'}))
@@ -336,7 +340,7 @@ class PrelandTests(unittest.TestCase):
             self.assertEqual([], json.loads(baseline.read_text())['findings'])
 
     def test_offline_stock_route_candidates_are_deferred_while_other_routes_fail(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as temporary:
             root = Path(temporary)
             (root / 'config').mkdir()
             (root / 'config/wiring-audit.json').write_text('{}')
@@ -359,6 +363,16 @@ class PrelandTests(unittest.TestCase):
     def test_strict_allows_zero_skipped_summary(self):
         self.assertEqual(0, self.invoke(['--strict'], outputs={
             'regenerate_all': 'regenerate_all: pass checked=9 failed=0 skipped=0'})[0])
+
+    def test_geometry_timeout_budget_also_applies_to_changed_worker_checks(self):
+        result = subprocess.CompletedProcess([], 0, '', '')
+        with patch.dict(os.environ, {'HC_GENERATED_GEOMETRY_ADDONS': '/fixture/geometry'}), \
+                patch.object(preland.subprocess, 'run', return_value=result) as run:
+            preland.run_check('tools.package.regenerate_all', ['--check'])
+            self.assertEqual(1800 + sum(preland.GEOMETRY_COMPARE_TIMEOUTS.values()),
+                             run.call_args.kwargs['timeout'])
+            preland.run_check('tools.package.generated_digests', ['--check', '--lead-refresh'])
+            self.assertEqual(1800, run.call_args.kwargs['timeout'])
 
     def test_run_check_captures_raw_status_but_filters_published_output(self):
         import subprocess
@@ -424,7 +438,7 @@ class PrelandTests(unittest.TestCase):
         self.assertEqual(1, self.invoke(outputs={'world_mesh_audit': ''})[0], 'a missing summary is not a pass')
 
     def test_world_mesh_audit_uses_geometry_addons_and_keeps_generator_addons(self):
-        with tempfile.TemporaryDirectory() as scratch:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as scratch:
             server = Path(scratch) / 'server'
             client = Path(scratch) / 'client'
             client.mkdir()
@@ -435,11 +449,11 @@ class PrelandTests(unittest.TestCase):
             by_name = {key(module, args): args for module, args in calls}
             self.assertEqual(['--addons', str(client.resolve())], by_name['world_mesh_audit'][2:])
             for name in ('regenerate_all', 'generated_digests'):
-                self.assertEqual(['--check', '--require-installed', '--addons', str(server.resolve())],
-                                 by_name[name])
+                self.assertEqual(['--check', *(['--full', '--reuse-verified'] if name == 'generated_digests' else []),
+                                  '--require-installed', '--addons', str(server.resolve())], by_name[name])
 
     def test_world_mesh_audit_uses_addons_argument_when_geometry_is_unset(self):
-        with tempfile.TemporaryDirectory() as scratch:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as scratch:
             addons = Path(scratch)
             (addons / 'test.pbo').touch()
             with patch.dict(os.environ, {'HC_GENERATED_GEOMETRY_ADDONS': ''}):
@@ -474,7 +488,7 @@ class PrelandTests(unittest.TestCase):
         self.assertEqual(1, self.invoke(codes={'asset_lint': 1})[0])
 
     def test_asset_lint_runs_pair_each_built_asset_with_its_sidecars(self):
-        with tempfile.TemporaryDirectory() as raw:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as raw:
             root = Path(raw)
             config = root / 'config.cpp'
             self.assertEqual([], preland.asset_lint_runs(root / 'none', config))
@@ -516,7 +530,7 @@ class MissionInvariantTests(unittest.TestCase):
         def report(mission, military, limit):
             return {'status': 'fail' if military else 'pass', 'demand': 10, 'required_with_headroom': 13,
                     'headroom_deficit': 3, 'placeable_upper_bound': 9, 'deficit': 1}
-        with tempfile.TemporaryDirectory() as raw:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch') as raw:
             self.assertEqual(2, self.run_cli('--ce-slots', raw)[0])
             for name in ce_slot_pressure.INPUTS:
                 (Path(raw) / name).write_text('')
@@ -534,7 +548,7 @@ class MissionInvariantTests(unittest.TestCase):
 class HookTests(unittest.TestCase):
     """Exercise hooks using a Git shim; never mutate repository metadata."""
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
+        temporary = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch')
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.bin = self.root / 'bin'

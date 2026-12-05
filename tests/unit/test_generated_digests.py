@@ -1,7 +1,9 @@
 """Receipt checks use synthetic files, never an installed game or translated Enforce."""
 import contextlib
 import io
+import glob
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -12,9 +14,13 @@ from tools.package import generated_digests as digests
 from tools.package import regenerate_all
 
 
+def setUpModule():
+    (Path(__file__).resolve().parents[2] / '.scratch').mkdir(exist_ok=True)
+
+
 class DigestTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / '.scratch')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.contract = digests.Contract('fixture', 'tools.package.fixture', ('output.txt',), ('input.txt',))
@@ -29,6 +35,7 @@ class DigestTests(unittest.TestCase):
             path.write_bytes(data)
         self.addCleanup(patch.stopall)
         patch.object(digests, 'ROOT', self.root).start()
+        patch.object(digests, 'CACHE', self.root / '.cache').start()
         # Explicit root preserves test isolation despite Python's bound defaults.
         original = digests.local_snapshot
         patch.object(digests, 'local_snapshot', side_effect=lambda c: original(c, self.root)).start()
@@ -52,6 +59,8 @@ class DigestTests(unittest.TestCase):
 
     def test_fresh_record_binds_inputs_transitive_sources_and_outputs(self):
         record = self.record()
+        # Module names may be banned text under config/; only their hash is stored.
+        self.assertNotIn(self.contract.module, json.dumps(record))
         for name in ('input.txt', 'tools/package/fixture.py', 'tools/package/helper.py'):
             self.assertEqual(digests.sha((self.root / name).read_bytes()), record['inputs'][name])
         digests.verify_record(self.contract, record, {})
@@ -103,13 +112,335 @@ class DigestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             digests.verify_record(self.contract, record, {})
 
-    def test_data_file_additions_are_detected_and_receipt_is_not_its_own_input(self):
+    def test_unread_json_is_not_an_input(self):
         record = self.record()
         self.manifest(record)
-        digests.verify_record(self.contract, record, {})
+        (self.root / 'config').mkdir(exist_ok=True)
         (self.root / 'config/new-policy.json').write_text('{}')
+        digests.verify_record(self.contract, record, {})
+
+    def test_traced_reads_and_listings_invalidate_precisely(self):
+        directory = self.root / 'data'
+        directory.mkdir()
+        policy = directory / 'policy.json'
+        policy.write_bytes(b'policy')
+        unread = directory / 'unread.json'
+        unread.write_bytes(b'unread')
+        def generate(*_):
+            policy.read_bytes()
+            list(directory.iterdir())
+            return {'output.txt': b'fresh'}
+        with patch.object(digests, 'regenerate', side_effect=generate):
+            record = self.record()
+        self.assertIn('data/policy.json', record['inputs'])
+        self.assertIn('data', record['listings'])
+        digests.verify_record(self.contract, record, {})
+        policy.write_bytes(b'changed')
         with self.assertRaises(ValueError):
             digests.verify_record(self.contract, record, {})
+        policy.write_bytes(b'policy')
+        added = directory / 'new.json'
+        added.write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError, 'listing'):
+            digests.verify_record(self.contract, record, {})
+        added.unlink()
+        digests.verify_record(self.contract, record, {})
+        unread.unlink()
+        with self.assertRaisesRegex(ValueError, 'listing'):
+            digests.verify_record(self.contract, record, {})
+        unread.write_bytes(b'unread')
+        digests.verify_record(self.contract, record, {})
+        policy.unlink()
+        with self.assertRaises(ValueError):
+            digests.verify_record(self.contract, record, {})
+
+    def test_globs_use_the_actual_root_and_literal_globs_bind_presence(self):
+        directory = self.root / 'globbed'
+        directory.mkdir()
+        (directory / 'policy.json').write_bytes(b'{}')
+        def generate(*_):
+            glob.glob('*.json', root_dir=directory)
+            glob.glob('policy.json', root_dir=directory)
+            glob.glob(b'*.json', root_dir=os.fsencode(directory))
+            return {'output.txt': b'fresh'}
+        with patch.object(digests, 'regenerate', side_effect=generate):
+            record = self.record()
+        self.assertIn('globbed', record['listings'])
+        self.assertNotIn('.', record['listings'])
+        (self.root / 'unrelated.json').write_bytes(b'{}')
+        digests.verify_record(self.contract, record, {})
+        (directory / 'policy.json').unlink()
+        with self.assertRaises(ValueError):
+            digests.verify_record(self.contract, record, {})
+
+    def test_repository_symlink_retarget_invalidates_the_receipt(self):
+        first, second = self.root / 'first.txt', self.root / 'second.txt'
+        first.write_bytes(b'first')
+        second.write_bytes(b'second')
+        link = self.root / 'policy-link.txt'
+        link.symlink_to(first.name)
+        def generate(*_):
+            link.read_bytes()
+            return {'output.txt': b'fresh'}
+        with patch.object(digests, 'regenerate', side_effect=generate):
+            record = self.record()
+        self.assertIn('policy-link.txt', record['inputs'])
+        link.unlink()
+        link.symlink_to(second.name)
+        with self.assertRaises(ValueError):
+            digests.verify_record(self.contract, record, {})
+
+    def test_parent_components_cannot_hide_a_read_in_scratch(self):
+        policy = self.root / 'policy.json'
+        policy.write_bytes(b'policy')
+        staging = self.root / '.scratch'
+        staging.mkdir()
+        def generate(*_):
+            (staging / '..' / 'policy.json').read_bytes()
+            return {'output.txt': b'fresh'}
+        with patch.object(digests, 'regenerate', side_effect=generate):
+            record = self.record()
+        self.assertIn('.scratch/../policy.json', record['inputs'])
+        policy.write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            digests.verify_record(self.contract, record, {})
+
+    def test_symlink_parent_components_hash_the_file_actually_opened(self):
+        elsewhere = self.root / 'elsewhere'
+        (elsewhere / 'child').mkdir(parents=True)
+        (elsewhere / 'policy.json').write_bytes(b'actual')
+        (self.root / 'policy.json').write_bytes(b'lexical')
+        (self.root / 'alias').symlink_to(elsewhere / 'child', target_is_directory=True)
+        def generate(*_):
+            (self.root / 'alias' / '..' / 'policy.json').read_bytes()
+            return {'output.txt': b'fresh'}
+        with patch.object(digests, 'regenerate', side_effect=generate):
+            record = self.record()
+        self.assertEqual(digests.sha(b'actual'), record['inputs']['alias/../policy.json'])
+        (elsewhere / 'policy.json').write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            digests.verify_record(self.contract, record, {})
+
+    def test_directory_descriptor_listings_are_traced(self):
+        directory = self.root / 'listed'
+        directory.mkdir()
+        def generate(*_):
+            descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.listdir(descriptor)
+            finally:
+                os.close(descriptor)
+            return {'output.txt': b'fresh'}
+        with patch.object(digests, 'regenerate', side_effect=generate):
+            record = self.record()
+        self.assertIn('listed', record['listings'])
+        (directory / 'new.txt').write_bytes(b'new')
+        with self.assertRaises(ValueError):
+            digests.verify_record(self.contract, record, {})
+
+    def test_fast_check_never_generates_and_checks_output_bytes(self):
+        self.manifest(self.record())
+        with patch.object(digests, 'regenerate', side_effect=AssertionError('must not regenerate')):
+            code, output = self.invoke('--check')
+            self.assertEqual(0, code)
+            self.assertIn('unchanged since verified receipt', output)
+            (self.root / 'output.txt').write_bytes(b'bad')
+            self.assertEqual(1, self.invoke('--check')[0])
+
+    def test_compare_reuses_current_receipt_and_seeds_missing_shared_cache(self):
+        record = self.record()
+        self.manifest(record)
+        for cached in digests.CACHE.glob('fixture-*.json'):
+            cached.unlink()
+        with patch.object(digests, 'regenerate', side_effect=AssertionError('must reuse verified receipt')):
+            code, output = self.invoke('--compare', 'fixture')
+        self.assertEqual(0, code)
+        self.assertIn('unchanged since verified receipt', output)
+        cached = next(digests.CACHE.glob('fixture-*.json'))
+        self.assertEqual({k: v for k, v in record.items() if k != 'verified'},
+                         json.loads(cached.read_bytes()))
+
+    def test_old_schema_refresh_and_second_update_is_byte_identical(self):
+        path = self.manifest({'verified': True, 'schema': 1})
+        self.assertIn('stale-receipt-schema', self.invoke('--check')[1])
+        self.assertEqual(0, self.invoke('--update', '--all')[0])
+        before = path.read_bytes()
+        with patch.object(digests, 'regenerate', side_effect=AssertionError('must not regenerate')):
+            self.assertEqual(0, self.invoke('--update', '--all')[0])
+        self.assertEqual(before, path.read_bytes())
+
+    def test_cross_tree_cache_hit_and_corruption_recovery(self):
+        record = self.record()
+        path = self.manifest({'verified': False})
+        with patch.object(digests, 'regenerate', side_effect=AssertionError('must use cache')):
+            code, output = self.invoke('--update', '--all')
+        self.assertEqual(0, code)
+        self.assertIn('cache-hit', output)
+        self.assertEqual(record, json.loads(path.read_bytes())['artefacts']['fixture'])
+        self.manifest({'verified': False})
+        cached = next(digests.CACHE.glob('fixture-*.json'))
+        cached.write_text('{partial')
+        code, output = self.invoke('--update')
+        self.assertEqual(0, code)
+        self.assertIn('cache-miss reason=corrupt', output)
+
+    def test_cache_output_mismatch_cannot_bless_receipt(self):
+        self.record()
+        self.manifest({'verified': False})
+        (self.root / 'output.txt').write_bytes(b'changed')
+        self.assertEqual(1, self.invoke('--update')[0])
+
+    def test_full_forces_generation_and_nondeterminism_refuses_receipt(self):
+        self.manifest(self.record())
+        with patch.object(digests, 'regenerate', wraps=lambda *_: {'output.txt': b'fresh'}) as generate:
+            self.assertEqual(0, self.invoke('--check', '--full')[0])
+            # Committed bytes are the earlier run; one regeneration compares against them.
+            self.assertEqual(1, generate.call_count)
+        with patch.object(digests, 'regenerate', return_value={'output.txt': b'other'}):
+            with self.assertRaisesRegex(ValueError, 'committed bytes differ'):
+                self.record()
+        delta = digests.Contract('fixture', self.contract.module, (), ('input.txt',), ('delta.xml',))
+        with patch.object(digests, 'regenerate', side_effect=[{'external/delta.xml': b'a'},
+                                                               {'external/delta.xml': b'b'}]) as generate:
+            with self.assertRaisesRegex(ValueError, 'second-run diff'):
+                digests.fresh_record(delta, {})
+        self.assertEqual(2, generate.call_count)
+        self.assertFalse(any('delta.xml' in c.read_text() for c in digests.CACHE.glob('fixture-*.json')))
+
+    def test_update_skip_with_locally_stale_record_fails(self):
+        self.manifest(self.record())
+        (self.root / 'input.txt').write_bytes(b'new policy')
+        with patch.object(digests, 'installed_snapshot', side_effect=digests.MissingInput('fixture unavailable')):
+            code, output = self.invoke('--update')
+        self.assertEqual(1, code)
+        self.assertIn('committed record is stale', output)
+
+    def test_subprocess_contract_keeps_declared_untraced_inputs(self):
+        contract = digests.Contract('fixture', self.contract.module, ('output.txt',), ('input.txt',),
+                                   subprocess_reads=True)
+        record = dict(verified=True, **digests.fresh_record(contract, {}))
+        self.assertIn('input.txt', record['inputs'])
+        (self.root / 'input.txt').write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            digests.verify_record(contract, record, {})
+
+    def test_lead_refresh_requires_reproduced_outputs_and_full_still_fails_stale(self):
+        self.manifest(self.record())
+        (self.root / 'input.txt').write_bytes(b'new policy')
+        code, output = self.invoke('--check', '--lead-refresh')
+        self.assertEqual(0, code)
+        self.assertIn('stale-receipt (lead refresh)', output)
+        self.assertEqual(1, self.invoke('--check', '--full')[0])
+        (self.root / 'output.txt').write_bytes(b'bad')
+        self.assertEqual(1, self.invoke('--check', '--lead-refresh')[0])
+
+    def test_inventory_import_time_reads_join_only_the_importing_closure(self):
+        policy = self.root / 'import-policy.json'
+        policy.write_bytes(b'policy')
+        namespace = {'__name__': 'tools.package.helper', 'policy': policy}
+        def inventory():
+            exec('policy.read_bytes()', namespace)
+            return (self.contract,)
+        with patch.object(digests, '_IMPORT_TRACES', {}), patch.object(digests, '_contracts', side_effect=inventory):
+            digests.contracts()
+            record = self.record()
+            self.assertIn('import-policy.json', record['inputs'])
+            unrelated = digests.Contract('other', 'tools.other', ())
+            self.assertNotIn('import-policy.json', digests.local_snapshot(unrelated))
+            policy.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                digests.verify_record(self.contract, record, {})
+
+    def test_imported_package_initializers_and_their_reads_are_bound(self):
+        package = self.root / 'tools' / 'policy_package'
+        package.mkdir()
+        initializer = package / '__init__.py'
+        initializer.write_text('from . import helper\n')
+        (package / 'helper.py').write_text('VALUE = 1\n')
+        (self.root / 'tools/package/fixture.py').write_text('import tools.policy_package\n')
+        policy = self.root / 'package-policy.json'
+        policy.write_bytes(b'policy')
+        namespace = {'__name__': 'tools.policy_package', 'policy': policy}
+        def inventory():
+            exec('policy.read_bytes()', namespace)
+            return (self.contract,)
+        with patch.object(digests, '_IMPORT_TRACES', {}), patch.object(digests, '_contracts', side_effect=inventory):
+            digests.contracts()
+            record = self.record()
+            for name in ('tools/policy_package/__init__.py', 'tools/policy_package/helper.py',
+                         'package-policy.json'):
+                self.assertIn(name, record['inputs'])
+            initializer.write_text('VALUE = 2\n')
+            with self.assertRaises(ValueError):
+                digests.verify_record(self.contract, record, {})
+
+    def test_lazy_import_constants_remain_inputs_of_later_generators(self):
+        policy = self.root / 'lazy-policy.json'
+        policy.write_bytes(b'policy')
+        namespace = {'__name__': 'tools.package.helper', 'policy': policy}
+        def generate(*_):
+            exec('policy.read_bytes()', namespace)
+            return {'output.txt': b'fresh'}
+        with patch.object(digests, '_IMPORT_TRACES', {}):
+            with patch.object(digests, 'regenerate', side_effect=generate):
+                self.record()
+            record = self.record()  # module constant is already loaded; no policy open
+            self.assertIn('lazy-policy.json', record['inputs'])
+            policy.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                digests.verify_record(self.contract, record, {})
+
+    def test_memory_failure_retries_the_artefact_once(self):
+        with patch.object(digests, '_fresh_record', side_effect=[MemoryError(), {'fixture': True}]) as fresh:
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual({'fixture': True}, digests.fresh_record(self.contract, {}))
+        self.assertEqual(2, fresh.call_count)
+        self.assertIn('RETRY fixture', output.getvalue())
+
+    def test_installed_allocation_failure_retries_once_and_other_errors_do_not(self):
+        self.manifest(self.record())
+        with patch.object(digests, 'installed_snapshot', side_effect=[OSError(12, 'allocation'), {'build': 'fixture-build'}]) as snapshot:
+            code, output = self.invoke('--check')
+        self.assertEqual(0, code)
+        self.assertEqual(2, snapshot.call_count)
+        self.assertIn('RETRY fixture', output)
+        with patch.object(digests, 'installed_snapshot', side_effect=OSError(5, 'I/O')) as snapshot:
+            self.assertEqual(1, self.invoke('--check')[0])
+        self.assertEqual(1, snapshot.call_count)
+
+    def test_admin_offline_source_requires_pinned_bytes_and_restores_network_reader(self):
+        from tools.package import admin_world_catalog as admin
+        source = self.root / 'stock'
+        source.mkdir()
+        data = b'<eventposdef/>'
+        (source / 'cfgeventspawns.xml').write_bytes(data)
+        catalog = self.root / admin.CATALOG
+        catalog.parent.mkdir(parents=True)
+        catalog.write_text('// Stock CE sha256: ' + digests.sha(data) + '\n')
+        self.assertEqual(data, digests.official_ce_bytes({'source': source}))
+        with patch.object(admin.urllib.request, 'urlopen', side_effect=AssertionError('network forbidden')) as network:
+            with digests.offline_official_ce(admin, data):
+                with admin.urllib.request.urlopen(admin.UPSTREAM, timeout=45) as response:
+                    self.assertEqual(data, response.read())
+            self.assertIs(network, admin.urllib.request.urlopen)
+            network.assert_not_called()
+        (source / 'cfgeventspawns.xml').write_bytes(b'other stock')
+        with self.assertRaises(digests.MissingInput):
+            digests.official_ce_bytes({'source': source})
+
+    def test_pinned_official_ce_can_be_supplied_separately_from_current_stock(self):
+        from tools.package import admin_world_catalog as admin
+        source = self.root / 'stock'
+        source.mkdir()
+        (source / 'cfgeventspawns.xml').write_bytes(b'new stock')
+        pinned = self.root / 'official.xml'
+        pinned.write_bytes(b'pinned CE')
+        catalog = self.root / admin.CATALOG
+        catalog.parent.mkdir(parents=True)
+        catalog.write_text('// Stock CE sha256: ' + digests.sha(pinned.read_bytes()) + '\n')
+        self.assertEqual(b'pinned CE', digests.official_ce_bytes({'source': source, 'official_ce': pinned}))
+        with patch.dict(os.environ, {'HC_GENERATED_OFFICIAL_CE': str(pinned)}):
+            self.assertEqual(b'pinned CE', digests.official_ce_bytes({'source': source}))
 
     def test_input_race_during_generation_refused(self):
         def generate(*_):

@@ -25,6 +25,13 @@ LOOT_CANDIDATE = 'tools/package/interior_points_townshelf.json'
 # Full-client checks took 671 s and 393 s on the release host. Allow about 3x headroom when opted in.
 GEOMETRY_COMPARE_TIMEOUTS = {'loot_point_preserve': 2100, 'new_buildings': 1200}
 
+# These CLIs only reproduce the same bytes/deltas as their receipt adapter.
+# Keep the other CLIs: they include independent retention, inventory or wiring checks.
+REPRODUCTION_CHECKS = frozenset({
+    'ai_route_precompute', 'loot_slack', 'inventory_sizes', 'variety_packs',
+    'firearms', 'snafu_optional', 'tactical_flava_optional',
+})
+
 
 @dataclass(frozen=True)
 class Generator:
@@ -166,7 +173,9 @@ def check_generator(generator, values, timeout):
     if missing:
         return 'SKIP', missing
     # Historical inputs and regenerated outputs stay in disposable directories.
-    with tempfile.TemporaryDirectory(prefix='hc-regenerate-check-') as scratch:
+    scratch_root = ROOT / '.scratch'
+    scratch_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='regenerate-check-', dir=scratch_root) as scratch:
         arguments = dict(values)
         if generator.name == 'loot_support_audit' and values.get('geometry_addons'):
             arguments['addons'] = values['geometry_addons']
@@ -179,11 +188,16 @@ def check_generator(generator, values, timeout):
                 path = Path(scratch) / (name + '.json')
                 path.write_bytes(raw)
                 arguments[name] = path
-        command = [sys.executable, '-B', '-m', generator.package + '.' + generator.name,
-                   *(arg.format_map(arguments) for arg in generator.arguments)]
-        if generator.arguments:
+        validation = bool(generator.arguments) and generator.name not in REPRODUCTION_CHECKS
+        if validation:
+            command = [sys.executable, '-B', '-m', generator.package + '.' + generator.name,
+                       *(arg.format_map(arguments) for arg in generator.arguments)]
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
                                     errors='replace', timeout=timeout)
+            if result.returncode in (137, -9):
+                print(f'RETRY {generator.name} exit {result.returncode}; rerunning artefact alone once', flush=True)
+                result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
+                                        errors='replace', timeout=timeout)
             if result.returncode:
                 return 'FAIL', f'exit {result.returncode}: ' + diagnostic(result)
         if not generator.digest:
@@ -199,12 +213,22 @@ def check_generator(generator, values, timeout):
             command += ['--native-census', str(census)]
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
                                 errors='replace', timeout=timeout)
+        if result.returncode in (137, -9):
+            print(f'RETRY {generator.name} exit {result.returncode}; rerunning artefact alone once', flush=True)
+            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
+                                    errors='replace', timeout=timeout)
     if result.returncode:
         return 'FAIL', f'exit {result.returncode}: ' + diagnostic(result)
-    if result.stdout.startswith('SKIP '):
-        return 'SKIP', ('existing validation passed; byte regeneration: ' if generator.arguments else '') + diagnostic(result).split(' ', 2)[-1]
+    skipped = next((line for line in result.stdout.splitlines()
+                    if line.startswith('SKIP ' + generator.name + ' ')), None)
+    if skipped:
+        return 'SKIP', ('existing validation passed; byte regeneration: ' if validation else '') + skipped.split(' ', 2)[-1]
     if generator.name in {'economy', 'firearms', 'snafu_optional', 'tactical_flava_optional'}:
         return 'PASS', 'install-time delta generation validated; no committed outputs'
+    if 'unchanged since verified receipt' in result.stdout:
+        return 'PASS', 'unchanged since verified receipt'
+    if 'cache-hit ' + generator.name in result.stdout:
+        return 'PASS', 'committed bytes match verified cache'
     return 'PASS', 'committed bytes match fresh generation'
 
 
