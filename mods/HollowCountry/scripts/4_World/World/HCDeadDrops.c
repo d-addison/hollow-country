@@ -374,7 +374,7 @@ class HCDeadDrops : HCModule
             m_Fault = "";
             m_Retrying = false;
             m_Ready = true;
-            Print("[HC Save] job=DeadDrops state=recovered attempts=" + m_RetryAttempts.ToString() + " runtime=PENDING");
+            Print("[HC Save] job=DeadDrops state=recovered attempt=" + m_RetryAttempts.ToString() + " runtime=PENDING");
             m_RetryAttempts = 0;
             m_RetryDelay = 60;
             m_RetryElapsed = 0;
@@ -754,7 +754,7 @@ class HCDeadDrops : HCModule
                 if (m_Unsaved) { dirty = 1; }
                 string finalLine = "[HC Save] job=DeadDrops state=final_attempt result=skipped reason=pending_tmp_unresolved dirty=" + dirty.ToString() + " action=boot_recovery";
                 if (m_RevocationsUnsaved > 0) { finalLine += " revocations_unsaved=" + m_RevocationsUnsaved.ToString(); }
-                Print(finalLine + "");
+                Print(finalLine);
             }
             else
             {
