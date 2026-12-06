@@ -60,6 +60,7 @@ PINNED_GLOBALS = {'Queue': {0}}
 PINNED_LAYERS = {'Slot': 3, 'PlayerBase': 3, 'ActionBase': 3, 'ItemBase': 3, 'EntityAI': 2, 'DayZPlayer': 2}
 
 RULES = {
+    'HC-E061': '++/-- on an indexed element is not supported on temporary values (native compile); write X[i] = X[i] + 1 (use - 1 for --)',
     'HC-E001': 'ternary operator (the native compiler rejects ?:)',
     'HC-E002': 'type used in a lower script layer than the one that defines it (3_Game cannot see 4_World)',
     'HC-E003': 'new assigned to a member that is not a strong ref (object is released at once)',
@@ -2947,6 +2948,50 @@ def rule_foreach_call_iterable(project, source):
 _INDEXED_TARGET = re.compile(r'(?<![\w.])([A-Za-z_][\w.]*)\s*\[')
 
 
+def rule_indexed_incdec(project, source):
+    """Index reads are temporaries: native ++/-- requires an explicit assignment."""
+    tokens = list(re.finditer(r'[A-Za-z_]\w*|\+\+|--|[^\s]', source.code))
+    pairs, stack = {}, []
+    for index, token in enumerate(tokens):
+        value = token[0]
+        if value in ('(', '['):
+            stack.append(index)
+        elif value in (')', ']') and stack:
+            opening = stack.pop()
+            if tokens[opening][0] == {')': '(', ']': '['}[value]:
+                pairs[opening] = index
+
+    for index, token in enumerate(tokens):
+        if token[0] not in ('++', '--'):
+            continue
+        indexed = index > 0 and tokens[index - 1][0] == ']'
+        if not indexed:
+            # Read the prefix operand's primary and postfix chain. Calls and
+            # indexes are skipped as balanced units, never searched through.
+            cursor = index + 1
+            if cursor >= len(tokens):
+                continue
+            if re.fullmatch(r'[A-Za-z_]\w*', tokens[cursor][0]):
+                cursor += 1
+            elif tokens[cursor][0] == '(' and cursor in pairs:
+                cursor = pairs[cursor] + 1
+            else:
+                continue
+            while cursor < len(tokens):
+                value = tokens[cursor][0]
+                if value in ('(', '[') and cursor in pairs:
+                    indexed = value == '['
+                    cursor = pairs[cursor] + 1
+                elif (value == '.' and cursor + 1 < len(tokens)
+                      and re.fullmatch(r'[A-Za-z_]\w*', tokens[cursor + 1][0])):
+                    indexed = False
+                    cursor += 2
+                else:
+                    break
+        if indexed:
+            yield _finding('HC-E061', source, token.start(), '<file>', RULES['HC-E061'])
+
+
 def rule_call_in_assigned_index(project, source):
     """a[F(x)] = v fails the native compile (Function definition inside block. (missing '}' ?)).
 
@@ -3305,7 +3350,7 @@ ALL_RULES = (rule_fixture_catalog, rule_duplicate_rpc_ids, rule_proto_native_met
              rule_predicted_actions, rule_config_get, rule_findpath_output, rule_navmesh_filter_flags,
              rule_delete_group, rule_infected_script_inst, rule_new_argument, rule_flat_pathgraph, rule_unordered_head_remove, rule_foreach_call_iterable, rule_call_in_assigned_index, enforce_json.rule_json_defaults,
              _readiness.rule_module_names, _readiness.rule_engine_type_names, _use.rule_use_init_path,
-             rule_stored_handles, rule_use_after_remove, rule_weak_parameter_new, *_syntax.rules_for(sys.modules[__name__]),
+             rule_stored_handles, rule_use_after_remove, rule_weak_parameter_new, rule_indexed_incdec, *_syntax.rules_for(sys.modules[__name__]),
              _names.make_rule(sys.modules[__name__], _syntax))
 
 

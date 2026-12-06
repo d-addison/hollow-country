@@ -10,6 +10,48 @@ from tools.validate import enforce_lint as lint
 W = 'mods/HollowCountryExpansionAI/scripts/4_World/'
 
 
+class IndexedIncDecRule(unittest.TestCase):
+    def findings(self, text):
+        return [f for f in lint.lint_texts({W + 'Index.c': text}) if f.rule == 'HC-E061']
+
+    def test_indexed_operands(self):
+        self.assertIn(lint.rule_indexed_incdec, lint.ALL_RULES)
+        self.assertIn('HC-E061', lint.RULES)
+        for operand in ('a[i]', 'this.a[i]', 'stats.found[i]', 'x.y.z[i]',
+                        'GetArray()[i]', 'GetOwner(x[i]).items[j]',
+                        'a[i][j]', 'a[indexes[j]]', '(GetArray())[i]',
+                        'a[GetIndex(x[j])]'):
+            for operator in ('++', '--'):
+                for expression in (operand + operator, operator + operand):
+                    with self.subTest(expression=expression):
+                        found = self.findings('class Probe { void Run() {\n' + expression + '; } }')
+                        self.assertEqual(1, len(found))
+                        self.assertEqual(2, found[0].line)
+                        self.assertEqual(W + 'Index.c', found[0].path)
+                        self.assertEqual('error', found[0].severity)
+                        self.assertIn('write X[i] = X[i] + 1', found[0].message)
+
+    def test_comments_and_whitespace_between_tokens(self):
+        for expression in ('a[i] /* gap */ ++', 'a[i] // gap\n --',
+                           '++ /* gap */ a /* gap */ [i]',
+                           '-- // gap\n GetArray /* gap */ ()[i][j]'):
+            with self.subTest(expression=expression):
+                self.assertEqual(1, len(self.findings(expression + ';')))
+
+    def test_permitted_operations_and_masked_text(self):
+        self.assertEqual([], self.findings('''class Probe { void Run() {
+            i++; m_Count--; ++index; --index; x.y++; ++x.y;
+            ++a[i].count; --GetOwner(a[i]).count; a[i].count++;
+            ++GetCount(a[i]); ++index + a[i];
+            a[i] += 1; a[i] -= 1; a[i] *= 2; a[i] /= 2;
+            a[i] %= 2; a[i] |= 1; a[i] &= 1; a[i] ^= 1;
+            a[i] = a[i] + 1;
+            Print("a[i]++ --a[i] \\" ++a[i]");
+            // a[i]++; --a[i];
+            /* ++a[i]; a[i]--; */
+        } }'''))
+
+
 class WeakParameterNewRule(unittest.TestCase):
     def findings(self, text):
         return [f for f in lint.lint_texts({W + 'Params.c': text}) if f.rule == 'HC-E060']
