@@ -20,6 +20,14 @@ class HCPerfSnapshotSave : HCSaveJob
     protected int m_Row;
     protected int m_Layer;
     protected bool m_LayerOpen;
+    protected ref HCStepTimer m_FrameSteps;
+    protected int m_IoStep;
+
+    void HCFrameTiming(HCStepTimer steps, int ioStep)
+    {
+        m_FrameSteps = steps;
+        m_IoStep = ioStep;
+    }
 
     void HCBind(string path, HCDebugDocument data, int limit)
     {
@@ -30,11 +38,25 @@ class HCPerfSnapshotSave : HCSaveJob
     }
     override string HCName() { return "DebugSnapshot"; }
     int HCBytes() { return m_Bytes; }
+    int HCPhase() { return m_Phase; }
+    bool HCLargeImage() { return m_Bytes > 204800; }
     bool HCNeedsFlush() { return m_Phase >= 5; }
 
     // Encoding stages leave files untouched. The shared image transaction
     // documents every crash boundary; existing snapshot recovery stays intact.
     override int HCStep()
+    {
+        if (!m_FrameSteps) { return HCAdvance(); }
+        int started = TickCount(0);
+        int result = HCAdvance();
+        int ticks = TickCount(started);
+        m_FrameSteps.HCAdd(m_IoStep, ticks);
+        m_FrameSteps.HCItem("image_io", ticks);
+        m_FrameSteps.HCEndTick(ticks);
+        return result;
+    }
+
+    protected int HCAdvance()
     {
         if (m_Phase < 4)
         {
@@ -50,6 +72,7 @@ class HCPerfSnapshotSave : HCSaveJob
         {
             if (!m_SaveImage.Begin(m_Path, m_Text, m_Limit)) { return STEP_FAILED; }
             m_Phase = 5;
+            return STEP_MORE;
         }
         return m_SaveImage.HCStepImage();
     }
