@@ -98,6 +98,18 @@ class SeasonalPlacementTests(unittest.TestCase):
                 iv.rollback(mission)
                 self.assertEqual((mission / iv.TARGET).read_bytes(), self.stock)
 
+    def test_holiday_adds_two_santa_shares_without_zeroing_donors(self):
+        plain, holiday = self.build(), self.build('holiday')
+        for row in POLICY['seasonal_rebalance']['seasons']['holiday']['transfers']:
+            self.assertEqual(holiday[row['event']]['ZmbM_Santa'] - plain[row['event']].get('ZmbM_Santa', 0), 2)
+            self.assertGreater(holiday[row['event']][row['from']], 0)
+
+    def test_winter_bytes_unchanged_without_holiday_policy(self):
+        before = copy.deepcopy(self.policy)
+        del before['seasonal_rebalance']['seasons']['holiday']
+        self.assertEqual(iv.substitute(self.stock, self.stock, before, 'winter'),
+                         iv.substitute(self.stock, self.stock, self.policy, 'winter'))
+
     def test_unknown_season_is_refused(self):
         with self.assertRaises(ValueError):
             iv.season_transfers(POLICY, 'monsoon')
@@ -150,8 +162,27 @@ class SeasonProfileTests(unittest.TestCase):
         return root
 
     def test_each_phase_maps_to_its_season(self):
-        for index, season in enumerate(iv.SEASONS):
+        for index, season in enumerate(iv.CLOCK_SEASONS):
             self.assertEqual(iv.season_from_profile(self.profile(index * 100 + 5, 100)), season)
+
+    def test_director_holiday_precedes_clock(self):
+        root = self.profile(0, 100)
+        (root / iv.DIRECTOR_STATE).write_text(json.dumps({'Version': 1, 'HolidayActive': 1, 'ResolvedPhase': 3}))
+        self.assertEqual(iv.season_from_profile(root), 'holiday')
+
+    def test_director_phase_and_invalid_fallback(self):
+        root = self.profile(0, 100)
+        for value, expected in [({'Version': 1, 'HolidayActive': 0, 'ResolvedPhase': 3}, 'winter'),
+                                ({'Version': 2, 'HolidayActive': 1}, 'spring'),
+                                ({'Version': 1, 'HolidayActive': True}, 'spring')]:
+            (root / iv.DIRECTOR_STATE).write_text(json.dumps(value))
+            self.assertEqual(iv.season_from_profile(root), expected)
+
+    def test_explicit_season_overrides_profile_holiday(self):
+        args = mock.Mock(season='winter', season_profile=self.profile(0))
+        with mock.patch.object(iv, 'season_from_profile', return_value='holiday') as reader:
+            self.assertEqual(iv._requested_season(args), 'winter')
+            reader.assert_not_called()
 
     def test_the_cycle_wraps(self):
         self.assertEqual(iv.season_from_profile(self.profile(4 * 100 * 3 + 350, 100)), iv.SEASONS[3])
