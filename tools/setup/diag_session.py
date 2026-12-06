@@ -208,9 +208,11 @@ def make_plan(tag, *, repo=REPO, client=CLIENT, server=SERVER, workshop=WORKSHOP
 
 
 def guard_idle(runtime):
+    # Read-only observation: retrying a dropped vsock reply is safe (12-06: two
+    # launches refused before staging by a single accept4 timeout).
     result = winproc.run('powershell', ["$ErrorActionPreference='Stop'; " + process_guard() +
                                       '; ' + path_guard(runtime) +
-                                      "; Write-Output 'HC_DIAG_IDLE'"], attempts=1)
+                                      "; Write-Output 'HC_DIAG_IDLE'"], attempts=3)
     if result.returncode or result.stdout.strip() != 'HC_DIAG_IDLE':
         raise Refused('DayZ already running or process observation unavailable')
 
