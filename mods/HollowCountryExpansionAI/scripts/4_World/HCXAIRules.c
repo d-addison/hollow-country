@@ -27,7 +27,7 @@ class HCXAIRules
     {
         if (!site.Checkpoint) { return ""; }
         if (!site.Reviewed || site.Kind != "patrol" || site.Faction != "Guards" || site.NumberOfAI < 1 || site.NumberOfAIMax > HCAILimits.SIZE_CEILING) { return "checkpoint needs source review and configured Volunteer guards"; }
-        if (!HCXAIRules.PositionValid(site.CheckpointProp, 16000) || site.CheckpointProp[0] < 1 || site.CheckpointProp[2] < 1) { return "checkpoint prop outside world"; }
+        if (!HCXAIRules.PositionValid(site.CheckpointProp, HCWorldProfile.LooseMax()) || site.CheckpointProp[0] < 1 || site.CheckpointProp[2] < 1) { return "checkpoint prop outside world"; }
         if (!site.Waypoints || site.Waypoints.Count() < 3 || vector.Distance(site.CheckpointProp, site.Waypoints[0]) > 60) { return "checkpoint prop must be near its reviewed route"; }
         return "";
     }

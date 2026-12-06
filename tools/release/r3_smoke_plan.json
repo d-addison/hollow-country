@@ -1406,6 +1406,16 @@
       "steps": "Boot 1 with one client: discover a shelter (hc-found pin). Boot 1: fresh or persisted profile, let shelters place and record Sites rows ([HC Shelters] moves recorded=N active=0). Stop gracefully. Boot 2: change ShelterSeedSalt, boot the same profile and require [HC Shelters] move id=... reason=salt. Join, open M and require the pin at the new site labelled '<Name>: moved from grid XXX YYY'; walk to the old site and require one notice. Require [HC Use] module=MapPins feature=move_lead count>=1.",
       "est_minutes": 20,
       "prerequisites": "EnableGroups/Travel/Leads; one client with a discovered shelter pin; two boots with a salt change."
+    },
+    {
+      "module": "World",
+      "feature": "world_profile_resolved",
+      "source": "mods/HollowCountry/scripts/4_World/Core/HCServer.c",
+      "trigger": "Server start resolves the running world through HCWorldProfile and registers the counter once the world name is known.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: timer:1m, code:HCServer.c. Observe World/world_profile_resolved count>0. Registration at count=0 is not evidence. Exercise remains unverified.",
+      "est_minutes": 1,
+      "prerequisites": "Owner module admitted and ready; normal feature conditions must hold."
     }
   ]
 }

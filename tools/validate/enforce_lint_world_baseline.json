@@ -1,0 +1,204 @@
+{
+ "schema": 1,
+ "scope": "authored mods/*/scripts; HC-E061 world-bound reads and Chernarus literals; reviewed pre-existing hits only",
+ "entries": [
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/3_Game/World/HCWorldData.c",
+   "symbol": "HCWorldLimits.Position",
+   "key": "literal:15360",
+   "count": 2,
+   "line_at_review": 191,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Admin/HCAdminTeleport.c",
+   "symbol": "HCAdminTeleport.HCReadSites",
+   "key": "world_bound:ai/sites.json",
+   "count": 1,
+   "line_at_review": 407,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldCatalog.c",
+   "symbol": "HCAdminWorldCatalog",
+   "key": "world_bound:admin/world-catalog.json",
+   "count": 1,
+   "line_at_review": 105,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Ecology/HCEcologyNative.c",
+   "symbol": "HCEcologyNative",
+   "key": "world_bound:ecology/habitat-overrides.json",
+   "count": 1,
+   "line_at_review": 81,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Infected/HCHordeMigration.c",
+   "symbol": "HCHordeRoutes.HCLoad",
+   "key": "world_bound:infected/route-surveys.json",
+   "count": 1,
+   "line_at_review": 143,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Infected/Variety/HCInfectedVariety.c",
+   "symbol": "HCInfectedVariety.HCLoadConfig",
+   "key": "world_bound:infected/variety-runtime.json",
+   "count": 1,
+   "line_at_review": 257,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Interiors/HCCellarSampler.c",
+   "symbol": "HCCellarSampler.HCStart",
+   "key": "literal:chernarusplus",
+   "count": 1,
+   "line_at_review": 153,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Leads/HCClueLocation.c",
+   "symbol": "HCClueLocation.HCLoad",
+   "key": "world_bound:leads/localities.json",
+   "count": 1,
+   "line_at_review": 29,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Travel/HCShelterCatalog.c",
+   "symbol": "HCShelterCatalog.HCLoadRegional",
+   "key": "world_bound:travel/auditshelter_scenes.json",
+   "count": 1,
+   "line_at_review": 399,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Travel/HCShelterCatalog.c",
+   "symbol": "HCShelterVariety.LoadPool",
+   "key": "literal:15360",
+   "count": 2,
+   "line_at_review": 55,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Travel/HCShelterCatalog.c",
+   "symbol": "HCShelterVariety.SiteCheck",
+   "key": "literal:15360",
+   "count": 2,
+   "line_at_review": 166,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Travel/HCShelterModule.c",
+   "symbol": "HCShelterModule.HCStartPlacements",
+   "key": "literal:chernarusplus",
+   "count": 1,
+   "line_at_review": 369,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Travel/HCShelterModule.c",
+   "symbol": "HCShelterModule.OnTick",
+   "key": "literal:chernarusplus",
+   "count": 1,
+   "line_at_review": 394,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Vehicles/HCWreckSalvage.c",
+   "symbol": "HCWreckSalvageModule.OnStart",
+   "key": "literal:chernarusplus",
+   "count": 1,
+   "line_at_review": 450,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Weather/HCAtmosphereQualification.c",
+   "symbol": "HCAtmosphereQualification.SupportedWorld",
+   "key": "literal:chernarusplus",
+   "count": 1,
+   "line_at_review": 50,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/Weather/HCChernarusAtmosphere.c",
+   "symbol": "ChernarusPlusData.HCStartAtmosphere",
+   "key": "literal:chernarusplus",
+   "count": 1,
+   "line_at_review": 85,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountry/scripts/4_World/World/HCPickers.c",
+   "symbol": "HCPickerSurvey.HCLoad",
+   "key": "world_bound:ai/picker-routes.json",
+   "count": 1,
+   "line_at_review": 248,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXAICaravanAdapter.c",
+   "symbol": "HCXAICaravanRoads.HCLoad",
+   "key": "world_bound:ai/road-graph.compact.json",
+   "count": 1,
+   "line_at_review": 205,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXAICaravanAdapter.c",
+   "symbol": "HCXAICaravanRoads.HCLoad",
+   "key": "world_bound:travel/routes-manifest.json",
+   "count": 1,
+   "line_at_review": 201,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXAIPickerSeed.c",
+   "symbol": "HCWorldModule.HCLoadPickerSites",
+   "key": "world_bound:ai/sites.json",
+   "count": 1,
+   "line_at_review": 28,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXAISites.c",
+   "symbol": "HCXAISiteBase.Start",
+   "key": "world_bound:ai/localities.json",
+   "count": 1,
+   "line_at_review": 463,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  },
+  {
+   "rule": "HC-E061",
+   "path": "mods/HollowCountryExpansionAI/scripts/4_World/HCXAISites.c",
+   "symbol": "HCXAISiteBase.Start",
+   "key": "world_bound:ai/sites.json",
+   "count": 1,
+   "line_at_review": 459,
+   "review": "lead 2026-12-05: shrink after P2-B data and AI/weather merges (85 -> 25)"
+  }
+ ]
+}

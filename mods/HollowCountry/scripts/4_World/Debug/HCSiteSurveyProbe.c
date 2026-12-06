@@ -29,6 +29,8 @@ class HCSiteSurveyInput
     int schema;
     string kind;
     string input_id;
+    // Optional world label (map-agnostic B.2): empty means the legacy world and is accepted only there.
+    string world;
     float grid_m;
     float window_m;
     float cell_m;
@@ -147,9 +149,8 @@ class HCSiteSurveyProbeModule : HCModule
         if (!HCSiteSurveyGate.HCArmed()) { return; }
         m_Refusal = "";
         m_Fault = "";
-        string worldName = GetGame().GetWorldName();
-        worldName.ToLower();
-        if (worldName != "chernarusplus") { m_Refusal = "world_not_chernarusplus"; return; }
+        string worldName = HCWorldProfile.WorldName();
+        if (worldName == "") { m_Refusal = "world_unknown"; return; }
         m_Phase = PHASE_WAIT;
         m_Elapsed = 0;
         m_Running = true;
@@ -216,6 +217,9 @@ class HCSiteSurveyProbeModule : HCModule
         if (!HCGroupIO.HCReadRaw(INPUT_PATH, MAX_INPUT_BYTES, text)) { m_Fault = "input_unreadable"; return false; }
         if (!JsonFileLoader<HCSiteSurveyInput>.LoadData(text, data, error) || !data) { m_Fault = "input_json"; return false; }
         if (data.schema != 1 || data.kind != "hc-site-survey-input") { m_Fault = "input_schema"; return false; }
+        string surveyWorld = HCWorldProfile.WorldName();
+        if (data.world == "" && !HCWorldProfile.IsLegacy()) { m_Fault = "world_data_mismatch"; return false; }
+        if (data.world != "" && data.world != surveyWorld) { m_Fault = "world_data_mismatch"; return false; }
         if (!data.roads) { data.roads = new array<float>; }
         if (!data.centres) { data.centres = new array<float>; }
         if (!data.pieces) { data.pieces = new array<float>; }
@@ -247,7 +251,8 @@ class HCSiteSurveyProbeModule : HCModule
         if (!FileExist(DIR) && !MakeDirectory(DIR)) { m_Fault = "survey_dir"; return false; }
         m_File = OpenFile(PART_PATH, FileMode.WRITE);
         if (!m_File) { m_Fault = "result_open"; return false; }
-        string header = "{\"schema\":1,\"kind\":\"hc-site-survey-result\",\"input_id\":\"" + data.input_id + "\",\"world\":\"chernarusplus\",";
+        string header = "{\"schema\":1,\"kind\":\"hc-site-survey-result\",\"input_id\":\"" + data.input_id + "\",";
+        header = header + "\"world\":\"" + surveyWorld + "\",";
         header = header + "\"params\":{\"grid_n\":" + m_GridN.ToString() + ",\"cell_n\":" + m_CellN.ToString() + ",\"grid_m\":" + m_GridM.ToString() + ",\"window_m\":" + m_Window.ToString() + ",\"cell_m\":" + m_CellM.ToString();
         header = header + ",\"box_height_m\":" + m_BoxH.ToString() + ",\"box_lift_m\":" + m_Lift.ToString() + ",\"shrink_m\":" + m_Shrink.ToString() + "},";
         FPrintln(m_File, header);

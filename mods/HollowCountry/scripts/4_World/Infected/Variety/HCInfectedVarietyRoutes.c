@@ -43,9 +43,25 @@ class HCInfectedVarietyRoutes
         if (!s_Config.EnableMigration) { HCRefuse("off_EnableMigration"); return; }
         s_Fault = "variety_route_document_unavailable";
         HCHordeRouteDocument document;
-        if (!HCGroupJson<HCHordeRouteDocument>.Load("$mission:hollow-country/infected/route-surveys.json", 32768, document))
+        // Legacy root on chernarusplus; worlds/<w>/ elsewhere, "" when the world is unknown.
+        // Another world without its own survey keeps native wander and refuses with the shared reason.
+        string routePath = HCWorldProfile.MissionData("infected/route-surveys.json");
+        bool legacyWorld = HCWorldProfile.IsLegacy();
+        if (!legacyWorld && (routePath == "" || !FileExist(routePath)))
+        {
+            s_Fault = "world_data_missing";
+            HCRefuse(s_Fault);
+            return;
+        }
+        if (!HCGroupJson<HCHordeRouteDocument>.Load(routePath, 32768, document))
         {
             HCRefuse("route_document_unavailable_native_wander_retained");
+            return;
+        }
+        if (!legacyWorld && document && HCBuildIdentity.CanonicalWorld(document.WorldName) != HCWorldProfile.WorldName())
+        {
+            s_Fault = "world_data_mismatch";
+            HCRefuse(s_Fault);
             return;
         }
         if (!document || document.SchemaVersion != 1 || document.WorldName != GetGame().GetWorldName() || !HCHordeRoutes.ValidDefaults(document.Defaults)) { HCRefuse("route_document_invalid_native_wander_retained"); return; }

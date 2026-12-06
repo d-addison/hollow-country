@@ -122,6 +122,9 @@ class HCServer
         }
         m_SettingsRefusalLogged = false;
         HCModuleReadiness.HCUseBegin();
+        // Map-agnostic P1-A: one [HC World] line per boot; counted only when the engine named a world.
+        HCWorldProfile.Report();
+        if (HCWorldProfile.WorldName() != "") { HCModuleReadiness.HCUse("World", "world_profile_resolved"); }
         m_Settings = loaded;
         HCModuleReadiness.HCRegisterModuleUses("ClientUI");
         m_Registry = new HCModuleRegistry();

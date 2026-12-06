@@ -12,11 +12,11 @@ W = 'mods/HollowCountryExpansionAI/scripts/4_World/'
 
 class IndexedIncDecRule(unittest.TestCase):
     def findings(self, text):
-        return [f for f in lint.lint_texts({W + 'Index.c': text}) if f.rule == 'HC-E061']
+        return [f for f in lint.lint_texts({W + 'Index.c': text}) if f.rule == 'HC-E062']
 
     def test_indexed_operands(self):
         self.assertIn(lint.rule_indexed_incdec, lint.ALL_RULES)
-        self.assertIn('HC-E061', lint.RULES)
+        self.assertIn('HC-E062', lint.RULES)
         for operand in ('a[i]', 'this.a[i]', 'stats.found[i]', 'x.y.z[i]',
                         'GetArray()[i]', 'GetOwner(x[i]).items[j]',
                         'a[i][j]', 'a[indexes[j]]', '(GetArray())[i]',

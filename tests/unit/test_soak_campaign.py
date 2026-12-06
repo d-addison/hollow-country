@@ -1806,3 +1806,51 @@ class AIClearEvidenceTests(unittest.TestCase):
             report = '\n'.join(camp.ai_clear_report_lines(rpt))
             self.assertIn('cumulative, not attributable deltas', report)
             self.assertIn('Excluded observed infected counters: InfectedVariety/actor_woken.', report)
+
+
+class WorldMissionTests(Tmp):
+    """--world picks dayzOffline.<world>; a missing stock mission refuses before staging."""
+    def setUp(self):
+        super().setUp()
+        self.server = make_server(self.root)
+        self.client = make_client(self.root)
+
+    def add_mission(self, name):
+        mission = self.server / 'mpmissions' / name
+        mission.mkdir(parents=True)
+        (mission / 'cfggameplay.json').write_text(json.dumps(GAMEPLAY))
+        return mission
+
+    def stager(self, **world):
+        return camp.Stager(self.server, self.client, self.root / 'state', **world)
+
+    def test_enoch_picks_its_mission_among_several(self):
+        enoch = self.add_mission('dayzOffline.enoch')
+        self.assertEqual(self.stager(world='enoch').mission_dir(), enoch)
+        self.assertEqual(self.stager(world='chernarusplus').mission_dir(),
+                         self.server / 'mpmissions/dayzOffline.chernarusplus')
+
+    def test_legacy_pick_is_unchanged_without_world(self):
+        self.add_mission('dayzOffline.enoch')
+        self.assertEqual(self.stager().mission_dir(), self.server / 'mpmissions/dayzOffline.chernarusplus')
+
+    def test_enoch_without_its_mission_refuses_and_stages_nothing(self):
+        stager = self.stager(world='enoch')
+        before = sorted(p for p in self.server.rglob('*'))
+        with self.assertRaisesRegex(camp.Refused, '^refused world_mission_missing=dayzOffline.enoch$'):
+            stager.stage(make_addon(self.root), {'steps': []}, log=lambda text: None)
+        self.assertEqual(sorted(p for p in self.server.rglob('*')), before)
+        self.assertFalse(stager.receipt_path.exists())
+
+    def test_main_refuses_before_building_and_unknown_world_exits_2(self):
+        host = mock.Mock()
+        host.state.return_value = 'gone'
+        with mock.patch.object(camp, 'step_script', side_effect=AssertionError('scripted')), \
+                mock.patch('tools.testing.test_addon.build', side_effect=AssertionError('built')):
+            code, text = MainTests.run_main(self, ['stage', '--client-root', str(self.client),
+                                                   '--world', 'enoch'], host=host)
+        self.assertEqual((code, text), (2, 'soak_campaign: refused world_mission_missing=dayzOffline.enoch\n'))
+        with redirect_stdout(StringIO()), mock.patch('sys.stderr', StringIO()), \
+                self.assertRaises(SystemExit) as error:
+            MainTests.run_main(self, ['stage', '--world', 'atlantis'])
+        self.assertEqual(error.exception.code, 2)

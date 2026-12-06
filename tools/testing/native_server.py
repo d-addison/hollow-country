@@ -28,6 +28,7 @@ import subprocess
 import sys
 import time
 
+from tools.package import world as worlds
 from tools.testing import native_common as common
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -341,11 +342,11 @@ def await_cleanup(ledger, proc_root, net_root, ip, port, grace=CLEANUP_GRACE_SEC
 
 # --- The native run (owner host only) -----------------------------------------------------------
 
-def stock_guard_paths(server_root):
+def stock_guard_paths(server_root, world=worlds.DEFAULT_WORLD):
     root = Path(server_root)
     files = {"server_exe": root / "DayZServer_x64.exe", "diag_exe": root / "DayZDiag_x64.exe",
              "battleye_dll": root / "battleye/BEServer_x64.dll",
-             "mission_init": root / "mpmissions/dayzOffline.chernarusplus/init.c"}
+             "mission_init": worlds.mission_init(root, world)}
     directories = {"mission": root / "mpmissions", "keys": root / "keys"}
     return files, directories
 
@@ -368,11 +369,12 @@ def refuse_hosted_ci(environ=None):
 def run_wine(tree, out, *, commit=None, seconds=900, expect_pin=None, claim=None, sign=True,
              cache=None, lock_path=None, proc_root="/proc", net_root="/proc/net", popen=subprocess.Popen,
              signer=None, server_root=None, prefix=None, sleep=time.sleep, clock=time.monotonic,
-             grace=CLEANUP_GRACE_SECONDS):
+             grace=CLEANUP_GRACE_SECONDS, world=worlds.DEFAULT_WORLD):
     """Wrap compile_gate in an owned child, observe it, and return the judged verdict.
 
     Pre-launch refusals (hosted CI, a pin the tree does not produce, an unsafe output path) return a
     FAIL verdict without launching anything. Everything native runs under the shared host lock.
+    A named non-legacy world without its stock mission is refused (world_mission_missing) before launch.
     """
     from tools.release import compile_gate
     from tools.release.host_lock import host_lock
@@ -383,7 +385,11 @@ def run_wine(tree, out, *, commit=None, seconds=900, expect_pin=None, claim=None
     if out.exists():
         raise ValueError("output directory must be fresh")
     cache = Path(cache) if cache else Path.home() / ".cache/hollow-country/compile-gate"
-    server_root, prefix, reason = compile_gate.prerequisites(server_root, prefix)
+    legacy = worlds.is_legacy(world)
+    world_options = {} if legacy else {"world": world}
+    server_root, prefix, reason = compile_gate.prerequisites(server_root, prefix, **world_options)
+    if reason and reason.startswith(compile_gate.WORLD_MISSION_MISSING):
+        raise ValueError(reason)
     if reason:
         return {"schema": 1, "provider": "wine", "outcome": "BLOCKED", "reason": "prerequisite_absent",
                 "detail": reason, "client_count": 0, "acceptance": "not_accepted", "checks": [], "claims": [],
@@ -407,13 +413,15 @@ def run_wine(tree, out, *, commit=None, seconds=900, expect_pin=None, claim=None
                 evidence["signed_dir"] = str(out / "signed")
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 evidence["signature_report"] = {"status": "failed", "error": compile_gate.private(error)[:300]}
-        files, directories = stock_guard_paths(server_root)
+        files, directories = stock_guard_paths(server_root, world)
         before = common.snapshot_guard(files, directories)
         argv = [sys.executable, "-B", "-m", "tools.release.compile_gate", "--tree", str(Path(tree).resolve()),
                 "--seconds", str(seconds), "--cache", str(cache),
                 "--server-root", str(server_root), "--prefix", str(prefix)]
         if commit:
             argv += ["--commit", commit]
+        if not legacy:
+            argv += ["--world", world]
         started_ns = time.time_ns()
         existing = run_dirs(cache)
         ledger = common.Ledger()
@@ -533,6 +541,7 @@ def main(argv=None):
         item.add_argument("--seconds", type=int, default=900)
         item.add_argument("--out", type=Path)
         item.add_argument("--no-sign", action="store_true")
+        worlds.add_world_arg(item)
     args = parser.parse_args(argv)
     if args.command == "plan":
         print(json.dumps(plan_report(), sort_keys=True, indent=2))
@@ -547,6 +556,8 @@ def main(argv=None):
         return 0 if verdict["outcome"] == "PASS" else 1
     out = args.out or Path.home() / ".cache/hollow-country/native-adapter" / ("run-%d" % time.time_ns())
     options = {"commit": args.commit, "seconds": args.seconds, "sign": not args.no_sign}
+    if not worlds.is_legacy(args.world):
+        options["world"] = args.world
     expected = None
     if args.command == "control":
         expected = CONTROLS[args.control][0]

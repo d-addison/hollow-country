@@ -15,6 +15,8 @@ class HCCellarsModule : HCModule
     protected int m_PendingClasses;
     protected ref HCCellarSamplerData m_Survey;
     protected ref HCCellarSamplerData m_Measurement;
+    // Non-legacy worlds only: world_data_missing or world_data_mismatch for the class list.
+    protected string m_WorldRefusal;
 
     override string GetName() { return "Cellars"; }
     override HCOperationalStatus HCGetOperationalStatus() { return m_HC31Status; }
@@ -39,7 +41,7 @@ class HCCellarsModule : HCModule
     {
         m_MeasuredClasses = 0;
         m_PendingClasses = 0;
-        if (!m_Survey || m_Survey.SchemaVersion != 1 || m_Survey.WorldName != "chernarusplus" || !m_Survey.Classes) { return false; }
+        if (!m_Survey || m_Survey.SchemaVersion != 1 || m_Survey.WorldName != HCWorldProfile.WorldName() || !m_Survey.Classes) { return false; }
         int total = m_Survey.Classes.Count();
         if (total < 1 || total > 64) { return false; }
         for (int surveyIndex = 0; surveyIndex < total; surveyIndex++)
@@ -91,9 +93,14 @@ class HCCellarsModule : HCModule
     {
         m_MeasuredClasses = 0;
         m_PendingClasses = 0;
-        string path = "$mission:hollow-country/cellars/classes.json";
+        m_WorldRefusal = "";
+        // Legacy root on chernarusplus; worlds/<w>/ elsewhere, "" when the world is unknown.
+        string path = HCWorldProfile.MissionData("cellars/classes.json");
         if (FileExist("$profile:HollowCountry/cellar-classes.json")) { path = "$profile:HollowCountry/cellar-classes.json"; }
+        bool legacyWorld = HCWorldProfile.IsLegacy();
+        if (!legacyWorld && (path == "" || !FileExist(path))) { m_WorldRefusal = "world_data_missing"; return false; }
         if (!HCGroupJson<HCCellarSamplerData>.Load(path, 32768, m_Survey)) { return false; }
+        if (!legacyWorld && m_Survey && m_Survey.WorldName != HCWorldProfile.WorldName()) { m_WorldRefusal = "world_data_mismatch"; return false; }
         if (!HCCountEvidence()) { return false; }
         string output = "$profile:HollowCountry/cellars-measured.json";
         if (FileExist(output + ".tmp")) { return false; }
@@ -116,7 +123,17 @@ class HCCellarsModule : HCModule
         string state = "ready";
         string reason = HCCellarAdmission.HCReason();
         if (!HCCellarAdmission.HCAdmitted()) { state = "off"; reason = "cellar_admission_closed"; }
-        if (!HCReadCounts()) { state = "degraded"; reason = "measurement_counts_unavailable"; }
+        if (!HCReadCounts())
+        {
+            state = "degraded";
+            reason = "measurement_counts_unavailable";
+            // Another world without its own class list refuses; Chernarus keeps the line above.
+            if (m_WorldRefusal != "")
+            {
+                state = "refused";
+                reason = m_WorldRefusal;
+            }
+        }
         HCReceipt(state, reason);
         HCReached.Mark("cellars.admission_logged");
         m_Survey = null;

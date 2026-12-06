@@ -123,6 +123,8 @@ class HCGapcodeStoryIndex : Managed
     protected bool m_Complete;
     protected bool m_Off;
     protected bool m_Logged;
+    // Non-legacy worlds only: the header names another world (reason world_data_mismatch).
+    protected bool m_WorldMismatch;
     protected string m_Reason = "HC42_INDEX_LOADING";
     protected ref HCGapcodeStoryCandidate m_Selected;
     protected ref HCGapcodeStoryCandidate m_Scanning;
@@ -144,9 +146,18 @@ class HCGapcodeStoryIndex : Managed
         if (m_Off) { HCRefuse("HC42_OPERATOR_OFF"); return; }
         m_Limits = HCGapcodeStoryLimits.HCLoad();
         if (!m_Limits) { HCRefuse("HC42_INDEX_CONFIG_INVALID"); return; }
-        m_Input = OpenFile("$mission:hollow-country/events/story-sites.json", FileMode.READ);
+        m_WorldMismatch = false;
+        // Legacy root on chernarusplus; worlds/<w>/ elsewhere, "" when the world is unknown.
+        string sourcePath = HCWorldProfile.MissionData("events/story-sites.json");
+        if (sourcePath != "") { m_Input = OpenFile(sourcePath, FileMode.READ); }
         if (m_Input) { m_InputOpen = true; }
-        if (!m_InputOpen) { HCRefuse("HC42_INDEX_MISSING"); return; }
+        if (!m_InputOpen)
+        {
+            string missingReason = "HC42_INDEX_MISSING";
+            if (!HCWorldProfile.IsLegacy()) { missingReason = "world_data_missing"; }
+            HCRefuse(missingReason);
+            return;
+        }
         // Read and decode on separate bounded visits. The pump supplies the
         // shared frame deadline; normal ticks retain STORY_INDEX admission.
         m_Reading = true;
@@ -209,7 +220,12 @@ class HCGapcodeStoryIndex : Managed
                 HCGapcodeStoryHeader header;
                 string headerError;
                 if (!JsonFileLoader<HCGapcodeStoryHeader>.LoadData(m_Header, header, headerError) || !header) { return false; }
-                if (header.SchemaVersion != 1 || header.WorldName != "chernarusplus" || header.Package != "HC-42") { return false; }
+                if (header.SchemaVersion != 1 || header.Package != "HC-42") { return false; }
+                if (header.WorldName != HCWorldProfile.WorldName())
+                {
+                    m_WorldMismatch = !HCWorldProfile.IsLegacy();
+                    return false;
+                }
                 m_Header = "";
                 m_Phase = 1;
                 return true;
@@ -340,7 +356,13 @@ class HCGapcodeStoryIndex : Managed
                 m_BufferCursor = end;
                 if (end < m_Buffer.Length()) { m_BufferCursor++; }
                 m_LineCursor++;
-                if (!HCLine(line)) { HCRefuse("HC42_INDEX_INVALID"); return; }
+                if (!HCLine(line))
+                {
+                    string invalidReason = "HC42_INDEX_INVALID";
+                    if (m_WorldMismatch) { invalidReason = "world_data_mismatch"; }
+                    HCRefuse(invalidReason);
+                    return;
+                }
             }
             return;
         }
@@ -376,7 +398,7 @@ class HCGapcodeStoryIndex : Managed
     {
         HCEventSite site = new HCEventSite;
         site.Id = source.Id;
-        site.WorldName = "chernarusplus";
+        site.WorldName = HCWorldProfile.WorldName();
         site.Position = source.Anchor;
         site.Destination = source.Anchor;
         site.Reviewed = true;
@@ -388,7 +410,7 @@ class HCGapcodeStoryIndex : Managed
 
     static bool HCPinnedSite(HCEventSite site)
     {
-        if (!site || !site.Reviewed || site.Surveyed || site.WorldName != "chernarusplus") { return false; }
+        if (!site || !site.Reviewed || site.Surveyed || site.WorldName != HCWorldProfile.WorldName()) { return false; }
         if (site.Provenance != "HC42-admitted-unverified" || site.Id == "" || site.SourceSha256 == "") { return false; }
         if (site.RewardCache || site.ItemClass != "" || !HCEventRuntimePolicy.PositionValid(site.Position)) { return false; }
         return site.Position == site.Destination && site.Position[1] != 0;

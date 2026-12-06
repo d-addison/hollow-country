@@ -295,7 +295,7 @@ class HCForageModule : HCModule
     protected bool HCValidState(int now)
     {
         if (!m_State || m_State.Version != 1) { return false; }
-        if (m_State.WorldName != "chernarusplus") { return false; }
+        if (m_State.WorldName != HCWorldProfile.WorldName()) { return false; }
         if (!m_State.Spots || m_State.Spots.Count() > RECORD_CAP) { return false; }
         for (int spotIndex = 0; spotIndex < m_State.Spots.Count(); spotIndex++)
         {
@@ -335,12 +335,13 @@ class HCForageModule : HCModule
             HCReceipt("off", "preference_or_authority");
             return;
         }
-        string worldName = GetGame().GetWorldName();
-        worldName.ToLower();
-        if (worldName != "chernarusplus")
+        string worldName = HCWorldProfile.WorldName();
+        // Forage nodes need reviewed forest surfaces (HCWorldProfile.SurfaceIs) and the reviewed
+        // 200 m cell grid; only chernarusplus has them, so another world refuses before any store IO.
+        if (!HCWorldProfile.IsLegacy())
         {
-            m_Status.HCPublish("refused", "world_unsupported");
-            HCReceipt("refused", "world_unsupported");
+            m_Status.HCPublish("refused", "world_data_missing");
+            HCReceipt("refused", "world_data_missing");
             return;
         }
         int now = HCGroupClock.Utc();
@@ -507,8 +508,7 @@ class HCForageModule : HCModule
         if (GetGame().SurfaceIsPond(position[0], position[2])) { return false; }
         string surface;
         GetGame().SurfaceGetType(position[0], position[2], surface);
-        surface.ToLower();
-        bool forest = surface.IndexOf("cp_conifer_") == 0 || surface.IndexOf("cp_broadleaf_") == 0;
+        bool forest = HCWorldProfile.SurfaceIs(surface, "conifer") || HCWorldProfile.SurfaceIs(surface, "broadleaf");
         if (!forest) { return false; }
         float slopeX = GetGame().SurfaceY(position[0] + 1, position[2]);
         float slopeZ = GetGame().SurfaceY(position[0], position[2] + 1);

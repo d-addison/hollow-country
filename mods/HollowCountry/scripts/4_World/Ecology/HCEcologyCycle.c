@@ -318,8 +318,8 @@ class HCEcologyCycle
     protected bool ForestSurface(string surface)
     {
         if (surface.Length() > 128) { return false; }
-        surface.ToLower();
-        return surface.IndexOf("cp_conifer_") == 0 || surface.IndexOf("cp_broadleaf_") == 0;
+        // Chernarus prefixes live in HCWorldProfile; other worlds have no reviewed forest surfaces yet.
+        return HCWorldProfile.SurfaceIs(surface, "conifer") || HCWorldProfile.SurfaceIs(surface, "broadleaf");
     }
 
     protected void Visit(AnimalBase animal, int utc)

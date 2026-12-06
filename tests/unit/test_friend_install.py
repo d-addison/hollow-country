@@ -158,5 +158,50 @@ class InstallRecoveryTests(unittest.TestCase):
         self.assertEqual(fi.tree_inventory(self.mission), self.before)
 
 
+class WorldGateTests(unittest.TestCase):
+    """Map-agnostic P2-D: overlays authored for another world are skipped with a printed reason."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.server = Path(temporary.name)
+        self.output = io.StringIO()
+        self.ctx = fi.Ctx(fi.build_parser().parse_args(['--apply', '--assume-stopped']), self.output, None)
+        self.ctx.server = self.server
+
+    def use(self, mission):
+        self.ctx.manifest = {'schema': 1, 'mission': mission}
+        self.ctx.world = fi.overlays.manifest_world(self.ctx.manifest)
+        (self.server / 'mpmissions' / mission).mkdir(parents=True, exist_ok=True)
+        return self.server / 'mpmissions' / mission
+
+    def test_legacy_bundle_keeps_every_layer_silently(self):
+        self.assertEqual(self.ctx.world, 'chernarusplus')
+        self.use('dayzOffline.chernarusplus')
+        self.assertEqual(self.ctx.world, 'chernarusplus')
+        for layer in ('infected-variety', 'hc-events', 'map-overlay'):
+            self.assertTrue(fi.world_layer(self.ctx, layer))
+        self.assertEqual(self.output.getvalue(), '')
+
+    def test_mismatching_layer_is_skipped_once_with_the_reason(self):
+        mission = self.use('dayzOffline.enoch')
+        with mock.patch.object(fi, 'tree_writer', return_value=contextlib.nullcontext()), \
+                mock.patch.object(fi, 'globals_heal'), \
+                mock.patch.object(fi.infected_variety, 'install') as install:
+            self.assertEqual(fi.do_variety(self.ctx, mission), 'done')
+            self.assertEqual(fi.do_variety(self.ctx, mission), 'done')
+        install.assert_not_called()
+        line = fi.overlays.world_skip_line('infected-variety', 'enoch')
+        self.assertEqual(self.output.getvalue().count(line), 1)
+        self.assertTrue(line.startswith('overlay_world_mismatch layer=infected-variety overlay_world=chernarusplus '
+                                        'manifest_world=enoch'))
+
+    def test_map_overlay_step_is_skipped_on_another_world(self):
+        self.use('dayzOffline.enoch')
+        state, lines, action = fi.plan_overlays_map(self.ctx, None)
+        self.assertEqual((state, action), ('skipped', None))
+        self.assertEqual(lines, [fi.overlays.world_skip_line('map-overlay', 'enoch')])
+
+
 if __name__ == '__main__':
     unittest.main()

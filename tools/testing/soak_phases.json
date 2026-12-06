@@ -2394,6 +2394,13 @@
    ],
    "status": "pending-driver",
    "note": "Pending driver: needs a second boot with a changed ShelterSeedSalt on a profile that already holds shelter Sites rows; the soak campaign has no restart driver. No synthetic counter increments."
+  },
+  "World/world_profile_resolved": {
+   "phase": "join",
+   "how": [
+    "timer:1m",
+    "code:HCServer.c"
+   ]
   }
  }
 }

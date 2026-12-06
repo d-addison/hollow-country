@@ -5,6 +5,11 @@
 // ai_scripts.pbo eAIDynamicPatrol SpawnAI_Deferred/Despawn and eAIFormation
 // ToWorld/GetPosition are reused by HCXZoneGuardsSites. No targeting port.
 // All capacity/slice values remain provisional for 3..6 players; runtime=PENDING.
+// Map-agnostic B.2: the only world field read from a zone catalog. Empty means the legacy map.
+class HCXZoneGuardsWorldTag
+{
+    string WorldName;
+}
 class HCXZoneGuardsPack : HCNativeInfectedPack
 {
     bool Active = true;
@@ -74,18 +79,32 @@ class HCXZoneGuards : HCModule
     }
     static bool StateValid(string state) { return state == "held" || state == "overrun" || state == "abandoned"; }
     // An absent mission catalog has the same small stock-map sample compiled in
-    // for Workshop-only installs. Invalid existing catalogs fail closed.
-    protected HCXZoneGuardsCatalog LoadCatalog()
+    // for Workshop-only installs on the legacy map only. Invalid existing catalogs fail closed.
+    // Another world without its own catalog refuses with world_data_missing (worldRefusal).
+    protected HCXZoneGuardsCatalog LoadCatalog(out string worldRefusal)
     {
-        string path = "$mission:hollow-country/ai/zones.json";
-        if (!FileExist(path)) { path = "$mission:hollow-country/ai/zones.sample.json"; }
+        worldRefusal = "";
+        string path = HCWorldProfile.MissionData("ai/zones.json");
+        string samplePath = HCWorldProfile.MissionData("ai/zones.sample.json");
+        if (path == "" || !FileExist(path)) { path = samplePath; }
         HCXZoneGuardsCatalog catalog = new HCXZoneGuardsCatalog;
-        if (FileExist(path))
+        if (path != "" && FileExist(path))
         {
             string raw = HCWorldStore.Read(path);
             string error;
             if (raw == "" || !JsonFileLoader<HCXZoneGuardsCatalog>.LoadData(raw, catalog, error)) { return null; }
+            HCXZoneGuardsWorldTag tag;
+            string tagError;
+            if (!JsonFileLoader<HCXZoneGuardsWorldTag>.LoadData(raw, tag, tagError) || !tag) { return null; }
+            string running = HCWorldProfile.WorldName();
+            if (tag.WorldName == "" && !HCWorldProfile.IsLegacy()) { worldRefusal = "world_data_mismatch"; return null; }
+            if (tag.WorldName != "" && tag.WorldName != running) { worldRefusal = "world_data_mismatch"; return null; }
             return catalog;
+        }
+        if (!HCWorldProfile.IsLegacy())
+        {
+            worldRefusal = "world_data_missing";
+            return null;
         }
         AddSample(catalog, "sample-nwaf", "NWAF", "4710 340.478149 10500", "held", 2);
         AddSample(catalog, "sample-balota", "Balota", "5560 69.383011 2750", "abandoned", 2);
@@ -134,8 +153,9 @@ class HCXZoneGuards : HCModule
         m_StatusLogLine = "";
         m_StatusLogAt = 0;
         if (!m_Config) { m_Refusal = "zone_settings_invalid"; return; }
-        if (!HCBuildIdentity.SameWorld("chernarusplus", GetGame().GetWorldName())) { m_Refusal = "zone_world_mismatch"; return; }
-        HCXZoneGuardsCatalog catalog = LoadCatalog();
+        string worldRefusal;
+        HCXZoneGuardsCatalog catalog = LoadCatalog(worldRefusal);
+        if (worldRefusal != "") { m_Refusal = worldRefusal; return; }
         if (!catalog || !catalog.zones || catalog.zones.Count() < 1 || catalog.zones.Count() > m_Config.MaxZones || !LoadState()) { m_Refusal = "zone_catalog_or_journal_invalid"; return; }
         map<string, bool> ids = new map<string, bool>;
         map<string, HCXZoneGuardsRow> rowsById = new map<string, HCXZoneGuardsRow>;

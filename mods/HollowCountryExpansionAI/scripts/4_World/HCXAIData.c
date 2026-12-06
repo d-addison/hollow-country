@@ -198,7 +198,9 @@ class HCXAISitePolicy
 {
     ref HC43ContentManifest HC43;
     int SchemaVersion = 1;
-    string WorldName = "chernarusplus";
+    // A policy without WorldName is the legacy map's (map-agnostic B.2), so the patrol
+    // director's world check refuses it on every other world.
+    string WorldName = HCWorldProfile.LEGACY_WORLD;
     string BuildVersion = "1.30.164289";
     string ObserverPolicy = "native-eai";
     int MaxActiveAI = HCAILimits.Get().MaxActiveAI;

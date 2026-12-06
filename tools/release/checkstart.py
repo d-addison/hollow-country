@@ -5,7 +5,9 @@ Without --start, attach to the newest RPT (or --rpt); never launch a process.
 With --start, require no server running, invoke start-server.bat, follow a NEW RPT.
 Exit codes: 0 connect-enabled after settle, readiness convergence and R4 <= configured Hive allowance; 2 install check failed; 3 compile;
 4 crash/dump; 5 process gone; 6 stall; 7 readiness exceeds R4 on the RPT clock; 8 interop unknown;
-9 input/start/timeout error; 10 persistence corruption; 11 runtime script error; 130 interrupted. No exit path stops the server.
+9 input/start/timeout error (also world_config_invalid); 10 persistence corruption; 11 runtime script error;
+130 interrupted. No exit path stops the server. --world applies config/worlds/<world>.json (design B.5): a
+listed (module, world_data_missing|world_unreviewed) not-ready line is a printed waiver, never acceptance.
 """
 import argparse
 from contextlib import ExitStack
@@ -15,6 +17,7 @@ import re
 from pathlib import Path
 import time
 
+from tools.package import world as worlds
 from tools.setup import winproc
 from tools.release.rpt_summary import Summary, failure, filtered, MISSION_LOADED, READY, ReadinessTiming
 from tools.release.acceptance_targets import load_targets, TargetsError
@@ -49,7 +52,8 @@ def watch(args, before, old_dumps, *, targets=None):
     except TargetsError as error:
         print('checkstart acceptance targets invalid: ' + str(error), flush=True)
         return 'input_error', args.rpt
-    timing = ReadinessTiming()
+    waivers = getattr(args, 'world_waivers', frozenset())
+    timing = ReadinessTiming(waivers)
     began = last_growth = time.monotonic()
     connected_at = None
     rpt = args.rpt
@@ -65,7 +69,8 @@ def watch(args, before, old_dumps, *, targets=None):
     pending_at_settle = None
 
     def pending_modules():
-        return sorted(module for module, (ready, _) in ready_last.items() if not ready)
+        return sorted(module for module, (ready, reason) in ready_last.items()
+                      if not ready and not worlds.waived(waivers, module, reason))
 
     def report_pending(modules):
         details = '; '.join(f'{module} reason={ready_last[module][1]}' for module in modules)
@@ -211,6 +216,7 @@ def main(argv=None, *, targets=None, entries=None):
     parser.add_argument('--retry-seconds', type=float, default=2)
     parser.add_argument('--system32', type=Path, default=winproc.SYSTEM32)
     parser.add_argument('--interop-cwd', default='/mnt/c')
+    worlds.add_world_arg(parser)
     args = parser.parse_args(argv)
     if args.start and args.rpt:
         parser.error('--rpt cannot be used with --start')
@@ -229,6 +235,16 @@ def main(argv=None, *, targets=None, entries=None):
         parser.error('profiles directory unavailable')
     args.interop = dict(attempts=args.interop_attempts, timeout=args.interop_timeout,
                         retry_seconds=args.retry_seconds, system32=args.system32, cwd=args.interop_cwd)
+    world_options = {}
+    if args.world_explicit:
+        # Validated before the install check or any launch; an invalid config never yields a verdict.
+        try:
+            world_options = dict(world=args.world, waivers=worlds.load_waivers(args.world))
+        except worlds.WorldConfigInvalid as error:
+            print('refused ' + str(error))
+            print('boot_verdict=input_error')
+            return 9
+        args.world_waivers = world_options['waivers']  # empty on the legacy world
     rpt = None
     lease = ExitStack()
     try:
@@ -271,7 +287,7 @@ def main(argv=None, *, targets=None, entries=None):
         outcome, rpt = watch(args, before, old_dumps, targets=targets)
         activity_result = None
         if rpt is not None:
-            summary = Summary(rpt, targets=targets, entries=entries)
+            summary = Summary(rpt, targets=targets, entries=entries, **world_options)
             try:
                 summary.scan().print()
                 activity_result = summary.activity

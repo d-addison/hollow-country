@@ -62,6 +62,12 @@ class HCVisualSeasons
             Print("[HC Plan] HC-6 season=unavailable elapsed=0 clock=server-uptime state=refused reason=weather-owner count=0 runtime=PENDING");
             return false;
         }
+        // Map-agnostic B.5: visual seasons follow the reviewed atmosphere owner only.
+        if (!HCAtmosphereQualification.OwnerReviewed())
+        {
+            Print("[HC Plan] HC-6 season=unavailable elapsed=0 clock=server-uptime state=refused reason=world_unreviewed count=0 runtime=PENDING");
+            return false;
+        }
         m_Config = HCVisualSeasonIO.HCLoadConfig();
         if (!m_Config)
         {
@@ -299,6 +305,7 @@ class auditseason_Phase
     static int HCReadOwnerPhase()
     {
         if (!GetGame() || !GetGame().IsServer()) { return -1; }
+        if (!HCAtmosphereQualification.OwnerReviewed()) { return -1; }
         Mission seasonMission = GetGame().GetMission();
         if (!seasonMission) { return -1; }
         ChernarusPlusData seasonData = ChernarusPlusData.Cast(seasonMission.GetWorldData());

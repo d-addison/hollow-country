@@ -331,3 +331,80 @@ class CheckstartTests(unittest.TestCase):
                              targets=targets, entries=[])
         self.assertEqual(code, boot.CODES['connect_enabled'])
         self.assertIn('"limit_seconds": 2', output.getvalue())
+
+
+WAIVED = '12:00:01 [HC Ready] module=Ecology enabled=true ready=false reason=world_data_missing runtime=PENDING\n'
+ECOLOGY = frozenset({('Ecology', 'world_data_missing')})
+
+
+class WorldWaiverTests(unittest.TestCase):
+    """Design B.5 boot verdict: listed world waivers pass and print; Chernarus never waives."""
+    setup_watch = CheckstartTests.setup_watch
+    watch = CheckstartTests.watch
+
+    def boot(self, args, *extra):
+        now = [0]
+        def sleep(seconds):
+            now[0] += seconds
+        result = SimpleNamespace(returncode=0, attempts=1, stdout='', stderr='')
+        with patch.object(boot.time, 'monotonic', side_effect=lambda: now[0]), \
+                patch.object(boot.time, 'sleep', side_effect=sleep), \
+                patch.object(boot.winproc, 'process_state', return_value='running'), \
+                patch.object(boot.winproc, 'run', return_value=result) as install, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            code = boot.main([
+                '--bundle', 'fake', '--profiles', str(args.profiles), '--rpt', str(args.rpt),
+                '--settle-minutes', str(args.settle_minutes),
+                '--ready-deadline-minutes', str(args.ready_deadline_minutes),
+                '--timeout-seconds', str(args.timeout_seconds), '--stall-seconds', str(args.stall_seconds),
+                '--poll-seconds', str(args.poll_seconds), *extra])
+        return code, output.getvalue(), install
+
+    def test_watch_skips_listed_waiver_only_when_given(self):
+        args = self.setup_watch(MISSION + CONNECT + READY + WAIVED)
+        args.world_waivers = ECOLOGY
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.watch(args)[0], 'connect_enabled')
+        del args.world_waivers
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertNotEqual(self.watch(args)[0], 'connect_enabled')
+        self.assertIn('readiness pending: Ecology', output.getvalue())
+
+    def test_enoch_listed_waiver_passes_and_prints(self):
+        args = self.setup_watch(MISSION + CONNECT + READY + WAIVED)
+        with patch.object(boot.worlds, 'load_waivers', return_value=ECOLOGY) as load:
+            code, output, _ = self.boot(args, '--world', 'enoch')
+        load.assert_called_once_with('enoch')
+        self.assertEqual(code, boot.CODES['connect_enabled'])
+        self.assertIn('world=enoch expected_missing=1\n', output)
+        self.assertIn('waived module=Ecology reason=world_data_missing\n', output)
+
+    def test_same_line_fails_without_world_and_on_chernarus(self):
+        for extra in ((), ('--world', 'chernarusplus')):
+            with self.subTest(extra=extra):
+                args = self.setup_watch(MISSION + CONNECT + READY + WAIVED)
+                code, output, _ = self.boot(args, *extra)
+                # Still pending at the deadline: the existing fail-closed verdict, never 0.
+                self.assertNotEqual(code, 0)
+                self.assertIn('readiness pending: Ecology', output)
+                self.assertIn('outcome=not_ready\n', output)
+                self.assertNotIn('waived module=', output)
+                self.assertEqual('world=' in output, bool(extra))
+
+    def test_invalid_world_config_refuses_before_install_check(self):
+        args = self.setup_watch(MISSION + CONNECT + READY + WAIVED)
+        invalid = boot.worlds.WorldConfigInvalid('enoch', 'detail=reason_not_waivable index=0')
+        with patch.object(boot.worlds, 'load_waivers', side_effect=invalid):
+            code, output, install = self.boot(args, '--world', 'enoch')
+        self.assertEqual(code, 9)
+        self.assertEqual(output, 'refused world_config_invalid world=enoch detail=reason_not_waivable index=0\n'
+                                 'boot_verdict=input_error\n')
+        install.assert_not_called()
+
+    def test_unknown_world_exits_2(self):
+        args = self.setup_watch('')
+        with patch.object(boot.winproc, 'run') as install, contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaises(SystemExit) as error:
+            boot.main(['--bundle', 'fake', '--profiles', str(args.profiles), '--world', 'atlantis'])
+        self.assertEqual(error.exception.code, 2)
+        install.assert_not_called()

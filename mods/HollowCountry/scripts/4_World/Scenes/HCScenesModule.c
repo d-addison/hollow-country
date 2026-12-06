@@ -294,14 +294,17 @@ class HCScenesModule : HCModule
             m_Refusal = "prior_cleanup_pending";
             return;
         }
-        string world;
-        GetGame().GetWorldName(world);
-        world.ToLower();
-        if (world != "chernarusplus")
+        // Chernarus runs on its compiled-in review. Another world needs its own scene catalogue
+        // (worlds/<w>/events/scene-chains.json); without it the module refuses before any store opens.
+        if (!HCWorldProfile.IsLegacy())
         {
-            Print("[HollowCountry] V2 scenes refused; no reviewed sites for this world");
-            m_Refusal = "no_reviewed_sites_for_world";
-            return;
+            string chainsPath = HCWorldProfile.MissionData("events/scene-chains.json");
+            if (chainsPath == "" || !FileExist(chainsPath))
+            {
+                Print("[HollowCountry] V2 scenes refused; world_data_missing world=" + HCWorldProfile.WorldName());
+                m_Refusal = "world_data_missing";
+                return;
+            }
         }
         int now = Now();
         if (now < 1)

@@ -19,6 +19,7 @@ import subprocess
 import time
 
 from tools.package import pbo
+from tools.package import world as worlds
 from tools.setup import infected_death_probe as death_probe
 from tools.setup import diagnostic_mission as staging
 from tools.setup import probe_core
@@ -149,13 +150,13 @@ def win(path):
     return 'Z:' + str(Path(path).absolute()).replace('/', '\\')
 
 
-def configuration():
+def configuration(world=worlds.DEFAULT_WORLD):
     # Required server identity/protocol fields follow the installed stock cfg.
     return ('hostname="Hollow Country disposable compiler";\n'
             'password="local-compiler-probe"; maxPlayers=6;\n'
             'instanceId=1; guaranteedUpdates=1; shardId="hcdev1";\n'
             'verifySignatures=0; forceSameBuild=1; BattlEye=0; disableVoN=1; steamQueryPort=2405;\n'
-            'class Missions { class DayZ { template="dayzOffline.chernarusplus"; }; };\n')
+            'class Missions { class DayZ { template="' + worlds.mission(world) + '"; }; };\n')
 
 
 def safe(path):
@@ -426,8 +427,14 @@ def read_state_seed(root):
     return result
 
 
-def run(server_root, source_pbo, experiment, prefix, seconds=90, settings=None, settings_case=None, state_seed=None, hold_seconds=0, diagnostic=False, diagnostic_selftests=False, native_autotest_scripts=None, autotest_x=6500, autotest_z=6500, native_actor_direct=False, item_compatibility_audit=False, group_checks=False, infected_death_scripts=None, extra_mods=(), server_mod=None, expansion_patrol_settings=None, profile_files=(), server_extra_pbos=(), base_extra_pbos=(), test_addon_blob=None, hc_mission_files=None):
+def run(server_root, source_pbo, experiment, prefix, seconds=90, settings=None, settings_case=None, state_seed=None, hold_seconds=0, diagnostic=False, diagnostic_selftests=False, native_autotest_scripts=None, autotest_x=6500, autotest_z=6500, native_actor_direct=False, item_compatibility_audit=False, group_checks=False, infected_death_scripts=None, extra_mods=(), server_mod=None, expansion_patrol_settings=None, profile_files=(), server_extra_pbos=(), base_extra_pbos=(), test_addon_blob=None, hc_mission_files=None, world=worlds.DEFAULT_WORLD):
+    worlds.world(world)
+    legacy = worlds.is_legacy(world)
     death_mode = infected_death_scripts is not None
+    if not legacy and (death_mode or diagnostic_selftests or item_compatibility_audit or group_checks
+                       or native_autotest_scripts is not None):
+        # Fixture missions are Chernarus-authored (positions, names); unobserved on other worlds.
+        raise ValueError('refused world_mode_unsupported=' + world)
     if death_mode:
         if diagnostic:
             raise ValueError('infected death mode requires the normal server executable')
@@ -457,8 +464,10 @@ def run(server_root, source_pbo, experiment, prefix, seconds=90, settings=None, 
     seeds = read_state_seed(state_seed) if state_seed is not None else {}
     root, experiment, prefix = [safe(p) for p in (server_root, experiment, prefix)]
     executable = root / ('DayZDiag_x64.exe' if diagnostic else 'DayZServer_x64.exe')
-    if not executable.is_file() or not (root / 'mpmissions/dayzOffline.chernarusplus/init.c').is_file():
+    if not executable.is_file() or (legacy and not worlds.mission_init(root, world).is_file()):
         raise ValueError('complete isolated server required')
+    if not legacy:
+        worlds.require_mission(root, world)
     if str(root).startswith('/mnt/'):
         raise ValueError('Wine PE loading must use the Linux filesystem')
     blob = Path(source_pbo).read_bytes()
@@ -564,7 +573,7 @@ def run(server_root, source_pbo, experiment, prefix, seconds=90, settings=None, 
         for extra_name, extra_blob, _ in server_extras:
             (server_addon / extra_name).write_bytes(extra_blob)
     config = experiment / 'serverDZ.cfg'
-    config.write_text(configuration())
+    config.write_text(configuration(world))
     loaded_mods = [win(m) for m in extra_mods] + [win(addon.parent)]
     if server_addon is not None:
         loaded_mods.append(win(server_addon.parent))
@@ -581,7 +590,8 @@ def run(server_root, source_pbo, experiment, prefix, seconds=90, settings=None, 
     if diagnostic:
         command.append('-server')
     diagnostic_mission = None
-    mission = root / 'mpmissions/dayzOffline.chernarusplus'
+    stock_mission = root / 'mpmissions' / worlds.mission(world)
+    mission = stock_mission
     if diagnostic_selftests:
         from tools.setup.diagnostic_mission import prepare_diagnostic_mission
         mission = experiment / 'diagnostic.chernarusplus'
@@ -620,10 +630,11 @@ def run(server_root, source_pbo, experiment, prefix, seconds=90, settings=None, 
         mission = death_mission
         command.append('-mission=' + win(death_mission))
     mod_stack_mission = False
-    if (extra_mods or hc_mission_files is not None) and mission == root / 'mpmissions/dayzOffline.chernarusplus':
+    if (extra_mods or hc_mission_files is not None) and mission == stock_mission:
         # Never let dependency mods write into the shared isolated server copy.
         snapshot_mission(mission)
-        stack_mission = experiment / 'mod-stack.chernarusplus'
+        # The folder suffix names the world the server loads.
+        stack_mission = experiment / ('mod-stack.' + world)
         shutil.copytree(mission, stack_mission, symlinks=True)
         mission = stack_mission
         mod_stack_mission = True
@@ -641,6 +652,8 @@ def run(server_root, source_pbo, experiment, prefix, seconds=90, settings=None, 
               'steam_query_may_bind_wildcard': True, 'command': command,
               'pbo_sha256': hashlib.sha256(blob).hexdigest(),
               'server_sha256': hashlib.sha256(executable.read_bytes()).hexdigest()}
+    if not legacy:
+        report['world'] = world
     report.update(hc_mission_receipt(hc_mission_files or {}))
     report['extra_mods'] = [str(m) for m in extra_mods]
     report['base_extra_pbos'] = {name: prefix for name, _, prefix in base_extras}
@@ -938,12 +951,14 @@ def main():
     setting_options = parser.add_mutually_exclusive_group()
     setting_options.add_argument('--settings', type=Path)
     setting_options.add_argument('--settings-case', choices=['malformed-json', 'oversized', 'unsupported-schema'])
+    worlds.add_world_arg(parser)
     args = parser.parse_args()
     try:
         report = run(args.server_root, args.pbo, args.experiment, args.prefix, args.seconds, args.settings, args.settings_case, args.state_seed, args.hold_seconds, args.diagnostic, args.diagnostic_selftests, args.native_autotest_scripts, args.autotest_x, args.autotest_z, args.native_actor_direct, args.item_compatibility_audit, args.group_checks,
                      infected_death_scripts=args.infected_death_scripts, extra_mods=args.extra_mod,
                      server_mod=args.server_mod, expansion_patrol_settings=args.expansion_patrol_settings,
-                     profile_files=[tuple(item.split('=', 1)) for item in args.profile_file])
+                     profile_files=[tuple(item.split('=', 1)) for item in args.profile_file],
+                     world=args.world)
         print(json.dumps(report, indent=2))
         expected = 'settings-rejected' if args.settings_case else 'initialized'
         if args.infected_death_scripts is not None:

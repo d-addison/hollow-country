@@ -1,8 +1,10 @@
 """Streaming privacy-filtered RPT verdict and module/performance summary.
 
-python3 -B -m tools.release.rpt_summary server.RPT [--json]
+python3 -B -m tools.release.rpt_summary server.RPT [--json] [--world enoch]
 Exit: 0 connect-enabled/no observed failure, 2 compile, 3 crash, 4 not-ready,
-5 incomplete, 6 input error, 7 persistence corruption, 8 runtime script error. Historical evidence is not runtime acceptance.
+5 incomplete, 6 input error (also world_config_invalid), 7 persistence corruption, 8 runtime script error.
+Historical evidence is not runtime acceptance. --world applies config/worlds/<world>.json (design B.5):
+a listed (module, world_data_missing|world_unreviewed) not-ready line is a printed waiver, never acceptance.
 """
 import argparse
 import json
@@ -11,6 +13,7 @@ import re
 import sqlite3
 import tempfile
 
+from tools.package import world as worlds
 from tools.setup.server_report import redact, DROPPED
 from tools.validate.tick_cost_report import aggregate
 
@@ -34,11 +37,22 @@ TICKS = re.compile(r'\b([a-z_]*(?:ticks|tick_ms)[a-z_]*)\s*[=:]\s*([0-9]+(?:\.[0
 HIVE_FINISHED = '[CE][Hive] :: Init sequence finished'
 RPT_CLOCK = re.compile(r'^\s*(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?\b')
 READY_FIELDS = re.compile(r'\[HC Ready\]\s+module=([A-Za-z0-9_.-]{1,96})\s+enabled=(true|false)\s+ready=(true|false)\b')
+REASON = re.compile(r'\breason=([^\s;]+)')
+
+
+def ready_reason(line):
+    match = REASON.search(line)
+    return match.group(1).strip() if match else 'unspecified'
 
 
 class ReadinessTiming:
-    """Bounded same-boot R4 evidence; retain no raw RPT text or identities."""
-    def __init__(self):
+    """Bounded same-boot R4 evidence; retain no raw RPT text or identities.
+
+    waivers: (module, reason) pairs from config/worlds/<world>.json. A module whose last
+    [HC Ready] line is a waived not-ready line is not pending; it is listed as waived."""
+    def __init__(self, waivers=frozenset()):
+        self.waivers = frozenset(waivers)
+        self.waived = set()
         self.clock = None
         self.previous = None
         self.hive_at = None
@@ -77,6 +91,12 @@ class ReadinessTiming:
                 self.invalid = True
                 return
             self.modules[module] = enabled == 'true'
+            if self.waivers:
+                if enabled == 'true' and ready == 'false' and worlds.waived(
+                        self.waivers, module, ready_reason(safe)):
+                    self.waived.add(module)
+                else:
+                    self.waived.discard(module)
             if enabled == 'true' and ready == 'true':
                 if at is None:
                     self.invalid = True
@@ -85,7 +105,7 @@ class ReadinessTiming:
 
     def result(self, limit):
         enabled = sorted(m for m, on in self.modules.items() if on)
-        pending = [m for m in enabled if m not in self.first_ready]
+        pending = [m for m in enabled if m not in self.first_ready and m not in self.waived]
         late = [] if self.hive_at is None else [m for m in enabled if m in self.first_ready
                     and self.first_ready[m] - self.hive_at > limit]
         status = 'unavailable' if self.invalid or self.hive_at is None or not self.modules else (
@@ -96,8 +116,11 @@ class ReadinessTiming:
         # affected modules visible rather than emitting negative durations.
         elapsed = [max(0, self.first_ready[m] - self.hive_at) for m in enabled
                    if m in self.first_ready and self.hive_at is not None]
-        return dict(status=status, max_after_hive_seconds=max(elapsed, default=None),
-                    limit_seconds=limit, pending=pending, late=late, ready_before_hive=before_hive)
+        result = dict(status=status, max_after_hive_seconds=max(elapsed, default=None),
+                      limit_seconds=limit, pending=pending, late=late, ready_before_hive=before_hive)
+        if self.waivers:
+            result['waived'] = sorted(m for m in enabled if m in self.waived and m not in self.first_ready)
+        return result
 
 
 def soak_span(path):
@@ -198,9 +221,12 @@ class Summary:
     The temporary database contains only filtered HC lines and is removed on
     close. JSON/text are streamed too; as_dict intentionally not provided.
     """
-    def __init__(self, path, *, targets=None, entries=None):
+    def __init__(self, path, *, targets=None, entries=None, world=None, waivers=frozenset()):
         self.path = Path(path)
         self.targets = targets
+        # world None: legacy verdict, no waivers. A named world applies only validated waivers.
+        self.world = world
+        self.waivers = frozenset(waivers) if world is not None and not worlds.is_legacy(world) else frozenset()
         self.temp = tempfile.TemporaryDirectory(prefix='hc-rpt-')
         self.db = sqlite3.connect(str(Path(self.temp.name) / 'summary.sqlite'))
         self.db.execute('PRAGMA cache_size=-1024')
@@ -213,11 +239,12 @@ class Summary:
         self.crashes = []
         self.db.execute('CREATE TABLE corruptions(type TEXT PRIMARY KEY, n INTEGER)')
         self.connected = False
-        self.readiness_timing = ReadinessTiming()
+        self.readiness_timing = ReadinessTiming(self.waivers)
         self.failures = set()
         # Last [HC Ready] verdict per enabled module: a boot-time loading state that
         # later prints ready=true (late readiness on the 15 s refresh) is not a failure.
         self.ready_last = {}
+        self.ready_reason = {}
         self.worst = {}
         self.saves = {}
         self.readiness_count = 0
@@ -257,6 +284,8 @@ class Summary:
                 field = re.search(r'\bmodule=([^\s;]+)', raw)
                 if field and (field.group(1) in self.ready_last or len(self.ready_last) < 256):
                     self.ready_last[field.group(1)] = verdict != 'not_ready'
+                    if self.waivers:
+                        self.ready_reason[field.group(1)] = ready_reason(raw)
             elif verdict:
                 self.failures.add(verdict)
             if 'Player connect enabled' in raw:
@@ -315,9 +344,18 @@ class Summary:
         for value in ('compile_failed', 'crashed', 'persistence_corrupted', 'script_error'):
             if value in self.failures:
                 return value
-        if not all(self.ready_last.values()):
+        if not all(ready or module in self.waived_modules for module, ready in self.ready_last.items()):
             return 'not_ready'
         return 'connect_enabled' if self.connected else 'incomplete'
+
+    @property
+    def waived_modules(self):
+        """Modules whose last [HC Ready] line is enabled, not ready and a listed world waiver."""
+        return sorted(module for module, ready in self.ready_last.items()
+                      if not ready and worlds.waived(self.waivers, module, self.ready_reason.get(module)))
+
+    def waived_lines(self):
+        return [worlds.waived_line(module, self.ready_reason[module]) for module in self.waived_modules]
 
     def diagnostics(self):
         return self.db.execute('SELECT module,line,n FROM diagnostics ORDER BY module,line')
@@ -344,7 +382,8 @@ class Summary:
                     tick_cost={k: {a: sorted(b) if isinstance(b, set) else b for a, b in v.items()}
                                for k, v in self.tick_rows.items()},
                     tick_cost_rejected=self.tick_rejected,
-                    warnings=r2b_warnings(self.path, targets['perf_r2_max_ms']))
+                    warnings=r2b_warnings(self.path, targets['perf_r2_max_ms']),
+                    **({} if self.world is None else dict(world=self.world, waived=self.waived_lines())))
 
     def print(self, as_json=False):
         if as_json:
@@ -358,6 +397,10 @@ class Summary:
             print(']}')
             return
         print('outcome=' + self.outcome)
+        if self.world is not None:
+            print('world=%s expected_missing=%d' % (self.world, len(self.waivers)))
+            for line in self.waived_lines():
+                print(line)
         for warning in self.header()['warnings']:
             print(warning)
         print('R4 ' + json.dumps(self.header()['readiness_timing'], sort_keys=True))
@@ -395,8 +438,17 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('rpt', type=Path)
     parser.add_argument('--json', action='store_true')
+    worlds.add_world_arg(parser)
     args = parser.parse_args(argv)
-    summary = Summary(args.rpt)
+    options = {}
+    if args.world_explicit:
+        try:
+            options = dict(world=args.world, waivers=worlds.load_waivers(args.world))
+        except worlds.WorldConfigInvalid as error:
+            # Never a verdict without a valid world config.
+            print('refused ' + str(error))
+            return 6
+    summary = Summary(args.rpt, **options)
     try:
         summary.scan().print(args.json)
         return dict(connect_enabled=0, compile_failed=2, crashed=3, not_ready=4,

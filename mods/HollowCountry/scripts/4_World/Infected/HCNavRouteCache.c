@@ -22,8 +22,9 @@ class HCNavRouteCache
     static const float ENTRY_SECONDS = 600;
     // A cached goal further than this from the asked goal is a miss (Reachable accepts a route end within 2 m).
     static const float GOAL_TOLERANCE = 2;
-    // Key = cell x * 8192 + cell z with each cell clamped to 0..8191: at 2 m that covers 16382 m (Chernarus is
-    // 15360 m). The largest key is 8191 * 8192 + 8191 = 67108863, far below the int maximum 2147483647.
+    // Key = cell x * 8192 + cell z with each cell clamped to 0..8191: at 2 m that covers 16382 m, more than
+    // HCWorldProfile.Size() on every reviewed world. The largest key is 8191 * 8192 + 8191 = 67108863, far
+    // below the int maximum 2147483647.
     static const int KEY_CELLS = 8192;
     static const int KEY_CELL_MAX = 8191;
 

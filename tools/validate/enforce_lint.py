@@ -60,7 +60,7 @@ PINNED_GLOBALS = {'Queue': {0}}
 PINNED_LAYERS = {'Slot': 3, 'PlayerBase': 3, 'ActionBase': 3, 'ItemBase': 3, 'EntityAI': 2, 'DayZPlayer': 2}
 
 RULES = {
-    'HC-E061': '++/-- on an indexed element is not supported on temporary values (native compile); write X[i] = X[i] + 1 (use - 1 for --)',
+    'HC-E062': '++/-- on an indexed element is not supported on temporary values (native compile); write X[i] = X[i] + 1 (use - 1 for --)',
     'HC-E001': 'ternary operator (the native compiler rejects ?:)',
     'HC-E002': 'type used in a lower script layer than the one that defines it (3_Game cannot see 4_World)',
     'HC-E003': 'new assigned to a member that is not a strong ref (object is released at once)',
@@ -2989,7 +2989,7 @@ def rule_indexed_incdec(project, source):
                 else:
                     break
         if indexed:
-            yield _finding('HC-E061', source, token.start(), '<file>', RULES['HC-E061'])
+            yield _finding('HC-E062', source, token.start(), '<file>', RULES['HC-E062'])
 
 
 def rule_call_in_assigned_index(project, source):
@@ -3501,7 +3501,10 @@ def main(argv=None):
     new_rule = Counter(f.rule for f in new)
     rpc_count = len(rpc_id_inventory(sources))
     if args.json:
-        print(json.dumps({'rpc_ids': rpc_count, 'status': 'fail' if new or stale else 'pass', 'native': native is not None,
+        # HC-E061 (map-agnostic P2-C) keeps its own rule table and baseline; only its new hits fail.
+        world_failed, world = run_world(sources, quiet=True)
+        print(json.dumps({'rpc_ids': rpc_count, 'status': 'fail' if new or stale or world_failed else 'pass',
+                          'native': native is not None, 'world': world,
                           'member_receivers': receiver_coverage,
                           'client_blocks': client_blocks, 'client_findings': len(client_findings),
                           'counts': {r: {'total': per_rule[r], 'new': new_rule[r]} for r in RULES},
@@ -3526,10 +3529,19 @@ def main(argv=None):
             print(f'{rule} total={per_rule[rule]} new={new_rule[rule]}  {RULES[rule]}')
         print(f"enforce_lint: {'FAIL' if new or stale else 'pass'} findings={len(findings)} new={len(new)} "
               f"stale={len(stale)} native={'yes' if native_origin == 'cache' else native_origin if native is not None else 'no'}")
+        world_failed, _world = run_world(sources)
         # The tick-path cost check is part of the same gate; baselined lines stay quiet.
         perf_failed = run_perf(args.root)
-        return 1 if new or stale or perf_failed else 0
-    return 1 if new or stale else 0
+        return 1 if new or stale or perf_failed or world_failed else 0
+    return 1 if new or stale or world_failed else 0
+
+
+def run_world(sources, quiet=False):
+    """HC-E061 over the same sources (tools/validate/enforce_lint_world): (failed, summary).
+
+    A missing or corrupt world baseline fails; stale world entries are printed but do not fail."""
+    from tools.validate import enforce_lint_world
+    return enforce_lint_world.check(sources, quiet=quiet)
 
 
 def run_perf(root):

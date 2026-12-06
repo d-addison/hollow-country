@@ -1,0 +1,51 @@
+{
+  "world": "enoch",
+  "note": "Livonia boot waivers (design B.5). Each row is a listed waiver, never acceptance: module, reason (world_data_missing or world_unreviewed) and tracking issue. Phase 2 fills it; Phase 4 shrinks it.",
+  "expected_missing": [
+    {
+      "module": "Scenes",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    },
+    {
+      "module": "Cellars",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    },
+    {
+      "module": "Forage",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    },
+    {
+      "module": "Interiors",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    },
+    {
+      "module": "InfectedVariety",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    },
+    {
+      "module": "WeatherDays",
+      "reason": "world_unreviewed",
+      "issue": "#393"
+    },
+    {
+      "module": "ZoneGuards",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    },
+    {
+      "module": "hc36-caravan",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    },
+    {
+      "module": "optional-expansion-human-ai",
+      "reason": "world_data_missing",
+      "issue": "#393"
+    }
+  ]
+}

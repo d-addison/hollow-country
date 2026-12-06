@@ -187,7 +187,11 @@ class HCPerfSnapshotSave : HCSaveJob
 
     protected bool HCAssemble()
     {
-        m_Text = "{\"version\":1,\"time\":" + m_Data.time.ToString() + ",\"map\":\"chernarusplus\",\"layers\":" + m_Layers + ",\"routes\":" + m_Routes;
+        // Map-agnostic: the map label is the running world (the same label as before on the legacy map).
+        string snapshotWorld = HCWorldProfile.WorldName();
+        m_Text = "{\"version\":1,\"time\":" + m_Data.time.ToString();
+        m_Text += ",\"map\":\"" + snapshotWorld + "\"";
+        m_Text += ",\"layers\":" + m_Layers + ",\"routes\":" + m_Routes;
         m_Text += ",\"layerStats\":" + m_Stats + ",\"operational\":" + m_Operational;
         m_Text += ",\"contributors\":" + m_Data.contributors.ToString() + ",\"truncated\":" + m_Data.truncated.ToString();
         m_Text += ",\"operationalTruncated\":" + m_Data.operationalTruncated.ToString() + "}";

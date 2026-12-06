@@ -61,6 +61,13 @@ class HCWeatherDaysModule : HCModule
             Print("[HollowCountry] V2 weather blocked: EnableAtmosphere is off");
             return;
         }
+        // Map-agnostic B.5: a world without a reviewed atmosphere owner keeps vanilla weather.
+        if (!HCAtmosphereQualification.OwnerReviewed())
+        {
+            m_Status.HCPublish("refused", "world_unreviewed");
+            Print("[HollowCountry] V2 weather blocked: world_unreviewed; vanilla weather retained");
+            return;
+        }
         if (!HCAtmosphereQualification.SupportedWorld())
         {
             m_Status.HCPublish("refused", "WORLD_OR_BUILD_UNSUPPORTED");

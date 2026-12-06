@@ -45,6 +45,84 @@ class HCInfectedLODHerdSeed
     int HeadCount = 12;
 }
 
+// Map-agnostic P2-B row 6: worlds/<w>/infected/lod-seeds.json on a non-legacy world.
+// Every world-bound JSON names its world; rows use the HCInfectedLODHerdSeed fields.
+class HCInfectedLODSeedDocument
+{
+    int SchemaVersion;
+    string WorldName;
+    ref array<ref HCInfectedLODHerdSeed> Herds;
+}
+
+// Non-legacy worlds take herd seeds only from their own lod-seeds.json, read once per
+// HCInfectedLODConfig.Load (bounded 16 KiB). Chernarus keeps the compiled-in catalogue
+// (HCInfectedLODConfig.HCSeedDefaults) and never reads this file. Without world seeds the
+// world-neutral LOD tiers still start; Reason() names why no herd seeds apply.
+class HCInfectedLODWorldSeeds
+{
+    static const int SCHEMA = 1;
+    protected static string s_Reason;
+    protected static ref HCInfectedLODSeedDocument s_Document;
+
+    // "" on chernarusplus or when herd seeds apply; otherwise lod_no_world_seeds,
+    // world_data_mismatch or lod_world_seeds_invalid.
+    static string Reason() { return s_Reason; }
+
+    static void HCRead()
+    {
+        s_Reason = "";
+        s_Document = null;
+        if (HCWorldProfile.IsLegacy()) { return; }
+        s_Reason = "lod_no_world_seeds";
+        string path = HCWorldProfile.MissionData("infected/lod-seeds.json");
+        if (path == "" || !FileExist(path)) { return; }
+        HCInfectedLODSeedDocument document;
+        if (!HCGroupJson<HCInfectedLODSeedDocument>.Load(path, 16384, document) || !document || document.SchemaVersion != SCHEMA || !document.Herds)
+        {
+            s_Reason = "lod_world_seeds_invalid";
+            return;
+        }
+        string seedWorld = HCBuildIdentity.CanonicalWorld(document.WorldName);
+        if (seedWorld != HCWorldProfile.WorldName())
+        {
+            s_Reason = "world_data_mismatch";
+            return;
+        }
+        if (document.Herds.Count() > HCLODPolicy.MAX_HERDS)
+        {
+            s_Reason = "lod_world_seeds_invalid";
+            return;
+        }
+        s_Reason = "";
+        s_Document = document;
+    }
+
+    // Fills an empty template or migration herd list from this world's rows only.
+    static void HCApply(HCInfectedLODConfig config)
+    {
+        config.HerdWorld = HCWorldProfile.WorldName();
+        if (!s_Document) { return; }
+        foreach (HCInfectedLODHerdSeed seed : s_Document.Herds)
+        {
+            if (seed) { config.Herds.Insert(seed); }
+        }
+    }
+
+    // Non-legacy only: one line when no herd seeds apply on this world.
+    static void HCReport(HCInfectedLODConfig config)
+    {
+        if (HCWorldProfile.IsLegacy() || !config || !config.Herds) { return; }
+        string herdWorld = HCBuildIdentity.CanonicalWorld(config.HerdWorld);
+        if (herdWorld == HCWorldProfile.WorldName() && config.Herds.Count() > 0)
+        {
+            s_Reason = "";
+            return;
+        }
+        if (s_Reason == "") { s_Reason = "lod_no_world_seeds"; }
+        Print("[HC InfectedLOD] world herd seeds off reason=" + s_Reason + " world=" + HCWorldProfile.WorldName() + " runtime=PENDING");
+    }
+}
+
 class HCInfectedLODConfig
 {
     int SchemaVersion = 3;
@@ -81,7 +159,7 @@ class HCInfectedLODConfig
     // Range HCInfectedVarietyPolicy.MIN/MAX_NONCALM_HOLD_SECONDS; default 600 = shipped.
     float VarietyNonCalmHoldSeconds = 600;
     // Seeds apply only on this world (lower case as GetWorldName reports it).
-    string HerdWorld = "chernarusplus";
+    string HerdWorld = HCWorldProfile.LEGACY_WORLD;
     ref array<string> MemberTypes = new array<string>;
     ref array<ref HCInfectedLODHerdSeed> Herds = new array<ref HCInfectedLODHerdSeed>;
 
@@ -103,7 +181,14 @@ class HCInfectedLODConfig
 
     static void HCSeedDefaults(HCInfectedLODConfig config)
     {
-        if (!config.Herds || config.Herds.Count() != 0 || config.HerdWorld != "chernarusplus") { return; }
+        if (!config.Herds || config.Herds.Count() != 0) { return; }
+        // Another world never receives the Chernarus catalogue below; only its own lod-seeds.json rows.
+        if (!HCWorldProfile.IsLegacy())
+        {
+            HCInfectedLODWorldSeeds.HCApply(config);
+            return;
+        }
+        if (config.HerdWorld != HCWorldProfile.LEGACY_WORLD) { return; }
         // mods/HollowCountry/scripts/4_World/Travel/HCShelterCatalog.c:107 inland farm approach above coast.
         HCSeed(config, "bor-farm", 3100.955811, 4238.387207);
         // mods/HollowCountry/scripts/4_World/Travel/HCShelterCatalog.c:109 northbound farm/woodland edge.
@@ -240,6 +325,7 @@ class HCInfectedLODConfig
         bool migrate = false;
         bool migratedPreference = false;
         reason = "";
+        HCInfectedLODWorldSeeds.HCRead();
         MakeDirectory(HCInfectedStore.ROOT);
         MakeDirectory(HCInfectedStore.DIRECTORY);
         if (!HCV2ThreatStore<HCInfectedLODConfig>.CanOpen(path))
@@ -313,6 +399,7 @@ class HCInfectedLODConfig
             migratedHerdCount = config.Herds.Count();
             Print("[HC InfectedLOD] settings migrated v2->v3 herds=" + migratedHerdCount.ToString() + " runtime=PENDING");
         }
+        HCInfectedLODWorldSeeds.HCReport(config);
         return config;
     }
 }
