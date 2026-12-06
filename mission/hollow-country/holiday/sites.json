@@ -1,0 +1,88 @@
+{
+  "SchemaVersion": 1,
+  "WorldName": "chernarusplus",
+  "Trees": [
+    {
+      "Id": "tree-chernogorsk",
+      "Position": [
+        6659.41,
+        0,
+        2575.38
+      ]
+    },
+    {
+      "Id": "tree-elektrozavodsk",
+      "Position": [
+        10501.5,
+        0,
+        2323.91
+      ]
+    },
+    {
+      "Id": "tree-berezino",
+      "Position": [
+        12057.41,
+        0,
+        9070.59
+      ]
+    },
+    {
+      "Id": "tree-zelenogorsk",
+      "Position": [
+        2782.79,
+        0,
+        5311.66
+      ]
+    },
+    {
+      "Id": "tree-novaya-petrovka",
+      "Position": [
+        3510.3,
+        0,
+        13039.8
+      ]
+    },
+    {
+      "Id": "tree-vybor",
+      "Position": [
+        3799.58,
+        0,
+        8835.86
+      ]
+    }
+  ],
+  "Sleighs": [
+    {
+      "Id": "sleigh-field-1",
+      "Position": [
+        558.86,
+        0,
+        12918.953
+      ]
+    },
+    {
+      "Id": "sleigh-field-2",
+      "Position": [
+        6297.925,
+        0,
+        9011.773
+      ]
+    },
+    {
+      "Id": "sleigh-field-3",
+      "Position": [
+        4392.249,
+        0,
+        14725.83
+      ]
+    },
+    {
+      "Id": "sleigh-field-4",
+      "Position": [
+        3178.521,
+        0,
+        13502.986
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "SchemaVersion": 1,
+  "Worlds": [
+    {
+      "WorldName": "chernarusplus",
+      "Snow": "full",
+      "Cold": true,
+      "MinC": [
+        2,
+        14,
+        5,
+        -6
+      ],
+      "MaxC": [
+        12,
+        25,
+        14,
+        1
+      ]
+    },
+    {
+      "WorldName": "enoch",
+      "Snow": "full",
+      "Cold": true,
+      "MinC": [
+        2,
+        13,
+        4,
+        -7
+      ],
+      "MaxC": [
+        12,
+        24,
+        13,
+        0
+      ]
+    },
+    {
+      "WorldName": "sakhal",
+      "Snow": "observe",
+      "Cold": false,
+      "MinC": [],
+      "MaxC": []
+    },
+    {
+      "WorldName": "nasdara",
+      "Snow": "none",
+      "Cold": false,
+      "MinC": [],
+      "MaxC": []
+    }
+  ]
+}

@@ -153,6 +153,8 @@ MISSION_FILES.add('travel/gapcov-roads/index.json')
 # Named-locality catalogue for clue direction/distance wording (Leads).
 MISSION_FILES.add('leads/localities.json')
 MISSION_FILES.add('admin/world-catalog.json')
+MISSION_FILES.update({'seasons/director.json', 'seasons/world-profiles.json',
+                      'holiday/sites.json', 'holiday/gifts.json'})
 MISSION_FILES.add('world/dead-drop-candidates.json')
 MISSION_FILES.update({
     'interiors/templates/classes-000.json',
@@ -747,6 +749,7 @@ del _ROUTE_FILES
 # are not listed. Kept stdlib and free of tools.package.world: pbo.py ships in the friend bundle.
 WORLDS_DIR = 'worlds/'
 WORLD_BOUND = frozenset({
+    'holiday/sites.json',
     'world/dead-drop-candidates.json',
     'ai/sites.json', 'ai/localities.json', 'ai/picker-routes.json', 'ai/road-graph.compact.json',
     'ai/caravans.json', 'ai/zones.json', 'ai/zones.sample.json',
