@@ -1,8 +1,7 @@
 // HC-6 / #150. Source implementation; runtime acceptance pending.
 // Owned by the EXISTING HCWeatherDays ChernarusPlusData instance, never a
 // module/forecast writer. HC-51 consumes HCSeason(); HC-50 owns terrain feasibility.
-// Four 604800-second phases, using running-server time only. No UTC, game date,
-// temperature, clothing, holdout/claim clock or weather/calendar calls here.
+// Raw uptime clock retained; the director resolves the public season reads.
 // Native scripts-1.30.164289 (root ~/.cache/hollow-country/native-scripts/scripts-1.30.164289):
 // 3_Game/Global/Game.c:909-914 GetTickTime (seconds since game start), :1120 IsServer;
 // 3_Game/gameplay.c:636 GetGame; 1_Core/proto/EnMath.c:427 Floor;
@@ -39,6 +38,8 @@ class HCVisualSeasons
     protected ref HCOperationalStatus m_Status = new HCOperationalStatus;
     protected ref HCVisualSeasonConfig m_Config;
     protected ref HCVisualSeasonStore m_Store;
+    protected ref HCSeasonDirector m_Director;
+    protected bool m_ClockStarted;
     protected ref HCUnitBudget m_Units = new HCUnitBudget;
     protected ref HCWorkBudget m_Work = new HCWorkBudget;
     protected bool m_Running;
@@ -55,7 +56,7 @@ class HCVisualSeasons
     // Do not add a registry slot, queued callback or another Chernarus writer.
     bool HCStart(bool ownerAdmitted)
     {
-        if (m_Running) { return !m_Paused; }
+        if (m_Running) { return HCActive(); }
         if (!GetGame() || !GetGame().IsServer()) { return false; }
         if (!ownerAdmitted)
         {
@@ -81,13 +82,15 @@ class HCVisualSeasons
             return false;
         }
         m_Store = new HCVisualSeasonStore;
-        if (!m_Store.HCOpen()) { return false; }
-        m_Store.HCClockOwner = this;
-        if (!HCBeginClock(GetGame().GetTickTime()))
+        if (m_Store.HCOpen())
         {
-            m_Store.HCStop();
-            return false;
+            m_Store.HCClockOwner = this;
+            m_ClockStarted = HCBeginClock(GetGame().GetTickTime());
+            if (!m_ClockStarted) { m_Store.HCStop(); }
         }
+        m_Running = true;
+        m_Director = new HCSeasonDirector;
+        m_Director.HCStart(this, m_Config.EnableVisualSeasons);
         return true;
     }
 
@@ -129,11 +132,8 @@ class HCVisualSeasons
 
     string HCSeason()
     {
-        int phase = HCPhase();
-        if (phase == 1) { return "summer"; }
-        if (phase == 2) { return "autumn"; }
-        if (phase == 3) { return "winter"; }
-        return "spring";
+        int phase = HCReadActivePhase();
+        return HCSeasonDirector.HCPhaseName(phase);
     }
 
     // Consumer contract: no phase cache, clock advance, config IO or weather writes.
@@ -149,22 +149,40 @@ class HCVisualSeasons
 
     int HCReadActivePhase()
     {
-        if (!HCValidClock()) { return -1; }
-        return HCPhase();
+        if (!m_Running || !m_Config || !m_Config.EnableVisualSeasons || !m_Director) { return -1; }
+        int source = m_Director.HCSource();
+        if ((source == 0 || source == 4) && !HCValidClock()) { return -1; }
+        return m_Director.HCPhase();
+    }
+
+    int HCResolvedSource()
+    {
+        if (HCReadActivePhase() < 0) { return -1; }
+        return m_Director.HCSource();
+    }
+    bool HCHolidayActive()
+    {
+        if (HCReadActivePhase() < 0) { return false; }
+        return m_Director.HCHoliday();
+    }
+    int HCCoverPermille()
+    {
+        if (HCReadActivePhase() < 0) { return 0; }
+        return m_Director.HCCover();
     }
 
     // A healthy checkpoint-lag pause freezes elapsed time, not its valid phase.
     // Consumers can keep seasonal policy while the shared saver catches up.
     bool HCValidClock()
     {
-        if (!m_Running || !m_Config || !m_Store) { return false; }
+        if (!m_Running || !m_ClockStarted || !m_Config || !m_Store) { return false; }
         if (m_Paused && m_PauseReason != "checkpoint-lag") { return false; }
         return m_Config.EnableVisualSeasons && m_Store.HCHealthy();
     }
 
     bool HCActive()
     {
-        return !m_Paused && HCValidClock();
+        return HCReadActivePhase() >= 0;
     }
 
     HCOperationalStatus HCGetOperationalStatus()
@@ -172,6 +190,7 @@ class HCVisualSeasons
         // Publish only already observed owner/store state; runtime remains pending.
         m_Status.HCPublish("off", "clock_inactive");
         if (!m_Running) { return m_Status; }
+        if (HCReadActivePhase() >= 0) { m_Status.HCPublish("ready", "active_season"); return m_Status; }
         if (m_Paused)
         {
             m_Status.HCPublish("refused", "clock_paused");
@@ -191,7 +210,8 @@ class HCVisualSeasons
         m_LastPhase = HCPhase();
         int elapsed = HCElapsed();
         // Build in pieces: the native compiler refuses over 9 binary '+' in one.
-        string line = "[HC Plan] HC-6 season=" + HCSeason() + " elapsed=" + elapsed.ToString() + " clock=server-uptime state=" + status;
+        string rawSeason = HCSeasonDirector.HCPhaseName(m_LastPhase);
+        string line = "[HC Plan] HC-6 season=" + rawSeason + " elapsed=" + elapsed.ToString() + " clock=server-uptime state=" + status;
         int day = elapsed / 86400 + 1;
         line += " day=" + day.ToString() + " paused_reason=" + m_PauseReason;
         Print(line + " reason=" + reason + " count=1 unsaved_cap=" + m_Config.MaxUncheckpointedSeconds.ToString() + " runtime=PENDING");
@@ -228,7 +248,7 @@ class HCVisualSeasons
 
     protected void HCAdvance(float now)
     {
-        if (!m_Running || m_Paused) { return; }
+        if (!m_Running || !m_ClockStarted || m_Paused) { return; }
         if (!m_Store.HCHealthy()) { HCPause("store-fault"); return; }
         float delta = now - m_LastTick;
         // NaN fails the ordered comparisons; infinity fails the upper bound.
@@ -271,6 +291,11 @@ class HCVisualSeasons
         m_Units.HCReset(1);
         m_Work.HCReset(1);
         if (!m_Units.HCTake(1) || !m_Work.HCContinue()) { return; }
+        if (!m_ClockStarted)
+        {
+            if (m_Director) { m_Director.HCTick(this, m_Config.EnableVisualSeasons, m_Config.CheckpointSeconds); }
+            return;
+        }
         // Reserve half the crash-loss allowance for bounded persistence work.
         // No time is credited by a snapshot or by merely leaving the queue.
         bool checkpointLate = m_Store.HCUnsavedSeconds() + m_Fraction >= m_Config.MaxUncheckpointedSeconds * 0.5;
@@ -280,6 +305,7 @@ class HCVisualSeasons
         // Keep requesting the frozen image until a newer checkpoint commits.
         if (m_Paused && m_PauseReason == "checkpoint-lag") { m_Store.HCQueueCheckpoint(0); }
         HCAdvance(GetGame().GetTickTime());
+        if (m_Director) { m_Director.HCTick(this, m_Config.EnableVisualSeasons, m_Config.CheckpointSeconds); }
         if (GetGame().GetTickTime() >= m_NextSummary)
         {
             string status = "on";
@@ -302,6 +328,7 @@ class HCVisualSeasons
         HCc2SeasonTuning.HCSet(null);
         if (!m_Running) { return; }
         HCAdvance(GetGame().GetTickTime());
+        if (m_Director) { m_Director.HCStop(); }
         m_Store.HCStop();
         m_Store.HCClockOwner = null;
         m_Running = false;
@@ -314,14 +341,21 @@ class auditseason_Phase
 {
     static int HCReadOwnerPhase()
     {
-        if (!GetGame() || !GetGame().IsServer()) { return -1; }
-        if (!HCAtmosphereQualification.OwnerReviewed()) { return -1; }
+        HCVisualSeasons owner = HCReadOwner();
+        if (!owner) { return -1; }
+        return owner.HCReadActivePhase();
+    }
+
+    static HCVisualSeasons HCReadOwner()
+    {
+        if (!GetGame() || !GetGame().IsServer()) { return null; }
+        if (!HCAtmosphereQualification.OwnerReviewed()) { return null; }
         Mission seasonMission = GetGame().GetMission();
-        if (!seasonMission) { return -1; }
+        if (!seasonMission) { return null; }
         ChernarusPlusData seasonData = ChernarusPlusData.Cast(seasonMission.GetWorldData());
-        if (!seasonData) { return -1; }
+        if (!seasonData) { return null; }
         HCVisualSeasons seasons = seasonData.HCWinterTerrainSeasons();
-        if (!seasons) { return -1; }
-        return seasons.HCReadActivePhase();
+        if (!seasons) { return null; }
+        return seasons;
     }
 }

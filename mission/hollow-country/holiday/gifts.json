@@ -1,0 +1,46 @@
+{
+  "SchemaVersion": 1,
+  "Gifts": [
+    {
+      "Box": "GiftBox_Small",
+      "Items": [
+        "SantasHat",
+        "TunaCan"
+      ],
+      "Weight": 4
+    },
+    {
+      "Box": "GiftBox_Small",
+      "Items": [
+        "SantasBeard",
+        "BandageDressing"
+      ],
+      "Weight": 4
+    },
+    {
+      "Box": "GiftBox_Medium",
+      "Items": [
+        "Sweater_ChristmasBlue",
+        "PeachesCan"
+      ],
+      "Weight": 2
+    },
+    {
+      "Box": "GiftBox_Medium",
+      "Items": [
+        "Sweater_ChristmasRed",
+        "VitaminBottle"
+      ],
+      "Weight": 2
+    },
+    {
+      "Box": "GiftBox_Large",
+      "Items": [
+        "Sweater_ChristmasGreen",
+        "ChristmasHeadband_Antlers",
+        "BandageDressing"
+      ],
+      "Weight": 1
+    }
+  ]
+}

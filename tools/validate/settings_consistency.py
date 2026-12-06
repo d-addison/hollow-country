@@ -31,7 +31,7 @@ SHIPPED = (ROOT / 'config/hollow-country-settings.json',
 def load_registry(*, include_scoped=False):
     """Main settings consumers exclude optional profile-file scopes by default."""
     rows = json.loads(REGISTRY.read_text())
-    return rows if include_scoped else [r for r in rows if not r['key'].startswith(('Performance.', 'Sites.', 'HearthFires.', 'SeasonLeaves.', 'ActorReach.', 'ActorDefence.', 'WorldRuntime.', 'SearchLimits.', 'SignsOfLife.', 'LeatherTailoring.', 'Signals.', 'Events.', 'StoryIndex.', 'Melee.', 'HCZoneGuards.', 'InfectedClimb.', 'InfectedSiege.'))]
+    return rows if include_scoped else [r for r in rows if not r['key'].startswith(('Performance.', 'Sites.', 'HearthFires.', 'SeasonLeaves.', 'Seasons.', 'ActorReach.', 'ActorDefence.', 'WorldRuntime.', 'SearchLimits.', 'SignsOfLife.', 'LeatherTailoring.', 'Signals.', 'Events.', 'StoryIndex.', 'Melee.', 'HCZoneGuards.', 'InfectedClimb.', 'InfectedSiege.'))]
 
 
 def find_apply(source, key, target, decoded, text):
@@ -232,6 +232,30 @@ def check_season_leaves(rows):
         guard = f'HCJsonFields.Has(image, "{key}") && HCOperatorSettingsRegistry.HCValid("SeasonLeaves.{key}", decoded.{key})'
         if f'if ({guard}) {{ {key} = decoded.{key}; }}' not in dto:
             errors.append(f'SeasonLeaves validation binding differs for {key}')
+    return errors
+
+
+def check_seasons(rows):
+    """Director profile; validate its authored template and compiled registry."""
+    source = (ROOT / 'mods/HollowCountry/scripts/3_Game/Weather/HCSeasonSettingsRegistry.c').read_text()
+    dto = source.split('class HCSeasonWorldProfile\n', 1)[0]
+    fields = {key: (kind, json.loads(value)) for kind, key, value in re.findall(
+        r'^    (bool|int|float) (\w+) = (-?[\w.]+);', dto, re.M)}
+    rules = {r['key'].removeprefix('Seasons.'): r for r in rows}
+    errors = []
+    if fields.keys() != rules.keys(): errors.append('Seasons registry/native key set differs')
+    compiled = re.findall(r'^        HCAdd\([^\n]+;', source, re.M)
+    if compiled != render_native_registry(rows).splitlines():
+        errors.append('Seasons compiled registry differs')
+    template = json.loads((ROOT / 'mission/hollow-country/seasons/director.json').read_text())
+    if template != {key: default for key, (_, default) in fields.items()}:
+        errors.append('Seasons template/native defaults differ')
+    for key, row in rules.items():
+        if row['owner'] != 'HCSeasonDirectorConfig' or fields.get(key) != (row['type'], row['default']):
+            errors.append(f'Seasons DTO default/type/owner differs for {key}')
+        guard = f'HCJsonFields.Has(image, "{key}") && HCOperatorSettingsRegistry.HCValid("Seasons.{key}", decoded.{key})'
+        if f'if ({guard}) {{ {key} = decoded.{key}; }}' not in dto:
+            errors.append(f'Seasons validation binding differs for {key}')
     return errors
 
 
@@ -486,6 +510,7 @@ def check_consistency(*, registry=None, shipped=None, native=None, perf_native=N
                 errors.append(f'Registry default outside range {key}')
     if errors: return errors
     errors.extend(check_season_leaves([r for r in rows if r['key'].startswith('SeasonLeaves.')]))
+    errors.extend(check_seasons([r for r in rows if r['key'].startswith('Seasons.')]))
     hearth_rows = [r for r in rows if r['key'].startswith('HearthFires.')]
     errors.extend(check_hearth(hearth_rows, HEARTH_NATIVE.read_text(), HEARTH_REGISTRY.read_text()))
     sites_rows = [r for r in rows if r['key'].startswith('Sites.')]
@@ -501,7 +526,7 @@ def check_consistency(*, registry=None, shipped=None, native=None, perf_native=N
     errors.extend(check_story_index([r for r in rows if r['key'].startswith('StoryIndex.')]))
     errors.extend(check_zone_guards([r for r in rows if r['key'].startswith('HCZoneGuards.')]))
     errors.extend(check_infected_profiles(rows))
-    rows = [r for r in rows if not r['key'].startswith(('Performance.', 'Sites.', 'HearthFires.', 'SeasonLeaves.', 'WorldRuntime.', 'SearchLimits.', 'SignsOfLife.', 'LeatherTailoring.', 'Signals.', 'Events.', 'StoryIndex.', 'Melee.', 'HCZoneGuards.', 'InfectedClimb.', 'InfectedSiege.'))]
+    rows = [r for r in rows if not r['key'].startswith(('Performance.', 'Sites.', 'HearthFires.', 'SeasonLeaves.', 'Seasons.', 'WorldRuntime.', 'SearchLimits.', 'SignsOfLife.', 'LeatherTailoring.', 'Signals.', 'Events.', 'StoryIndex.', 'Melee.', 'HCZoneGuards.', 'InfectedClimb.', 'InfectedSiege.'))]
     rules = {r['key']: r for r in rows}
     images = [('<synthetic shipped settings>', shipped)] if shipped is not None else [
         (str(path.relative_to(ROOT)), json.loads(path.read_text())) for path in SHIPPED]

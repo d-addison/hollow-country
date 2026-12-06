@@ -3936,5 +3936,205 @@
     "min": 0,
     "max": 8,
     "owner": "HCInfectedSiegeConfig"
+  },
+  {
+    "key": "Seasons.Enabled",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.Mode",
+    "type": "int",
+    "default": 1,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.PinPhase",
+    "type": "int",
+    "default": -1,
+    "min": -1,
+    "max": 3,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.UseUtcDate",
+    "type": "bool",
+    "default": false,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.SpringStartMMDD",
+    "type": "int",
+    "default": 301,
+    "min": 101,
+    "max": 1231,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.SummerStartMMDD",
+    "type": "int",
+    "default": 601,
+    "min": 101,
+    "max": 1231,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.AutumnStartMMDD",
+    "type": "int",
+    "default": 901,
+    "min": 101,
+    "max": 1231,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.WinterStartMMDD",
+    "type": "int",
+    "default": 1201,
+    "min": 101,
+    "max": 1231,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.HolidayEnabled",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.HolidayStartMMDD",
+    "type": "int",
+    "default": 1215,
+    "min": 101,
+    "max": 1231,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.HolidayEndMMDD",
+    "type": "int",
+    "default": 106,
+    "min": 101,
+    "max": 1231,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.ColdEnabled",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.ColdScale",
+    "type": "float",
+    "default": 1.0,
+    "min": 0,
+    "max": 1.5,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.SnowVariety",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.NightSnow",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.CalmSnow",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.CoverEnabled",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.CoverGainPerSlot",
+    "type": "float",
+    "default": 0.08,
+    "min": 0,
+    "max": 0.5,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.CoverMeltPerSlot",
+    "type": "float",
+    "default": 0.04,
+    "min": 0,
+    "max": 0.5,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.FogGating",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.FogEpsilon",
+    "type": "float",
+    "default": 0.01,
+    "min": 0.001,
+    "max": 0.1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.HolidayContent",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.HolidayMaxTrees",
+    "type": "int",
+    "default": 6,
+    "min": 0,
+    "max": 12,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.HolidayGiftsPerTree",
+    "type": "int",
+    "default": 2,
+    "min": 0,
+    "max": 4,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.HolidaySleighHours",
+    "type": "int",
+    "default": 4,
+    "min": 1,
+    "max": 24,
+    "owner": "HCSeasonDirectorConfig"
   }
 ]
