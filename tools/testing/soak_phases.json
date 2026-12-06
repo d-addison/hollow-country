@@ -2374,6 +2374,26 @@
     "timer:20m",
     "code:HCShelterModule.c"
    ]
+  },
+  "Shelters/move_remnant": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCShelterModule.c"
+   ],
+   "status": "pending-driver",
+   "note": "Pending driver: needs a second boot with a changed ShelterSeedSalt on a profile that already holds shelter Sites rows; the soak campaign has no restart driver. No synthetic counter increments."
+  },
+  "MapPins/move_lead": {
+   "phase": "group",
+   "how": [
+    "step:group:create_solo",
+    "step:ping",
+    "code:HCGroupPins.c"
+   ],
+   "status": "pending-driver",
+   "note": "Pending driver: needs a second boot with a changed ShelterSeedSalt on a profile that already holds shelter Sites rows; the soak campaign has no restart driver. No synthetic counter increments."
   }
  }
 }

@@ -193,8 +193,17 @@ class HCWorldLimits
 
 }
 
+class HCWorldShelterSite
+{
+    string Id;
+    vector At;
+    vector From;
+    int MovedUtc;
+}
+
 class HCWorldShelterPools
 {
+    ref array<ref HCWorldShelterSite> Sites;
     int Gen;
     int Salt;
 }

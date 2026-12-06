@@ -139,6 +139,8 @@ class HCWorldModule : HCModule
         // Store.Fresh clears after a checkpoint; retain the load disposition
         // until Shelters resolves its marker, including deferred startup.
         m_ShelterPoolsFresh = m_Store.Fresh();
+        m_ShelterSitesChecked = false;
+        m_ShelterPoolsReason = "";
         m_Dirty = m_Store.Fresh();
         foreach (HCWorldParty restartedParty : m_Data.Parties)
         {
@@ -361,6 +363,12 @@ class HCWorldModule : HCModule
 
     // Running-world accessor only: absent old markers never invalidate the store.
     // Dirty publication uses the existing scheduler and staged world snapshot.
+    // "" = marker unchanged this boot; otherwise fresh, missing, repair or salt.
+    protected string m_ShelterPoolsReason = "";
+    protected bool m_ShelterSitesChecked;
+
+    string HCShelterPoolsReason() { return m_ShelterPoolsReason; }
+
     int HCShelterPoolsGen(int salt)
     {
         if (!m_Running || !m_Data || !m_Data.Meta) { return 0; }
@@ -376,6 +384,8 @@ class HCWorldModule : HCModule
         else if (marker.Salt != salt) { gen = 2; reason = "salt"; }
         else { return marker.Gen; }
         ref HCWorldShelterPools replacement = new HCWorldShelterPools;
+        if (marker) { replacement.Sites = marker.Sites; }
+        m_ShelterPoolsReason = reason;
         replacement.Gen = gen;
         replacement.Salt = salt;
         m_Data.Meta.ShelterPools = replacement;
@@ -383,6 +393,91 @@ class HCWorldModule : HCModule
         m_SaveJob.HCDirty = true;
         Print("[HC Shelters] pools_gen=" + gen.ToString() + " reason=" + reason);
         return gen;
+    }
+
+    // Optional rows self-repair independently of world Valid(). Catalog identities
+    // bound both the ledger size and uniqueness; old profiles simply start empty.
+    protected HCWorldShelterPools HCShelterSites()
+    {
+        if (!m_Running || !m_Data || !m_Data.Meta || !m_Data.Meta.ShelterPools) { return null; }
+        HCWorldShelterPools pools = m_Data.Meta.ShelterPools;
+        if (m_ShelterSitesChecked) { return pools; }
+        m_ShelterSitesChecked = true;
+        ref array<ref HCWorldShelterSite> clean = new array<ref HCWorldShelterSite>;
+        ref map<string, bool> allowed = new map<string, bool>;
+        ref map<string, bool> seen = new map<string, bool>;
+        for (int index = 0; index < HCShelterCatalog.Count() && index < 128; index++)
+        {
+            HCShelterEntry entry = HCShelterCatalog.Get(index);
+            string id = entry.Name;
+            if (entry.Scene) { id = entry.Scene.Id; }
+            allowed.Set(id, true);
+        }
+        if (pools.Sites && pools.Sites.Count() > 128) { Print("[HC Shelters] move_rows reason=cap"); }
+        else if (pools.Sites)
+        {
+            foreach (HCWorldShelterSite row : pools.Sites)
+            {
+                if (!row || row.Id == "" || row.At == vector.Zero || !allowed.Contains(row.Id) || seen.Contains(row.Id))
+                {
+                    Print("[HC Shelters] move_row_invalid");
+                    continue;
+                }
+                if (row.MovedUtc <= 0 || row.From == vector.Zero)
+                {
+                    row.MovedUtc = 0;
+                    row.From = vector.Zero;
+                }
+                seen.Set(row.Id, true);
+                clean.Insert(row);
+            }
+        }
+        pools.Sites = clean;
+        m_Dirty = true;
+        return pools;
+    }
+
+    HCWorldShelterSite HCShelterSiteRecord(string id, vector at, bool qualifies, int now)
+    {
+        if (now < 1) { Print("[HC Shelters] move_skip reason=clock"); return null; }
+        HCWorldShelterPools pools = HCShelterSites();
+        if (!pools) { return null; }
+        HCWorldShelterSite found;
+        foreach (HCWorldShelterSite row : pools.Sites)
+        {
+            if (row.Id == id) { found = row; break; }
+        }
+        if (!found)
+        {
+            // A fallback pick never becomes the remembered site, or the next deterministic pick reads as a move.
+            if (!qualifies) { return null; }
+            if (pools.Sites.Count() >= 128 || pools.Sites.Count() >= HCShelterCatalog.Count()) { return null; }
+            found = new HCWorldShelterSite;
+            found.Id = id;
+            found.At = at;
+            pools.Sites.Insert(found);
+            m_Dirty = true;
+        }
+        else if (qualifies && vector.DistanceSq(at, found.At) > 25)
+        {
+            found.From = found.At;
+            found.At = at;
+            found.MovedUtc = now;
+            m_Dirty = true;
+            string line = "[HC Shelters] move id=" + id + " from=" + HCMissionBeacon.Grid(found.From[0], found.From[2]);
+            string moveReason = "seeded";
+            if (m_ShelterPoolsReason == "salt") { moveReason = "salt"; }
+            line += " to=" + HCMissionBeacon.Grid(at[0], at[2]) + " reason=" + moveReason;
+            Print("" + line);
+        }
+        return found;
+    }
+
+    int HCShelterSiteRows()
+    {
+        HCWorldShelterPools pools = HCShelterSites();
+        if (!pools || !pools.Sites) { return 0; }
+        return pools.Sites.Count();
     }
 
     int Epoch()

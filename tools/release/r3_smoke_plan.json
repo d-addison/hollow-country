@@ -1386,6 +1386,26 @@
       "steps": "Keep ShelterVariety=true. Fresh world: require pools_gen=2 reason=fresh, variety_wide_pick count>=1 and Shelters ready=true. Repeat the same profile and compare picks. Upgrade an existing world without ShelterPools: require pools_gen=1 reason=missing and identical #380 picks, then restart and verify the saved marker. Salt change selects Gen 2; invalid Gen repairs to Gen 1. Inspect regional_scene_placement_failed and variety_pool_invalid lines. Confirm discovery pins follow shelter names with one client. All native evidence pending.",
       "est_minutes": 5,
       "prerequisites": "Fresh and persisted world profiles; lead native compile to Mission and one-client smoke."
+    },
+    {
+      "module": "Shelters",
+      "feature": "move_remnant",
+      "source": "mods/HollowCountry/scripts/4_World/Travel/HCShelterModule.c",
+      "trigger": "A shelter moved to a new site within the 3-day window and its old site matches the SitePool; a remnant set (looted or burned) is placed at the old site.",
+      "exercise": "not_deterministic",
+      "steps": "Boot 1: fresh or persisted profile, let shelters place and record Sites rows ([HC Shelters] moves recorded=N active=0). Stop gracefully. Boot 2: change ShelterSeedSalt, boot the same profile and require [HC Shelters] move id=... reason=salt. Then require [HC Use] module=Shelters feature=move_remnant count>=1, and remnant_skipped lines only with listed reasons. Restart with the same salt: 0 new moves.",
+      "est_minutes": 15,
+      "prerequisites": "EnableTravel and ShelterVariety; two server boots on one profile; a salt change between them; no live shelter within 25 m of the old site."
+    },
+    {
+      "module": "MapPins",
+      "feature": "move_lead",
+      "source": "mods/HollowCountry/scripts/4_World/Groups/HCGroupPins.c",
+      "trigger": "A group holding the hc-found pin of a moved shelter sees the pin at the new site with the 'moved from grid' label, or a player reaches the old site and gets one notice.",
+      "exercise": "not_deterministic",
+      "steps": "Boot 1 with one client: discover a shelter (hc-found pin). Boot 1: fresh or persisted profile, let shelters place and record Sites rows ([HC Shelters] moves recorded=N active=0). Stop gracefully. Boot 2: change ShelterSeedSalt, boot the same profile and require [HC Shelters] move id=... reason=salt. Join, open M and require the pin at the new site labelled '<Name>: moved from grid XXX YYY'; walk to the old site and require one notice. Require [HC Use] module=MapPins feature=move_lead count>=1.",
+      "est_minutes": 20,
+      "prerequisites": "EnableGroups/Travel/Leads; one client with a discovered shelter pin; two boots with a salt change."
     }
   ]
 }
