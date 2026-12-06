@@ -48,9 +48,23 @@ AI_HOUSE_CLEARANCE_M = 1.0
 CANDIDATE = re.compile(r'^\s*HCCandidate\("([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"', re.M)
 
 
+# Mirrors tools.setup.friend_bundle.world_reviewed (kept local: that module pulls in the installer).
+WORLD_ONLY_RELS = frozenset({'infected/lod-seeds.json'})
+
+
+def world_rel_reviewed(rel):
+    """A worlds/<world>/<rel> file is reviewed when the world is a non-legacy configured world and
+    <rel> is world-bound (pbo.WORLD_BOUND) or a per-world-only data file."""
+    if not rel.startswith(pbo.WORLDS_DIR):
+        return False
+    world, _, inner = rel[len(pbo.WORLDS_DIR):].partition('/')
+    return (world in worlds.WORLDS and not worlds.is_legacy(world)
+            and (inner in pbo.WORLD_BOUND or inner in WORLD_ONLY_RELS))
+
+
 def findings(source=SOURCE, reviewed=pbo.MISSION_FILES):
     files = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()}
-    return ([('unreviewed', rel) for rel in sorted(files - reviewed)]
+    return ([('unreviewed', rel) for rel in sorted(files - reviewed) if not world_rel_reviewed(rel)]
             + [('missing', rel) for rel in sorted(reviewed - files)])
 
 

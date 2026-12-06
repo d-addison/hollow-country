@@ -102,10 +102,11 @@ class AdminWorldCatalogTests(unittest.TestCase):
         contract = next(c for c in generated_digests.contracts() if c.name == 'admin_world_catalog')
         before = {name: (self.root / name).read_bytes() for name in contract.outputs}
         stock = b'<eventposdef/>'
+        # Regeneration is offline: the pinned official CE bytes come from a local source, served
+        # through offline_official_ce in place of the network fetch.
         with mock.patch.object(catalog, 'ROOT', self.root), \
-                mock.patch.object(catalog.urllib.request, 'urlopen') as fetch, \
+                mock.patch.object(generated_digests, 'official_ce_bytes', return_value=stock), \
                 contextlib.redirect_stdout(io.StringIO()):
-            fetch.return_value.__enter__.return_value.read.return_value = stock
             outputs = generated_digests.regenerate(contract, {}, self.root)
         self.assertEqual(set(outputs), set(catalog.OUTPUTS))
         data = json.loads(outputs[str(catalog.DATA)])

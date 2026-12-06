@@ -78,7 +78,7 @@ class BatchTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        native = self.root / '.cache/hollow-country/native-scripts/scripts-1.30.164289/3_Game'
+        native = self.root / '.cache/hollow-country/native-scripts' / ('scripts-' + batch.dayz_build.pinned()) / '3_Game'
         native.mkdir(parents=True)
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
@@ -211,7 +211,7 @@ class BatchTests(unittest.TestCase):
             batch.prepare(issue=317)
         names = list(support.ISSUES[317]['census'])
         positions = {name: [(i, 0, i)] for i, name in enumerate(names)}
-        native = self.root / '.cache/hollow-country/native-scripts/scripts-1.30.164289/3_Game'
+        native = self.root / '.cache/hollow-country/native-scripts' / ('scripts-' + batch.dayz_build.pinned()) / '3_Game'
         native.rmdir()
         with patch.object(support, 'world_placements', return_value=(names, positions, {})), \
              self.assertRaises(ValueError):
