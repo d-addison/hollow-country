@@ -384,7 +384,9 @@ modded class HCXAIAdapter
     override void HCAdjunctTick()
     {
         super.HCAdjunctTick();
+        int adjunctBegan = TickCount(0);
         if (HCXAIService.Adapter() == this) { HCXAIStuckRecovery.HCSummarize(GetGame().GetTime()); }
+        this.HCAdjunctItem("stuck_recovery", adjunctBegan);
     }
     override void OnStop()
     {

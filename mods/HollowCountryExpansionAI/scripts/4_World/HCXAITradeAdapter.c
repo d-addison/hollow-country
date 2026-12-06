@@ -331,8 +331,10 @@ modded class HCXAIAdapter
     override void HCAdjunctTick()
     {
         super.HCAdjunctTick();
-        if (HCXAIService.Adapter() != this || !m_HCTradeProducer) { return; }
+        int adjunctBegan = TickCount(0);
+        if (HCXAIService.Adapter() != this || !m_HCTradeProducer) { this.HCAdjunctItem("trade", adjunctBegan); return; }
         m_HCTradeProducer.HCStep();
+        this.HCAdjunctItem("trade", adjunctBegan);
     }
 
     override void OnStop()

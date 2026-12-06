@@ -694,9 +694,11 @@ modded class HCXAIAdapter
     override void HCAdjunctTick()
     {
         super.HCAdjunctTick();
-        if (HCXAIService.Adapter() != this) { return; }
+        int adjunctBegan = TickCount(0);
+        if (HCXAIService.Adapter() != this) { this.HCAdjunctItem("convoy", adjunctBegan); return; }
         HCXConvoyService service = HCXConvoyService.HCGet();
         if (service) { service.HCStep(); }
+        this.HCAdjunctItem("convoy", adjunctBegan);
     }
 
     override void OnStop()

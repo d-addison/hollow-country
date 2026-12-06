@@ -874,7 +874,9 @@ modded class HCXAIAdapter
     override void HCAdjunctTick()
     {
         super.HCAdjunctTick();
+        int adjunctBegan = TickCount(0);
         if (m_HCFormations) { m_HCFormations.Step(); }
+        this.HCAdjunctItem("formations", adjunctBegan);
     }
 
     override void OnStop()

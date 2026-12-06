@@ -668,6 +668,7 @@ modded class HCXAIAdapter
     override void HCAdjunctTick()
     {
         super.HCAdjunctTick();
+        int adjunctBegan = TickCount(0);
         if (HCXAIService.Adapter() == this)
         {
             // Alternate first service on the same bounded consumer so visits
@@ -678,6 +679,7 @@ modded class HCXAIAdapter
             if (m_HCBaseRaid) { m_HCBaseRaid.HCStep(now); }
             if (!m_HCVisitorFirst && m_HCVisitorParty) { m_HCVisitorParty.HCVisitStep(now); }
         }
+        this.HCAdjunctItem("base_raid", adjunctBegan);
     }
     override void OnStop()
     {

@@ -1,3 +1,22 @@
+// Per-state cursor also supports nearby, cache and transient bind callers.
+class HCXAISiteBindCursor
+{
+    ref HCXAISitePolicy Policy;
+    ref HCXAISite Site;
+    int SiteIndex = -1;
+    int Stage;
+    int Waypoint;
+    int Candidate;
+    float Best = 11;
+    float Tick = -1;
+    ref array<Object> Objects = new array<Object>;
+}
+
+modded class HCXAISiteState
+{
+    ref HCXAISiteBindCursor HCBindStage;
+}
+
 // HC site survey: implementation behind the director's virtual seams.
 class HCXAISiteSurvey : HCXAISiteStorage
 {
@@ -188,7 +207,7 @@ class HCXAISiteSurvey : HCXAISiteStorage
                 int bindLabels = m_HCSiteLabelTicks;
                 this.Bind(state);
                 this.HCSiteSpanCost("survey_bind", bindBegan, bindLabels);
-                continue;
+                return;
             }
             int calls = state.PathCalls;
             this.QualifyStep(state);
@@ -545,6 +564,7 @@ class HCXAISiteSurvey : HCXAISiteStorage
         {
             if (!m_States[m_Cursor].Bound && !m_States[m_Cursor].Failed) { this.Bind(m_States[m_Cursor]); }
             if (m_States[m_Cursor].Bound || m_States[m_Cursor].Failed) { m_Cursor++; }
+            else { return; }
             work++;
         }
         if (m_Cursor < m_States.Count()) { return; }
@@ -559,7 +579,44 @@ class HCXAISiteSurvey : HCXAISiteStorage
     }
     override protected void Bind(HCXAISiteState state)
     {
-        if (state.Bound || state.Failed) { return; }
+        if (state.Bound || state.Failed) { state.HCBindStage = null; return; }
+        HCXAISiteBindCursor cursor = state.HCBindStage;
+        if (cursor && !state.Transient)
+        {
+            // A policy reload must not finish geometry belonging to the old
+            // site's index. Leave the survey cursor to acquire a fresh state.
+            bool stale = cursor.Policy != m_Policy || cursor.SiteIndex < 0 || cursor.SiteIndex >= m_Policy.Sites.Count();
+            if (!stale) { stale = m_Policy.Sites[cursor.SiteIndex] != cursor.Site || cursor.Site != state.Site; }
+            if (stale)
+            {
+                state.HCBindStage = null;
+                state.Points.Clear();
+                state.HouseObject = null;
+                state.HCBindHash = null;
+                state.HCBindText = "";
+                if (m_Survey.Get(state.Site.Id) == state) { m_Survey.Remove(state.Site.Id); }
+                return;
+            }
+        }
+        if (!cursor)
+        {
+            cursor = new HCXAISiteBindCursor;
+            cursor.Policy = m_Policy;
+            cursor.Site = state.Site;
+            if (!state.Transient)
+            {
+                cursor.SiteIndex = m_Policy.Sites.Find(state.Site);
+                if (cursor.SiteIndex < 0)
+                {
+                    if (m_Survey.Get(state.Site.Id) == state) { m_Survey.Remove(state.Site.Id); }
+                    return;
+                }
+            }
+            state.HCBindStage = cursor;
+        }
+        float tick = GetGame().GetTickTime();
+        if (cursor.Tick == tick) { return; }
+        cursor.Tick = tick;
         if (!state.Transient && !m_RoutesWarm) { m_CacheStates.Set(state.Site.Id, state); }
         if (m_Localities && !state.Transient && HCXAISiteRules.HCRoadFallback(state.Site, state.LocalityId) && !this.HCSurveyReady()) { return; }
         if (state.HCBindHash)
@@ -573,35 +630,57 @@ class HCXAISiteSurvey : HCXAISiteStorage
             state.HCBindHash = null;
             state.HCBindText = "";
             state.Bound = true;
+            state.HCBindStage = null;
             return;
         }
         HCXAISite site = state.Site;
-        if (site.Kind != "holdout")
+        if (cursor.Stage == 0)
         {
-            foreach (vector waypoint : site.Waypoints)
+            if (site.Kind != "holdout")
             {
-                state.Points.Insert(Vector(waypoint[0], GetGame().SurfaceY(waypoint[0], waypoint[2]), waypoint[2]));
+                // Native SurfaceY calls capped independently of the outer slice.
+                int waypointEnd = Math.Min(cursor.Waypoint + 16, site.Waypoints.Count());
+                while (cursor.Waypoint < waypointEnd)
+                {
+                    vector waypoint = site.Waypoints[cursor.Waypoint];
+                    state.Points.Insert(Vector(waypoint[0], GetGame().SurfaceY(waypoint[0], waypoint[2]), waypoint[2]));
+                    cursor.Waypoint++;
+                }
+                if (cursor.Waypoint >= site.Waypoints.Count()) { cursor.Stage = 3; }
             }
+            else { cursor.Stage = 1; }
+            return;
         }
-        else
+        if (cursor.Stage == 1)
         {
-            array<Object> objects = new array<Object>();
-            array<CargoBase> cargos = new array<CargoBase>();
-            GetGame().GetObjectsAtPosition(site.HousePosition, 10, objects, cargos);
-            float best = 11;
-            foreach (Object candidate : objects)
+            if (!HCWorkBudget.HCHeavyAdmit("xai_survey_bind", 8)) { return; }
+            array<CargoBase> cargos = new array<CargoBase>;
+            GetGame().GetObjectsAtPosition(site.HousePosition, 10, cursor.Objects, cargos);
+            cursor.Stage = 2;
+            return;
+        }
+        if (cursor.Stage == 2)
+        {
+            HCWorkBudget candidates = new HCWorkBudget;
+            candidates.HCReset(16, Math.Min(HCPerfConfig.HCGet().SliceMs, 2));
+            while (cursor.Candidate < cursor.Objects.Count() && candidates.HCContinue())
             {
+                Object candidate = cursor.Objects[cursor.Candidate];
+                cursor.Candidate++;
                 if (!candidate || candidate.IsPlainObject() || candidate.GetType() != site.HouseClass) { continue; }
                 float gap = vector.Distance(candidate.GetPosition(), site.HousePosition);
-                if (gap < best)
+                if (gap < cursor.Best)
                 {
-                    best = gap;
+                    cursor.Best = gap;
                     state.HouseObject = candidate;
                 }
             }
+            if (cursor.Candidate < cursor.Objects.Count()) { return; }
+            cursor.Objects.Clear();
             if (!state.HouseObject)
             {
                 state.Failed = true;
+                state.HCBindStage = null;
                 state.Reason = "house " + site.HouseClass + " not found at its position";
                 Print("[HC Expansion AI] site " + site.Id + " not bound: " + state.Reason);
                 return;
@@ -612,11 +691,14 @@ class HCXAISiteSurvey : HCXAISiteStorage
             }
             state.CacheWorld = HCXExpansionBridge.HCPlacementPosition(state.HouseObject.ModelToWorld(site.CacheLocal));
             state.CacheOrientation = state.HouseObject.GetOrientation();
+            cursor.Stage = 3;
+            return;
         }
         if (state.Transient)
         {
             state.Key = "transient:" + state.ProposalId;
             state.Bound = true;
+            state.HCBindStage = null;
             return;
         }
         state.HCBindText = HCXAISiteRules.RouteText(site, m_Build);
