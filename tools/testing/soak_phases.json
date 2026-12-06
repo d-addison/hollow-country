@@ -2315,6 +2315,65 @@
     "code:HCNoteLedger.c"
    ],
    "class": "diagnostic"
+  },
+  "Interiors/resolve_filter_sliced": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Scenes/preflight_query": {
+   "phase": "scene",
+   "how": [
+    "step:admin:scene",
+    "step:walk:scene:scene-kamenka",
+    "code:HCSceneKits.c"
+   ]
+  },
+  "Scenes/preflight_classify": {
+   "phase": "scene",
+   "how": [
+    "step:admin:scene",
+    "step:walk:scene:scene-kamenka",
+    "code:HCSceneKits.c"
+   ]
+  },
+  "Scenes/preflight_layout": {
+   "phase": "scene",
+   "how": [
+    "step:admin:scene",
+    "step:walk:scene:scene-kamenka",
+    "code:HCSceneKits.c"
+   ]
+  },
+  "Scenes/preflight_sliced": {
+   "phase": "scene",
+   "how": [
+    "step:admin:scene",
+    "step:walk:scene:scene-kamenka",
+    "code:HCSceneKits.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Scenes/preflight_restarted": {
+   "phase": "scene",
+   "how": [
+    "step:admin:scene",
+    "step:walk:scene:scene-kamenka",
+    "code:HCScenesModule.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Shelters/occupied_query_admitted": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCShelterModule.c"
+   ]
   }
  }
 }

@@ -56,7 +56,8 @@ ALLOWED_MANUAL = frozenset()  # Cellars/visual_applied is driven by the walk_tow
 ALLOWED_LOOKS = {'lighting_look': 'owner_check', 'grade_look': 'owner_check', 'audio': 'owner_check',
                  'group_sharing': 'friend_playtest', 'team_ping_delivery': 'friend_playtest'}
 # GetName() of a base class that no feature reports under.
-SOURCE_IGNORED_MODULES = frozenset({'unnamed'})
+# InteriorRayProbe registers only when a diag arm flag exists (lead-only DayZDiag probe); soaks never arm it.
+SOURCE_IGNORED_MODULES = frozenset({'unnamed', 'InteriorRayProbe'})
 TEST_MOD = '@HollowCountryTest'
 SERVER_IMAGE = 'DayZServer_x64.exe'
 CLIENT_IMAGE = 'DayZ_x64.exe'
