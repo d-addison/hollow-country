@@ -52,6 +52,100 @@ class HCDeadDrops : HCModule
     // loaded from disk without a live handle is never recreated (LinkCache marks it lost).
     protected ref map<int, bool> m_HCIntentThisBoot = new map<int, bool>;
     protected int m_TickIndex;
+    protected bool m_Retrying;
+    protected int m_RetryAttempts;
+    protected float m_RetryElapsed;
+    protected int m_RetryDelay = 60;
+    protected bool m_RetryExhausted;
+
+    protected void HCSaveFailed()
+    {
+        m_Fault = "dead_drop_save_failed";
+        m_Ready = false;
+        m_Dirty = true;
+        m_Retrying = false;
+        m_RetryElapsed = 0;
+        m_RetryDelay = 60;
+        if (m_RetryAttempts >= 5) { m_RetryDelay = 300; }
+        if (m_SaveJob)
+        {
+            // A retained stale job must never step the replacement writer.
+            m_SaveJob.Owner = null;
+            m_SaveJob.HCFaulted = true;
+            HCSaveScheduler.HCUnregister(m_SaveJob);
+        }
+        if (m_RetryAttempts >= 30 && !m_RetryExhausted)
+        {
+            m_RetryExhausted = true;
+            Print("[HC Save] job=DeadDrops state=retry_exhausted action=retain_next_boot runtime=PENDING");
+        }
+    }
+
+    // Never reload the DTO: pending phase intent and cargo revocations are authoritative.
+    // Native EnSystem.c:397 FileExist; reviewed whole-image recovery owns file repair.
+    protected bool HCPrepareRetry()
+    {
+        string path = "$profile:HollowCountry/dead-drops.json";
+        string tmp = path + ".tmp";
+        string bak = path + ".bak";
+        if (FileExist(tmp) || (!FileExist(path) && FileExist(bak)))
+        {
+            HCV2ThreatStore<HCDeadDropState>.HCRecoverInterrupted(path);
+            if (FileExist(tmp)) { return false; }
+        }
+        m_Store = new HCEncounterStore<HCDeadDropState>("dead-drops");
+        m_Dirty = true;
+        return true;
+    }
+
+    protected void HCRetryLine(string reason = "")
+    {
+        string line = "[HC Save] job=DeadDrops state=retry attempt=" + m_RetryAttempts.ToString();
+        line += " next_s=" + m_RetryDelay.ToString();
+        if (reason != "") { line += " reason=" + reason; }
+        Print(line + " runtime=PENDING");
+    }
+
+    protected void HCRetrySave(float deltaTime)
+    {
+        if (m_Retrying)
+        {
+            HCSaveScheduler.HCPumpFallback(m_SaveJob);
+            return;
+        }
+        if (!m_SaveJob || !m_State || m_RetryExhausted) { return; }
+        m_RetryElapsed += deltaTime;
+        if (m_RetryElapsed < m_RetryDelay) { return; }
+        HCUnitBudget shared = HCServer.HCTickWork();
+        if (shared.HCExhausted()) { return; }
+        if (!HCWorkBudget.HCHeavyAdmit("deaddrops_retry", 8)) { return; }
+        shared.HCCharge(1);
+        m_RetryAttempts++;
+        m_RetryElapsed = 0;
+        m_RetryDelay = 60;
+        if (m_RetryAttempts >= 5) { m_RetryDelay = 300; }
+        if (!HCPrepareRetry())
+        {
+            HCRetryLine("pending_intent");
+            HCSaveFailed();
+            return;
+        }
+        HCSaveScheduler.HCUnregister(m_SaveJob);
+        m_SaveJob.Owner = null;
+        m_SaveJob = new HCDeadDropSaveJob;
+        m_SaveJob.Owner = this;
+        m_SaveJob.HCDirty = true;
+        m_SaveJob.HCUrgent = true;
+        HCSaveScheduler.HCRegister(m_SaveJob);
+        if (!HCSaveScheduler.HCRegistered(m_SaveJob))
+        {
+            HCRetryLine("job_limit");
+            HCSaveFailed();
+            return;
+        }
+        m_Retrying = true;
+        HCRetryLine();
+    }
 
     static HCDeadDrops Get() { if (s_Instance && s_Instance.m_Ready) { return s_Instance; } return null; }
     override string GetName() { return "DeadDrops"; }
@@ -75,7 +169,12 @@ class HCDeadDrops : HCModule
         if (!m_Dirty && !m_Store.SaveInFlight()) return true;
         HCSaveJob.HCDispatchStage = 0;
         HCSaveJob.HCDispatchSettle = false;
-        if (!m_Store.Save(m_State)) { m_Fault = "dead_drop_save_failed"; m_Ready = false; return false; }
+        if (!m_Store.Save(m_State))
+        {
+            Print("[HC Save] job=DeadDrops state=failed reason=store_uncertain runtime=PENDING");
+            HCSaveFailed();
+            return false;
+        }
         m_Dirty = false;
         if (m_SaveJob)
         {
@@ -89,7 +188,7 @@ class HCDeadDrops : HCModule
 
     int HCStepSave()
     {
-        if (!m_Ready) { return HCSaveJob.STEP_FAILED; }
+        if (!m_Ready && !m_Retrying) { return HCSaveJob.STEP_FAILED; }
         if (!m_Dirty && !m_Store.SaveInFlight()) { return HCSaveJob.STEP_DONE; }
         bool starting = !m_Store.SaveInFlight();
         int result = m_Store.SaveStep(m_State);
@@ -97,11 +196,17 @@ class HCDeadDrops : HCModule
         if (starting && result == HCSaveJob.STEP_MORE) { m_Dirty = false; }
         if (result == HCSaveJob.STEP_FAILED)
         {
-            m_Fault = "dead_drop_save_failed";
-            m_Ready = false;
             Print("[HC Save] job=DeadDrops state=failed reason=store_uncertain runtime=PENDING");
+            HCSaveFailed();
         }
         if (result == HCSaveJob.STEP_DONE && m_Dirty) { return HCSaveJob.STEP_MORE; }
+        if (result == HCSaveJob.STEP_DONE && m_Retrying)
+        {
+            m_Fault = "";
+            m_Retrying = false;
+            m_Ready = true;
+            Print("[HC Save] job=DeadDrops state=recovered attempt=" + m_RetryAttempts.ToString() + " runtime=PENDING");
+        }
         return result;
     }
 
@@ -257,6 +362,7 @@ class HCDeadDrops : HCModule
 
     override void OnTick(float deltaTime)
     {
+        if (m_Fault != "") { HCRetrySave(deltaTime); return; }
         if (!m_Ready || !HCWorldModule.Get()) return;
         m_Elapsed += deltaTime;
         if (m_TickPhase == 0)
@@ -334,8 +440,23 @@ class HCDeadDrops : HCModule
 
     override void OnStop()
     {
-        // Flush deposits/removals marked by EECargoIn/Out since the last tick; a faulted store stays unwritten.
+        // Ready shutdown retains its provenance barrier; faulted shutdown gets one fresh writer.
         if (m_Ready && m_State) SaveChanged();
+        else if (m_Fault != "" && m_State)
+        {
+            HCSaveScheduler.HCUnregister(m_SaveJob);
+            if (m_SaveJob) { m_SaveJob.Owner = null; }
+            HCSaveJob.HCDispatchStage = 0;
+            HCSaveJob.HCDispatchSettle = false;
+            HCSaveJob.HCDispatchTickIO = false;
+            // A retry may be mid-stage at stop; release its handles before recovery.
+            m_Store = null;
+            bool finalOk = HCPrepareRetry();
+            if (finalOk) { finalOk = m_Store.Save(m_State); }
+            string finalResult = "failed";
+            if (finalOk) { finalResult = "ok"; }
+            Print("[HC Save] job=DeadDrops state=final_attempt result=" + finalResult + " runtime=PENDING");
+        }
         HCSaveScheduler.HCUnregister(m_SaveJob);
         if (m_SaveJob) { m_SaveJob.Owner = null; }
         m_Ready = false;
