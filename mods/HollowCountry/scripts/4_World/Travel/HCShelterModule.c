@@ -1671,7 +1671,14 @@ class HCShelterModule : HCModule
         }
         if (m_RegionalPropStep == HCShelterPropStage.OCCUPIED_QUERY)
         {
-            m_StepKind = "occupied_query";
+            string occupiedClass = m_RegionalHouse.GetType();
+            m_StepKind = "occupied_query:" + occupiedClass;
+            if (HCInteriorResolveCursor.HCHeavyClass(occupiedClass))
+            {
+                if (!HCWorkBudget.HCHeavyAdmit("shelter_occupied", 10)) { return; }
+            }
+            if (!HCInteriorResolveCursor.HCQueryFrameAdmitted()) { return; }
+            HCModuleReadiness.HCUse("Shelters", "occupied_query_admitted");
             // Preserve sphere and proxy-cargo semantics. Native exposes no
             // resumable enumeration or cost ceiling for this single call.
             GetGame().GetObjectsAtPosition3D(m_RegionalPoint, 3, m_RegionalNearby, m_RegionalCargos);

@@ -125,6 +125,7 @@ class HCGapcodeStoryIndex : Managed
     protected bool m_Logged;
     protected string m_Reason = "HC42_INDEX_LOADING";
     protected ref HCGapcodeStoryCandidate m_Selected;
+    protected ref HCGapcodeStoryCandidate m_Scanning;
 
     string HCReason() { return m_Reason; }
     bool HCOff() { return m_Off; }
@@ -346,16 +347,23 @@ class HCGapcodeStoryIndex : Managed
         if (!owner || !m_Complete || m_Qualified < 1 || m_Selected) { return; }
         if (!HCServer.HCTickWork().HCTakeFor(HCUnitBudget.HC_WORK_STORY_INDEX, 1)) { return; }
         if (m_Cursor >= m_Pairs.Count()) { m_Cursor = 0; }
-        HCGapcodeStoryCandidate candidate = m_Pairs[m_Cursor];
-        m_Cursor = m_Cursor + 1;
+        if (!m_Scanning)
+        {
+            m_Scanning = m_Pairs[m_Cursor];
+            m_Cursor = m_Cursor + 1;
+        }
+        ref HCGapcodeStoryCandidate candidate = m_Scanning;
         HCGapcodeStorySite source;
-        if (!m_Sites.Find(candidate.SiteId, source) || !HCSourceValid(source)) { return; }
+        if (!m_Sites.Find(candidate.SiteId, source) || !HCSourceValid(source)) { m_Scanning = null; return; }
         HCEventSite placement = HCPlacement(source);
-        if (!owner.SiteAvailable(placement.Position)) { return; }
+        if (!owner.SiteAvailable(placement.Position)) { m_Scanning = null; return; }
         array<vector> positions;
         int variant;
         HCSceneKit candidateKit = HCSceneKits.Find(candidate.Kit);
-        if (!HCSceneKits.Preflight(candidateKit, placement, positions, variant))
+        int result = owner.HCPreflight("HC42-select", candidateKit, placement, positions, variant);
+        if (result < 0) { return; }
+        m_Scanning = null;
+        if (result == 0)
         {
             owner.PreflightRefused("HC42-index", HCSceneKits.Refusal());
             return;
@@ -390,16 +398,18 @@ class HCGapcodeStoryIndex : Managed
     {
         if (!HCReady() || !m_Selected) { return null; }
         ref HCGapcodeStoryCandidate selected = m_Selected;
-        m_Selected = null;
         HCGapcodeStorySite source;
-        if (!m_Sites.Find(selected.SiteId, source)) { return null; }
+        if (!m_Sites.Find(selected.SiteId, source)) { m_Selected = null; return null; }
         m_Reason = "HC42_PAIR_SELECTION_PENDING";
         HCEventSite pinnedSite = HCPlacement(source);
-        if (!m_Owner || !m_Owner.SiteAvailable(pinnedSite.Position)) { return null; }
+        if (!m_Owner || !m_Owner.SiteAvailable(pinnedSite.Position)) { m_Selected = null; return null; }
         array<vector> pinPositions;
         int pinVariant;
         HCSceneKit selectedKit = HCSceneKits.Find(selected.Kit);
-        if (!HCSceneKits.Preflight(selectedKit, pinnedSite, pinPositions, pinVariant))
+        int result = m_Owner.HCPreflight("HC42-pin", selectedKit, pinnedSite, pinPositions, pinVariant);
+        if (result < 0) { return null; }
+        m_Selected = null;
+        if (result == 0)
         {
             m_Owner.PreflightRefused("HC42-index", HCSceneKits.Refusal());
             return null;

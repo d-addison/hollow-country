@@ -208,7 +208,7 @@ class HCInteriorResolveCursor
     protected static ref array<string> s_HeavyMissLogged = new array<string>;
     // Hits of the last ray, kept only for the all-miss diagnostic; no extra native call.
     protected ref array<ref RaycastRVResult> m_RayHits;
-    // Classes whose single native resolve call measured >= HEAVY_MS this boot (bounded, never persisted).
+    // Classes whose single native resolve call measured >= RESOLVE_HEAVY_MS this boot (bounded, never persisted).
     protected static ref array<string> s_HeavyClasses = new array<string>;
     protected static ref array<string> s_InspectHeavy = new array<string>;
     protected ref HCInteriorResolveEntry m_Entry;
@@ -228,6 +228,8 @@ class HCInteriorResolveCursor
     protected bool m_Complete;
     protected bool m_FrameWait;
     protected bool m_StartupDeferred;
+    protected int m_FilterMaxTicks;
+    protected string m_FilterPhase;
 
     bool HCWaitingForFrame() { return m_FrameWait; }
     Object HCHouse() { return m_Found; }
@@ -340,6 +342,7 @@ class HCInteriorResolveCursor
                 }
                 if (!HCQueryTiled(row.BuildingClass))
                 {
+                    if (!HCNativeQueryAdmitted(row, mark)) { return false; }
                     int plainMark = TickCount(0);
                     m_Entry = HCInteriorTemplatePlacement.HCResolveObjects(position, m_Fresh);
                     HCNoteQueryCost(row.BuildingClass, TickCount(plainMark));
@@ -355,17 +358,21 @@ class HCInteriorResolveCursor
         {
             string phase = "query" + m_QueryTile.ToString();
             if (m_QueryMerging) { phase = "merge"; }
+            if (!m_QueryMerging && !HCNativeQueryAdmitted(row, mark)) { return false; }
             HCQueryStep(position);
             int querySize = m_Entry.QuerySize;
             if (phase != "merge") { querySize = m_QueryObjects.Count(); }
             int phaseTicks = TickCount(mark);
             // Evidence only: a slow tile cannot be split further, so count it for the soak.
-            if (phaseTicks >= HCHeavyTicks()) { HCModuleReadiness.HCUse("Interiors", "resolve_tile_slow"); }
+            if (phaseTicks >= HCWorkBudget.HCTicksPerMs() * HCInteriorPlacementCursor.RESOLVE_HEAVY_MS) { HCModuleReadiness.HCUse("Interiors", "resolve_tile_slow"); }
             HCInteriorTemplatePlacement.HCRecordResolve(row, querySize, phase, phaseTicks);
             return false;
         }
-        bool done = HCFilter(position, row.BuildingClass);
-        HCInteriorTemplatePlacement.HCRecordResolve(row, m_Entry.QuerySize, "filter", TickCount(mark));
+        m_FilterMaxTicks = -1;
+        m_FilterPhase = "filter_other";
+        bool done = HCFilter(position, row.BuildingClass, row);
+        // HCRecordResolve stores the last label: retain the most expensive sub-item label.
+        HCInteriorTemplatePlacement.HCRecordResolve(row, m_Entry.QuerySize, m_FilterPhase, 0);
         if (done && m_Sphere && (m_Reason == "unresolved" || m_Reason == "query_cap"))
         {
             // Fallback starts on a separate grant; never hide a second native
@@ -413,6 +420,15 @@ class HCInteriorResolveCursor
         return true;
     }
 
+    static bool HCQueryFrameAdmitted()
+    {
+        if (!HCStartupPump.HCInteriorQueriesReady()) { return false; }
+        int queryFrame = GetGame().GetTime();
+        if (s_SphereFrame == queryFrame) { return false; }
+        s_SphereFrame = queryFrame;
+        return true;
+    }
+
     // Measured-heavy classes, committed list (no list type exists in the settings registry).
     // Evidence: soaks 165-175, window 2, `[HC Step] owner=Interiors ... heaviest=<class>#q2:query3d`,
     // one GetObjectsAtPosition3D(position, 0.75) costing 16.9, 20.8, 25.05 and 29.1 ms on
@@ -422,7 +438,9 @@ class HCInteriorResolveCursor
     protected static bool HCRayHeavy(string buildingClass)
     {
         if (buildingClass == "Land_Tenement_Small") { return true; }
-        return buildingClass == "Land_House_2B04";
+        if (buildingClass == "Land_House_2B04") { return true; }
+        // R3 2026-12-05, 14-43/17-45/19-14: #q2:query0 tiles cost 8.3/15.7 ms.
+        return buildingClass == "Land_House_2B01";
     }
 
     // All rays missed for a heavy class: refuse this row for this boot. The binding is NOT marked
@@ -567,9 +585,19 @@ class HCInteriorResolveCursor
     // call (HCInteriorModule.InspectOwnedProp). The first measured call still pays once.
     static bool HCInspectHeavy(string buildingClass)
     {
+        // R3 2026-12-05: Office2 ray 13.4 ms; AircraftShelter filter 10.5 ms.
+        if (buildingClass == "Land_Office2") { return true; }
+        if (buildingClass == "Land_Mil_AircraftShelter") { return true; }
         if (HCRayHeavy(buildingClass)) { return true; }
         if (s_HeavyClasses.Find(buildingClass) >= 0) { return true; }
         return s_InspectHeavy.Find(buildingClass) >= 0;
+    }
+
+    // Shelters occupied queries share all measured-heavy resolve/inspect classes.
+    static bool HCHeavyClass(string buildingClass)
+    {
+        if (HCInspectHeavy(buildingClass)) { return true; }
+        return HCQuerySliced(buildingClass);
     }
 
     static void HCNoteInspectCost(string buildingClass, int ticks)
@@ -588,11 +616,11 @@ class HCInteriorResolveCursor
         return HCWorkBudget.HCTicksPerMs() * HEAVY_MS;
     }
 
-    // A class whose one native resolve call took >= HEAVY_MS is remembered for the boot; its
+    // A class whose one native resolve call took >= RESOLVE_HEAVY_MS is remembered for the boot; its
     // remaining rows are routed to the sliced path. The first occurrence still pays once.
     protected static void HCNoteQueryCost(string buildingClass, int ticks)
     {
-        if (ticks < HCHeavyTicks()) { return; }
+        if (ticks < HCWorkBudget.HCTicksPerMs() * HCInteriorPlacementCursor.RESOLVE_HEAVY_MS) { return; }
         HCModuleReadiness.HCUse("Interiors", "resolve_query_heavy");
         if (s_HeavyClasses.Find(buildingClass) >= 0 || s_HeavyClasses.Count() >= HEAVY_CLASS_CAP) { return; }
         s_HeavyClasses.Insert(buildingClass);
@@ -609,14 +637,19 @@ class HCInteriorResolveCursor
 
     // Build 131's five heaviest query-labelled classes. Avoid multiplying
     // startup latency for the remaining catalog's already-cheap queries.
-    protected bool HCQuerySliced(string buildingClass)
+    protected static bool HCQuerySliced(string buildingClass)
     {
         // One comparison per statement: a continued "||" line fails to compile.
         if (buildingClass == "Land_CementWorks_ExpeditionA") { return true; }
         if (buildingClass == "Land_Tenement_Small") { return true; }
         if (buildingClass == "Land_Mil_Barracks3") { return true; }
         if (buildingClass == "Land_Mil_Barracks4") { return true; }
-        return buildingClass == "Land_House_2B01";
+        // R3 2026-12-05, 14-43/17-45/19-14: query3d 10.2, 8.1/13.3, 8.6 ms;
+        // Airfield control earlier soak: 18.3 ms. Route before the first cold sphere.
+        if (buildingClass == "Land_BusStop_City") { return true; }
+        if (buildingClass == "Land_HouseBlock_1F1") { return true; }
+        if (buildingClass == "Land_Village_Pub") { return true; }
+        return buildingClass == "Land_Airfield_Small_Control";
     }
 
     protected void HCQueryStep(vector position)
@@ -673,20 +706,40 @@ class HCInteriorResolveCursor
         HCInteriorTemplatePlacement.HCStoreResolveObjects(m_Entry);
     }
 
-    protected bool HCFilter(vector position, string buildingClass)
+    protected void HCFilterCost(HCInteriorFurnishRow row, string phase, int ticks)
     {
+        HCInteriorTemplatePlacement.HCRecordResolve(row, m_Entry.QuerySize, phase, ticks);
+        if (ticks > m_FilterMaxTicks) { m_FilterMaxTicks = ticks; m_FilterPhase = phase; }
+    }
+
+    protected bool HCFilter(vector position, string buildingClass, HCInteriorFurnishRow row)
+    {
+        int filterMark = TickCount(0);
         if (m_Entry.QuerySize > 256)
         {
+            HCInteriorTemplatePlacement.HCRecordResolve(row, m_Entry.QuerySize, "filter_other", TickCount(filterMark));
             m_Reason = "query_cap";
             m_Complete = true;
             return true;
         }
+        int first = m_Next;
         int stop = Math.Min(m_Next + CANDIDATES_PER_STEP, m_Entry.Objects.Count());
         while (m_Next < stop)
         {
+            // At least one candidate, then a cooperative 6 ms deadline; retain m_Next.
+            if (TickCount(filterMark) >= HCWorkBudget.HCTicksPerMs() * HCInteriorPlacementCursor.RESOLVE_HEAVY_MS && m_Next > first)
+            {
+                HCModuleReadiness.HCUse("Interiors", "resolve_filter_sliced");
+                break;
+            }
+            int candidateMark = TickCount(0);
             Object candidate = m_Entry.Objects[m_Next];
             m_Next = m_Next + 1;
-            if (!candidate || candidate.GetType() != buildingClass || vector.DistanceSq(position, candidate.GetPosition()) > 0.5625) { continue; }
+            bool matches = false;
+            if (candidate && candidate.GetType() == buildingClass) { matches = true; }
+            if (matches && vector.DistanceSq(position, candidate.GetPosition()) > 0.5625) { matches = false; }
+            HCFilterCost(row, "filter_candidate", TickCount(candidateMark));
+            if (!matches) { continue; }
             if (m_Found)
             {
                 m_Found = null;
@@ -697,10 +750,19 @@ class HCInteriorResolveCursor
             m_Found = candidate;
         }
         if (m_Next < m_Entry.Objects.Count()) { return false; }
+        // Even the final candidate must yield before a potentially cold orientation read.
+        if (m_Next > first && TickCount(filterMark) >= HCWorkBudget.HCTicksPerMs() * HCInteriorPlacementCursor.RESOLVE_HEAVY_MS)
+        {
+            HCModuleReadiness.HCUse("Interiors", "resolve_filter_sliced");
+            return false;
+        }
         m_Complete = true;
         if (!m_Found) { return true; }
+        int otherMark = TickCount(0);
         vector orientation = m_Found.GetOrientation();
-        if (!HCInteriorRules.SaneVector(orientation, 360) || !HCInteriorRules.TiltAcceptable(orientation, HCInteriorRules.MAX_HOUSE_TILT_DEGREES))
+        bool tiltValid = HCInteriorRules.SaneVector(orientation, 360) && HCInteriorRules.TiltAcceptable(orientation, HCInteriorRules.MAX_HOUSE_TILT_DEGREES);
+        HCFilterCost(row, "filter_other", TickCount(otherMark));
+        if (!tiltValid)
         {
             m_Found = null;
             m_Reason = "tilted";

@@ -69,6 +69,106 @@ class HCScenesModule : HCModule
     protected string m_Fault;
     protected ref HCOperationalStatus m_Operational = new HCOperationalStatus;
 
+    protected ref map<string, ref HCScenePreflight> m_Preflights = new map<string, ref HCScenePreflight>;
+    protected int m_PreflightCursor;
+    protected ref HCStepTimer m_Steps = new HCStepTimer("Scenes");
+    protected int m_QueryStep;
+    protected int m_ClassifyStep;
+    protected int m_LayoutStep;
+    protected int m_PlaceStep;
+    protected int m_WorkStep;
+
+    void HCScenesModule()
+    {
+        m_QueryStep = m_Steps.HCDefine("preflight_query");
+        m_ClassifyStep = m_Steps.HCDefine("preflight_classify");
+        m_LayoutStep = m_Steps.HCDefine("preflight_layout");
+        m_PlaceStep = m_Steps.HCDefine("place_one");
+        m_WorkStep = m_Steps.HCDefine("work");
+    }
+
+    // -1 pending, 0 refused, 1 passed. Callers retain their selection while pending.
+    // Requests only enqueue/consume; all native work belongs to HCPreflightTick.
+    int HCPreflight(string key, HCSceneKit kit, HCEventSite site, out array<vector> positions, out int variant, bool retain = false)
+    {
+        positions = null;
+        variant = 0;
+        string signature = HCScenePreflight.HCSignature(kit, site);
+        ref HCScenePreflight cursor;
+        m_Preflights.Find(key, cursor);
+        if (cursor && cursor.Signature != signature) { m_Preflights.Remove(key); cursor = null; }
+        if (site && !HCObserverTransitionGate.CanTransition(site.Position, 500))
+        {
+            m_Preflights.Remove(key);
+            HCSceneKits.HCSetRefusal("observed-site");
+            return 0;
+        }
+        if (!cursor)
+        {
+            if (m_Preflights.Count() >= 16) { return -1; }
+            cursor = new HCScenePreflight;
+            cursor.Kit = kit;
+            cursor.Site = site;
+            cursor.Signature = signature;
+            m_Preflights.Set(key, cursor);
+            return -1;
+        }
+        if (!cursor.Complete) { return -1; }
+        if (!retain || !cursor.Passed) { m_Preflights.Remove(key); }
+        HCSceneKits.HCSetRefusal(cursor.Reason);
+        if (!cursor.Passed) { return 0; }
+        positions = cursor.Positions;
+        variant = cursor.Variant;
+        return 1;
+    }
+
+    bool HCPreflightTick()
+    {
+        int count = m_Preflights.Count();
+        // At most 16 retained requests; completed receipts do not starve pending ones.
+        for (int visit = 0; visit < count; visit++)
+        {
+            if (m_PreflightCursor >= count) { m_PreflightCursor = 0; }
+            ref HCScenePreflight cursor = m_Preflights.GetElement(m_PreflightCursor);
+            m_PreflightCursor++;
+            // Completed results also lose permission if observation begins before consumption.
+            if (cursor.Complete && cursor.Passed && cursor.Site && !HCObserverTransitionGate.CanTransition(cursor.Site.Position, 500))
+            {
+                cursor.Passed = false;
+                cursor.Reason = "observed-site";
+            }
+            // A mutable kit/site invalidates every retained classification before the next stage.
+            string signature = HCScenePreflight.HCSignature(cursor.Kit, cursor.Site);
+            if (signature != cursor.Signature)
+            {
+                string key = m_Preflights.GetKey(m_PreflightCursor - 1);
+                HCScenePreflight restarted = new HCScenePreflight;
+                restarted.Kit = cursor.Kit;
+                restarted.Site = cursor.Site;
+                restarted.Signature = signature;
+                m_Preflights.Set(key, restarted);
+                cursor = restarted;
+                HCModuleReadiness.HCUse("Scenes", "preflight_restarted");
+            }
+            if (cursor.Complete) { continue; }
+            int step = m_QueryStep;
+            string label = "preflight_query";
+            if (cursor.Stage == 1) { step = m_ClassifyStep; label = "preflight_classify"; }
+            if (cursor.Stage == 2) { step = m_LayoutStep; label = "preflight_layout"; }
+            int mark = TickCount(0);
+            if (!HCSceneKits.HCPreflightStep(cursor))
+            {
+                cursor.Complete = true;
+                cursor.Reason = HCSceneKits.Refusal();
+            }
+            int ticks = TickCount(mark);
+            m_Steps.HCAdd(step, ticks);
+            m_Steps.HCItem(label, ticks);
+            return true;
+        }
+        return false;
+    }
+
     override string GetName() { return "Scenes"; }
 
     // HC-62 readiness requires the loaded index and a source-qualified pair.
@@ -239,6 +339,8 @@ class HCScenesModule : HCModule
     void ReleaseRefusals(string chainId)
     {
         m_PreflightReasons.Remove(chainId);
+        m_Preflights.Remove("place:" + chainId);
+        m_Preflights.Remove("note:" + chainId);
         // Reviewed plans have at most three stages; IDs never recur.
         m_AdvertiseRefusals.RemoveItem(chainId + ":0");
         m_AdvertiseRefusals.RemoveItem(chainId + ":1");
@@ -351,7 +453,8 @@ class HCScenesModule : HCModule
         Print("[HollowCountry] V2 scene advertise refused id=" + lease.ChainId + " stage=" + lease.Stage.ToString() + " reason=" + reason + "; retry pending");
     }
 
-    // Re-run the established clearance check after waiting for a note receipt.
+    // Consume the sliced note clearance receipt after its durable reservation.
+    // HCPreflight rechecks the kit signature and observer gate before consumption.
     static bool HCNotePlacementAllowed(string sceneId, vector position)
     {
         if (!s_DebugOwner || !s_DebugOwner.m_Running) { return false; }
@@ -367,7 +470,7 @@ class HCScenesModule : HCModule
             HCSceneKits.Add(kit, "Paper", 0, 7, 0, 0.3);
             array<vector> positions;
             int variant;
-            if (!site || !HCSceneKits.Preflight(kit, site, positions, variant) || positions.Count() < 1) { return false; }
+            if (!site || s_DebugOwner.HCPreflight("note:" + sceneId, kit, site, positions, variant) != 1 || positions.Count() < 1) { return false; }
             return vector.DistanceSq(position, positions[0]) < 0.01;
         }
         return false;
@@ -379,7 +482,7 @@ class HCScenesModule : HCModule
         return notes.Create(sceneId, position, lead) != null;
     }
 
-    void PublishSceneStory(HCSceneChain chain, HCEventSite site)
+    bool PublishSceneStory(HCSceneChain chain, HCEventSite site, bool publishFact = false)
     {
         HCWorldModule world = HCWorldModule.Get();
         // A static named-place fallback also works when the world ledger is off.
@@ -391,15 +494,11 @@ class HCScenesModule : HCModule
             float distance = vector.DistanceSq(candidate.Position, site.Position);
             if (distance < best) { best = distance; nearest = candidate; }
         }
-        if (!nearest) { return; }
+        if (!nearest) { return true; }
         string placeId = nearest.Id;
-        if (world) { world.AddFact("scene_started", placeId, 0); }
+        if (publishFact && world) { world.AddFact("scene_started", placeId, 0); }
         HCNoteLedger notes = HCNoteLedger.Get();
-        if (!notes || notes.Scene(chain.Id)) { return; }
-        HCLeadModule leads = HCLeadModule.Get();
-        HCWorldLead lead;
-        if (leads) { lead = leads.Select(); }
-        if (!lead) { lead = new HCWorldLead; }
+        if (!notes || notes.Scene(chain.Id)) { return true; }
         // The same native clearance checks as scenery, including all already
         // placed kit buildings, protect the door/access strip and ground slope.
         HCSceneKit noteKit = new HCSceneKit;
@@ -407,17 +506,24 @@ class HCScenesModule : HCModule
         HCSceneKits.Add(noteKit, "Paper", 0, 7, 0, 0.3);
         array<vector> notePositions;
         int noteVariant;
-        if (!HCSceneKits.Preflight(noteKit, site, notePositions, noteVariant))
+        int noteResult = HCPreflight("note:" + chain.Id, noteKit, site, notePositions, noteVariant, true);
+        if (noteResult < 0) { return false; }
+        if (noteResult == 0)
         {
             PreflightRefused(chain.Id, "note-" + HCSceneKits.Refusal());
-            return;
+            return true;
         }
+        HCLeadModule leads = HCLeadModule.Get();
+        HCWorldLead lead;
+        if (leads) { lead = leads.Select(); }
+        if (!lead) { lead = new HCWorldLead; }
         vector notePosition = notePositions[0];
         if (SceneNote(notes, lead, chain.Id, placeId, notePosition, HCWorldClock.UTC()))
         {
             m_Activity.Add("notes");
             Print("[HollowCountry] V2 scene note created id=" + chain.Id + " place=" + placeId + " source=" + lead.Source);
         }
+        return true;
     }
 
     void HCReleaseView(HCSceneLease lease, string reason)
@@ -617,7 +723,9 @@ class HCScenesModule : HCModule
             HCSceneKit kit = HCSceneKits.Find(stage.Kit);
             array<vector> positions;
             int variant;
-            if (!HCSceneKits.Preflight(kit, site, positions, variant))
+            int preflightResult = HCPreflight("place:" + chain.Id, kit, site, positions, variant);
+            if (preflightResult < 0) { return; }
+            if (preflightResult == 0)
             {
                 HCEventModule.HCCancelSituation(HCPacingIdentity(chain));
                 m_Refused = m_Refused + 1;
@@ -647,6 +755,7 @@ class HCScenesModule : HCModule
         }
         if (!HCSceneKits.HCPlacementComplete(lease)) { return; }
         if (!HCSceneKits.Healthy(lease)) { Fail(chain, now, "partial-or-missing-lease"); return; }
+        bool storyWasPublished = lease.StoryPublished;
         if (!lease.StoryPublished)
         {
             HCEventModule.HCStartedSituation(HCPacingIdentity(chain));
@@ -656,12 +765,17 @@ class HCScenesModule : HCModule
             HCModuleReadiness.HCUse("Scenes", "scene_placed");
             Print("[HollowCountry] V2 scene placed id=" + chain.Id + " stage=" + chain.Stage.ToString() + " kit=" + stage.Kit + " layout=" + lease.PlacementVariant.ToString());
             HCEventSite storySite = HCSceneChains.HCPlanSite(plan);
-            PublishSceneStory(chain, storySite);
+            lease.NotePublished = PublishSceneStory(chain, storySite, true);
             if (chain.Stage == 0 && (!m_Stories || !m_Stories.HCReady()))
             {
                 HCWildlifeScenes.HCStoryOff(chain.Id);
             }
             m_PreflightReasons.Remove(chain.Id);
+        }
+        if (storyWasPublished && !lease.NotePublished)
+        {
+            HCEventSite noteSite = HCSceneChains.HCPlanSite(plan);
+            lease.NotePublished = PublishSceneStory(chain, noteSite);
         }
         if (now - chain.BeganAt >= stage.HoldSeconds)
         {
@@ -673,6 +787,13 @@ class HCScenesModule : HCModule
     }
 
     override void OnTick(float deltaTime)
+    {
+        int mark = TickCount(0);
+        HCScenesTick(deltaTime);
+        m_Steps.HCEndTick(TickCount(mark));
+    }
+
+    void HCScenesTick(float deltaTime)
     {
         if (!GetGame() || !GetGame().IsServer()) { return; }
         if (m_Activity.HCDue(deltaTime))
@@ -701,6 +822,7 @@ class HCScenesModule : HCModule
             // preflight: it only changes temporary selection/diagnostic caches.
             // Native clearance reads create no objects or saved-state mutations.
             // This branch returns before any prop creation or chain/save work.
+            if (HCPreflightTick()) { return; }
             if (m_StoryIndex && m_Stories && m_Stories.HCReady()) { m_StoryIndex.HCStep(this); }
             return;
         }
@@ -718,6 +840,8 @@ class HCScenesModule : HCModule
             // Offers may queue their own durable receipt in the shared store.
             if (m_Store.HCBarrierPending()) { return; }
         }
+        // One preflight stage owns the whole tick, including its completion tick.
+        if (HCPreflightTick()) { return; }
         m_WorkBudget.HCReset(1);
         foreach (HCSceneLease buildingLease : m_Leases)
         {
@@ -735,7 +859,11 @@ class HCScenesModule : HCModule
                 if (m_IndexPlacementTurn) { m_StoryIndex.HCStep(this); return; }
             }
             if (!m_WorkBudget.HCContinue()) { m_Activity.HCRefuse("budget"); m_WorkBudget.HCDeferred(GetName(), 1); return; }
+            int placeMark = TickCount(0);
             HCSceneKits.HCPlaceOne(buildingLease);
+            int placeTicks = TickCount(placeMark);
+            m_Steps.HCAdd(m_PlaceStep, placeTicks);
+            m_Steps.HCItem("place_one", placeTicks);
             int pendingProps = buildingLease.PlacementKit.Props.Count() - buildingLease.Objects.Count();
             m_WorkBudget.HCDeferred(GetName(), pendingProps);
             return;
@@ -756,10 +884,14 @@ class HCScenesModule : HCModule
             m_LastNow = now;
             // One chain per ten seconds; at most two live kits of <=8 props.
             int revision = m_State.Revision;
+            int workMark = TickCount(0);
             Work(now);
             // ResumeAfterGap must see the old heartbeat before HCCommit writes
             // LastNow. A Work barrier owns this slot until its mutation is durable.
             if (m_Running && !m_Store.HCBarrierPending() && m_State.Revision == revision) { StoryStep(now); }
+            int workTicks = TickCount(workMark);
+            m_Steps.HCAdd(m_WorkStep, workTicks);
+            m_Steps.HCItem("work", workTicks);
             // Persist a heartbeat even while every chain is waiting; otherwise
             // an ordinary long stage would be mistaken for server downtime.
             if (m_Running && now - m_State.LastNow >= 60) { m_State.LastNow = now; m_Store.HCRequestCheckpoint(m_State, false); }
@@ -833,6 +965,7 @@ class HCScenesModule : HCModule
         if (HCServer.HCMissionFinishing()) { HCFinish(); }
         if (m_Stopping) { return; }
         m_Stopping = true;
+        m_Preflights.Clear();
         if (m_State)
         {
             foreach (HCSceneChain stoppingChain : m_State.Chains) { HCEventModule.HCCancelSituation(HCPacingIdentity(stoppingChain)); }

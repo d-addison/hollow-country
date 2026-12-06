@@ -55,7 +55,49 @@ class HCSceneLease
     ref array<vector> PlacementPositions;
     int PlacementVariant;
     bool StoryPublished;
+    bool NotePublished;
     ref array<Object> Objects = new array<Object>();
+}
+
+// Retained read-only query/classification. Owned by HCScenesModule, never persisted.
+class HCScenePreflight
+{
+    ref HCSceneKit Kit;
+    ref HCEventSite Site;
+    string Signature;
+    int Stage;
+    int NextObject;
+    int Variant;
+    bool BoxNone;
+    bool Complete;
+    bool Passed;
+    string Reason;
+    string Authored;
+    ref array<Object> Nearby = new array<Object>;
+    ref array<CargoBase> Proxies = new array<CargoBase>;
+    ref array<vector> Doors = new array<vector>;
+    ref array<vector> Occupied = new array<vector>;
+    ref array<float> Footprints = new array<float>;
+    ref array<vector> Positions = new array<vector>;
+
+    // Compare values, not fresh Find()/HCPlacement() handles. Detect kit edits mid-scan.
+    static string HCSignature(HCSceneKit kit, HCEventSite site)
+    {
+        string signature;
+        if (site) { signature = site.Id + ":" + site.Position.ToString(); }
+        if (!kit) { return signature + ":missing"; }
+        signature += ":" + kit.Id;
+        int stop = Math.Min(kit.Props.Count(), 8);
+        signature += ":" + kit.Props.Count().ToString();
+        for (int index = 0; index < stop; index++)
+        {
+            HCSceneProp prop = kit.Props[index];
+            signature += ":" + prop.Type + ":" + prop.Offset.ToString();
+            signature += ":" + prop.Yaw.ToString() + ":" + prop.Radius.ToString();
+            signature += ":" + prop.StaticModel.ToString();
+        }
+        return signature;
+    }
 }
 
 class HCSceneKits
@@ -193,87 +235,105 @@ class HCSceneKits
         return false;
     }
 
-    static bool Preflight(HCSceneKit kit, HCEventSite site, out array<vector> positions, out int variant)
+    // Only the Scenes owner advances cursors, one stage per module tick. No object creation here.
+    static bool HCPreflightStep(HCScenePreflight cursor)
     {
-        positions = new array<vector>();
-        variant = 0;
+        HCSceneKit kit = cursor.Kit;
+        HCEventSite site = cursor.Site;
         s_Refusal = "";
         if (!GetGame() || !GetGame().IsServer()) { return HCSceneRefuse("not-server"); }
         if (!Reviewed(site)) { return HCSceneRefuse("site-not-reviewed"); }
         if (!kit) { return HCSceneRefuse("kit-missing"); }
         if (kit.Props.Count() < 1 || kit.Props.Count() > 8) { return HCSceneRefuse("kit-size"); }
         if (!HCObserverTransitionGate.CanTransition(site.Position, 500)) { return HCSceneRefuse("observed-site"); }
-        array<Object> nearby = new array<Object>();
-        array<CargoBase> proxies = new array<CargoBase>();
-        GetGame().GetObjectsAtPosition3D(site.Position, 40, nearby, proxies);
-        if (nearby.Count() > 256 || proxies.Count() > 256) { return HCSceneRefuse("query-cap objects=" + nearby.Count().ToString()); }
-        array<vector> doors = new array<vector>();
-        array<vector> occupied = new array<vector>();
-        array<float> footprints = new array<float>();
-        bool boxNone;
-        foreach (Object candidate : nearby)
+        if (cursor.Stage == 0)
         {
-            Building building = Building.Cast(candidate);
-            if (!building || building.IsPendingDeletion()) { continue; }
-            int count = building.GetDoorCount();
-            if (count < 0 || count > 32 || doors.Count() + count > 64) { return HCSceneRefuse("door-cap " + building.GetType()); }
-            for (int doorIndex = 0; doorIndex < count; doorIndex++)
-            {
-                doors.Insert(building.GetDoorSoundPos(doorIndex));
-            }
-            // Stock event wrecks are also buildings: reserve their actual
-            // bounding radius rather than rejecting the entire reviewed site.
-            // Preserve stairs/doorless structures as well as named doors.
-            vector bounds[2];
-            if (!building.GetCollisionBox(bounds))
-            {
-                // A boxless wreck decal is scenery, not a structure footprint.
-                // Native scripts-1.30.164289/3_Game/Entities/Object.c:287 GetPosition,
-                // :467 GetType; 1_Core/proto/EnString.c:199 Length, :240 IndexOf.
-                // Unknown structures still require a box for building overlap.
-                string boxlessType = building.GetType();
-                if (count > 0 || boxlessType.Length() > 96) { return HCSceneRefuse("no-collision-box"); }
-                if (boxlessType.IndexOf("StaticObj_Wreck_Decal_") != 0) { return HCSceneRefuse("no-collision-box " + boxlessType); }
-                vector point;
-                bool pointTerrain;
-                vector decalPosition = building.GetPosition();
-                if (!HCPointPreflight(decalPosition, 1, boxlessType, point, pointTerrain)) { return false; }
-                // Reserve the point plus the existing 2m margin, without
-                // inventing bounds. All kit props still pass overlap checks.
-                occupied.Insert(point);
-                footprints.Insert(2);
-                boxNone = true;
-                continue;
-            }
-            if (!HCEventRuntimePolicy.PositionValid(bounds[0]) || !HCEventRuntimePolicy.PositionValid(bounds[1])) { return HCSceneRefuse("bounds-invalid " + building.GetType()); }
-            float extentX = Math.Max(Math.AbsFloat(bounds[0][0]), Math.AbsFloat(bounds[1][0]));
-            float extentZ = Math.Max(Math.AbsFloat(bounds[0][2]), Math.AbsFloat(bounds[1][2]));
-            if (extentX == 0 && extentZ == 0) { return HCSceneRefuse("zero-extent " + building.GetType()); }
-            occupied.Insert(building.GetPosition());
-            footprints.Insert(Math.Sqrt(extentX * extentX + extentZ * extentZ) + 2);
+            if (!HCWorkBudget.HCHeavyAdmit("scenes_preflight", 10)) { return true; }
+            if (!HCInteriorResolveCursor.HCQueryFrameAdmitted()) { return true; }
+            GetGame().GetObjectsAtPosition3D(site.Position, 40, cursor.Nearby, cursor.Proxies);
+            if (cursor.Nearby.Count() > 256 || cursor.Proxies.Count() > 256) { return HCSceneRefuse("query-cap objects=" + cursor.Nearby.Count().ToString()); }
+            HCModuleReadiness.HCUse("Scenes", "preflight_query");
+            cursor.Stage = 1;
+            return true;
         }
-        if (boxNone && !s_BoxNoneKits.Contains(kit.Id) && s_BoxNoneKits.Count() < 16)
+        array<Object> nearby = cursor.Nearby;
+        array<vector> doors = cursor.Doors;
+        array<vector> occupied = cursor.Occupied;
+        array<float> footprints = cursor.Footprints;
+        if (cursor.Stage == 1)
         {
-            s_BoxNoneKits.Set(kit.Id, true);
-            Print("[HC Scenes] preflight reason=decor_point box=none");
-        }
-        // Kit offsets are world-axis aligned, not tied to a site heading: try the
-        // authored layout first, then the same kit rotated in quarter turns about
-        // the anchor and mirrored. Every check applies to every variant.
-        if (Layout(kit, site, doors, occupied, footprints, 0, positions)) { return true; }
-        string authored = s_Refusal;
-        for (int layoutIndex = 1; layoutIndex < 8; layoutIndex++)
-        {
-            if (Layout(kit, site, doors, occupied, footprints, layoutIndex, positions))
+            int stop = Math.Min(cursor.NextObject + 16, nearby.Count());
+            while (cursor.NextObject < stop)
             {
-                variant = layoutIndex;
-                s_Refusal = "";
-                return true;
+                Object candidate = nearby[cursor.NextObject];
+                cursor.NextObject++;
+                Building building = Building.Cast(candidate);
+                if (!building || building.IsPendingDeletion()) { continue; }
+                int count = building.GetDoorCount();
+                if (count < 0 || count > 32 || doors.Count() + count > 64) { return HCSceneRefuse("door-cap " + building.GetType()); }
+                for (int doorIndex = 0; doorIndex < count; doorIndex++)
+                {
+                    doors.Insert(building.GetDoorSoundPos(doorIndex));
+                }
+                // Stock event wrecks are also buildings: reserve their actual
+                // bounding radius rather than rejecting the entire reviewed site.
+                // Preserve stairs/doorless structures as well as named doors.
+                vector bounds[2];
+                if (!building.GetCollisionBox(bounds))
+                {
+                    // A boxless wreck decal is scenery, not a structure footprint.
+                    // Native scripts-1.30.164289/3_Game/Entities/Object.c:287 GetPosition,
+                    // :467 GetType; 1_Core/proto/EnString.c:199 Length, :240 IndexOf.
+                    // Unknown structures still require a box for building overlap.
+                    string boxlessType = building.GetType();
+                    if (count > 0 || boxlessType.Length() > 96) { return HCSceneRefuse("no-collision-box"); }
+                    if (boxlessType.IndexOf("StaticObj_Wreck_Decal_") != 0) { return HCSceneRefuse("no-collision-box " + boxlessType); }
+                    vector point;
+                    bool pointTerrain;
+                    vector decalPosition = building.GetPosition();
+                    if (!HCPointPreflight(decalPosition, 1, boxlessType, point, pointTerrain)) { return false; }
+                    // Reserve the point plus the existing 2m margin, without
+                    // inventing bounds. All kit props still pass overlap checks.
+                    occupied.Insert(point);
+                    footprints.Insert(2);
+                    cursor.BoxNone = true;
+                    continue;
+                }
+                if (!HCEventRuntimePolicy.PositionValid(bounds[0]) || !HCEventRuntimePolicy.PositionValid(bounds[1])) { return HCSceneRefuse("bounds-invalid " + building.GetType()); }
+                float extentX = Math.Max(Math.AbsFloat(bounds[0][0]), Math.AbsFloat(bounds[1][0]));
+                float extentZ = Math.Max(Math.AbsFloat(bounds[0][2]), Math.AbsFloat(bounds[1][2]));
+                if (extentX == 0 && extentZ == 0) { return HCSceneRefuse("zero-extent " + building.GetType()); }
+                occupied.Insert(building.GetPosition());
+                footprints.Insert(Math.Sqrt(extentX * extentX + extentZ * extentZ) + 2);
             }
+            if (cursor.NextObject < nearby.Count()) { return true; }
+            if (cursor.BoxNone && !s_BoxNoneKits.Contains(kit.Id) && s_BoxNoneKits.Count() < 16)
+            {
+                s_BoxNoneKits.Set(kit.Id, true);
+                Print("[HC Scenes] preflight reason=decor_point box=none");
+            }
+            cursor.Stage = 2;
+            HCModuleReadiness.HCUse("Scenes", "preflight_classify");
+            return true;
         }
-        s_Refusal = authored + "; 7 rotated/mirrored layouts refused, last " + s_Refusal;
+        // Authored first, then seven rotated/mirrored layouts, exactly one per tick.
+        HCModuleReadiness.HCUse("Scenes", "preflight_layout");
+        if (Layout(kit, site, doors, occupied, footprints, cursor.Variant, cursor.Positions))
+        {
+            cursor.Complete = true;
+            cursor.Passed = true;
+            s_Refusal = "";
+            HCModuleReadiness.HCUse("Scenes", "preflight_sliced");
+            return true;
+        }
+        if (cursor.Variant == 0) { cursor.Authored = s_Refusal; }
+        cursor.Variant++;
+        if (cursor.Variant < 8) { s_Refusal = ""; return true; }
+        s_Refusal = cursor.Authored + "; 7 rotated/mirrored layouts refused, last " + s_Refusal;
         return false;
     }
+
+    static void HCSetRefusal(string reason) { s_Refusal = reason; }
 
     // Variant 0..3: quarter turns clockwise seen from above; 4..7 the same, mirrored in x first.
     static vector LayoutOffset(vector offset, int variant)
