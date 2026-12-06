@@ -595,6 +595,8 @@ class HCDeadDrops : HCModule
                 vector normal = GetGame().SurfaceGetNormal(anchor[0], anchor[2]);
                 if (normal[1] < 0.8660254) { HCSiteRefused(row, index, "slope"); return; }
                 vector spot = Vector(anchor[0], GetGame().SurfaceY(anchor[0], anchor[2]) + 0.03, anchor[2]);
+                // Cheap observer gate first: a watched spot must not repeat the heavy queries below every round.
+                if (!HCObserverTransitionGate.CanTransition(spot, 500)) { m_TickPhase = 0; return; }
 
                 // Validate without changing a row on a refused placement.
                 HCEncounterCache placement = new HCEncounterCache;
@@ -614,7 +616,6 @@ class HCDeadDrops : HCModule
                     if (objects[objectIndex] && (objects[objectIndex].IsInherited(BaseBuildingBase) || objects[objectIndex].IsInherited(TentBase))) { HCSiteRefused(row, index, "base_object"); return; }
                 }
                 if (objects.Count() > 256) { HCSiteRefused(row, index, "base_query_cap"); return; }
-                if (!HCObserverTransitionGate.CanTransition(spot, 500)) { m_TickPhase = 0; return; }
                 row.Cache.Position = spot;
                 row.Cache.Phase = 1;
                 m_HCIntentThisBoot.Set(index, true);
