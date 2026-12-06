@@ -41,6 +41,7 @@ import xml.etree.ElementTree as ET
 
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.package import world as worlds
 from tools.package import economy  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -61,8 +62,8 @@ MAX_COORDINATE = 200.0
 POINT_SHAPE = {'floor': ('0.500000', '1.200000'), 'surface': ('0.300000', '0.500000')}  # range, height
 
 # Pinned installed world (DayZ 1.30.164423; table offsets revalidated): ChernarusPlus.wrp member of worlds_chernarusplus.pbo.
-WORLD_PBO = 'worlds_chernarusplus.pbo'
-WORLD_MEMBER = 'ChernarusPlus.wrp'
+WORLD_PBO = Path(worlds.world(worlds.DEFAULT_WORLD)['archive']).name
+WORLD_MEMBER = worlds.world(worlds.DEFAULT_WORLD)['wrp']
 WORLD_SHA256 = 'f1620f507bbd79fe98ed2f7cc7619b1a4bd2654b9fdc95f0f25eb1ebdc57a9de'
 STOCK_POS_SHA256 = '3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4'
 MODELS_AT, CLASSED_AT, CLASSED_END = 18089648, 18203226, 19896284
@@ -140,7 +141,24 @@ def _lootmax(value):
     return value is None or (type(value) is int and 1 <= value <= MAX_GROUP_LOOTMAX)
 
 
-def parse(data):
+# WRP offsets belong to the pinned build, never to an inferred archive layout.
+STOCK_PINS = {worlds.DEFAULT_WORLD: STOCK_POS_SHA256}
+WRP_PINS = {worlds.DEFAULT_WORLD: {
+    'sha256': WORLD_SHA256, 'models_at': MODELS_AT, 'classed_at': CLASSED_AT,
+    'classed_end': CLASSED_END, 'objects_at': OBJECTS_AT,
+    'object_size': OBJECT_SIZE, 'object_count': OBJECT_COUNT,
+}}
+
+
+def stock_pin(world_name=worlds.DEFAULT_WORLD):
+    worlds.require_plain_archive(world_name)
+    pin = STOCK_PINS.get(world_name)
+    if pin is None or world_name not in WRP_PINS:
+        raise ValueError('world_stock_pin_missing=' + world_name)
+    return pin
+
+
+def parse(data, world_name=worlds.DEFAULT_WORLD):
     if len(data) > 8 * 1024 * 1024:
         raise ValueError('new buildings input exceeds byte bound')
     doc = json.loads(data)
@@ -148,8 +166,19 @@ def parse(data):
             or doc.get('runtime_acceptance') != PENDING or doc.get('frame') != 'stock-mapgroupproto'
             or not isinstance(doc.get('groups'), dict) or not isinstance(doc.get('world'), dict)):
         raise ValueError('not a new buildings layer')
+    pin = stock_pin(world_name)
+    if not worlds.is_legacy(world_name) or 'name' in doc['world']:
+        if doc['world'].get('name') != world_name:
+            raise ValueError('world_data_mismatch=' + world_name)
+    if doc['world'].get('mapgrouppos_sha256') != pin:
+        raise ValueError('world_stock_pin_mismatch=' + world_name)
     if not HEX.fullmatch(str(doc['world'].get('mapgrouppos_sha256'))):
         raise ValueError('new buildings need a stock mapgrouppos pin')
+    entry = worlds.world(world_name)
+    expected_member = Path(entry['archive']).name + '/' + entry['wrp']
+    for key, expected in (('wrp_member', expected_member), ('wrp_sha256', WRP_PINS[world_name]['sha256'])):
+        if key in doc['world'] and doc['world'][key] != expected:
+            raise ValueError('world_stock_pin_mismatch=' + world_name)
     seen = set()
     for name, spec in doc['groups'].items():
         if not NAME.fullmatch(name) or not isinstance(spec, dict) or name.casefold() in seen:
@@ -188,14 +217,15 @@ def parse(data):
     return doc
 
 
-def shipped(repo=REPO_ROOT):
-    path = Path(repo) / PATH
+def shipped(repo=REPO_ROOT, world_name=worlds.DEFAULT_WORLD):
+    stock_pin(world_name)
+    path = Path(repo) / 'mission/hollow-country' / worlds.world(world_name)['data_root'] / 'loot-points/new-buildings.json'
     if not path.is_file():
         return None
     if path.is_symlink():
         raise ValueError('new buildings input must be a regular file')
     data = path.read_bytes()
-    parse(data)
+    parse(data, world_name)
     return data
 
 
@@ -237,10 +267,10 @@ def _render(name, spec, indent, unit, eol):
     return ''.join(line + eol for line in lines)
 
 
-def apply(proto, positions, data, limits=None):
+def apply(proto, positions, data, limits=None, world_name=worlds.DEFAULT_WORLD):
     """(proto bytes, mapgrouppos bytes, report). Unchanged inputs unless mapgrouppos is the pinned stock file."""
     from tools.package import loot_boost as loot
-    doc = parse(data)
+    doc = parse(data, world_name)
     report = {'applied': False, 'groups_added': 0, 'rows_added': 0, 'points_added': 0,
               'skipped': {}, 'layer_sha256': sha(data), 'runtime_acceptance': PENDING}
     if positions is None or sha(positions) != doc['world']['mapgrouppos_sha256']:
@@ -359,26 +389,30 @@ def _verify(proto, proto_after, positions, pos_after, added):
 # ------------------------------------------------------------------------------------------------ world
 
 
-def read_world(addons):
+def read_world(addons, world_name=worlds.DEFAULT_WORLD):
     """[(class, model, x, y, z, matrix12)] for every classed WRP object; refuses any other world build."""
     from tools.audit import pbo_config as pbo
-    path = Path(addons) / WORLD_PBO
+    stock_pin(world_name)
+    entry = worlds.world(world_name)
+    pins = WRP_PINS[world_name]
+    path = Path(addons) / Path(worlds.require_plain_archive(world_name)).name
+    member = entry['wrp']
     index = pbo.read_pbo_index(path)
-    names = [e['name'] for e in index['entries'] if e['name'].lower() == WORLD_MEMBER.lower()]
+    names = [e['name'] for e in index['entries'] if e['name'].lower() == member.lower()]
     if len(names) != 1:
-        raise ValueError('world member missing: ' + WORLD_MEMBER)
+        raise ValueError('world member missing: ' + member)
     data = pbo.read_member(path, index, names[0], max_bytes=WORLD_MAX_BYTES)
-    if sha(data) != WORLD_SHA256:
+    if sha(data) != pins['sha256']:
         raise ValueError('installed world differs from the pinned build; re-derive offsets first')
-    count = struct.unpack_from('<I', data, MODELS_AT)[0]
-    models, at = [], MODELS_AT + 4
+    count = struct.unpack_from('<I', data, pins['models_at'])[0]
+    models, at = [], pins['models_at'] + 4
     for _ in range(count):
         stop = data.index(b'\0', at)
         models.append(pbo.normalize_path(data[at:stop].decode('ascii')))
         at = stop + 1
     if not all(m.endswith('.p3d') for m in models):
         raise ValueError('world model table did not parse')
-    count, at = struct.unpack_from('<I', data, CLASSED_AT)[0], CLASSED_AT + 4
+    count, at = struct.unpack_from('<I', data, pins['classed_at'])[0], pins['classed_at'] + 4
     classed = []
     for _ in range(count):
         stop = data.index(b'\0', at)
@@ -390,15 +424,15 @@ def read_world(addons):
         x, y, z = struct.unpack_from('<3f', data, at)
         at += 20
         classed.append((cls, model, x, y, z))
-    if at != CLASSED_END:
+    if at != pins['classed_end']:
         raise ValueError('world classed list did not parse')
     by_model = {}
     for i, m in enumerate(models):
         by_model.setdefault(m, []).append(i)
     wanted = {i for c in classed for i in by_model[c[1]]}
     records = {}
-    for k in range(OBJECT_COUNT):
-        o = OBJECTS_AT + k * OBJECT_SIZE
+    for k in range(pins['object_count']):
+        o = pins['objects_at'] + k * pins['object_size']
         mi = struct.unpack_from('<I', data, o + 12)[0]
         if mi >= len(models):
             raise ValueError('world object table did not parse')
@@ -730,20 +764,21 @@ def exclusions(instances, stock_pos):
     return kept, dropped
 
 
-def generate(addons, mission, scratch, native_censuses=()):
+def generate(addons, mission, scratch, native_censuses=(), world_name=worlds.DEFAULT_WORLD):
     """The new-buildings layer as bytes; heavy (reads the world and ODOL models)."""
     from tools.audit import pbo_config as pbo
     from tools.package import interior_points_gen as ipg
     from tools.package import loot_reach_audit as reach
     from tools.package import loot_boost as loot
+    pin = stock_pin(world_name)
     docs, native = native_inputs(native_censuses)
     mission, scratch = Path(mission), Path(scratch)
     stock_proto_bytes = (mission / 'mapgroupproto.xml').read_bytes()
     stock_pos = (mission / 'mapgrouppos.xml').read_bytes()
-    if sha(stock_pos) != STOCK_POS_SHA256:
+    if sha(stock_pos) != pin:
         raise ValueError('mission mapgrouppos.xml is not the pinned stock Chernarus file')
     stock = economy.xml(stock_proto_bytes, 'prototype')
-    world, world_sha = read_world(addons)
+    world, world_sha = read_world(addons, world_name)
     validation = validate_world(world, stock_pos)
     print('world validation', json.dumps(validation), file=sys.stderr, flush=True)
     assets = ipg.Assets(addons, require_visual=True)
@@ -859,7 +894,8 @@ def generate(addons, mission, scratch, native_censuses=()):
         if name in refused:
             refused[name] = {'reason': refused[name], **evidence[name]}
     doc = {'schema': 1, 'kind': KIND, 'runtime_acceptance': PENDING, 'frame': 'stock-mapgroupproto',
-           'world': {'mapgrouppos_sha256': STOCK_POS_SHA256, 'wrp_member': WORLD_PBO + '/' + WORLD_MEMBER,
+           'world': {'mapgrouppos_sha256': pin,
+                     'wrp_member': Path(worlds.world(world_name)['archive']).name + '/' + worlds.world(world_name)['wrp'],
                      'wrp_sha256': world_sha, 'validation': validation,
                      'orientation': 'roll=-atan2(aside.y, up.y), pitch=atan2(dir.y, |dir.xz|), yaw=atan2(dir.x, dir.z), '
                                     'a=atan2(dir.z, dir.x); position = classed-object xyz'},
@@ -879,12 +915,13 @@ def generate(addons, mission, scratch, native_censuses=()):
                      'map_overlay_validation': 'unchanged with the added rows'},
            'refused': refused, 'groups': groups}
     data = (json.dumps(doc, indent=1, sort_keys=False) + '\n').encode()
-    parse(data)
+    parse(data, world_name)
     return data
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    worlds.add_world_arg(parser)
     sub = parser.add_subparsers(dest='command', required=True)
     g = sub.add_parser('generate', help='rebuild the layer offline from installed assets (heavy)')
     g.add_argument('--addons', required=True, type=Path)
@@ -895,19 +932,22 @@ def main(argv=None):
     g.add_argument('--out', required=True, type=Path)
     c = sub.add_parser('check', help='parse the shipped layer and dry-run it against a mission copy')
     c.add_argument('--mission', required=True, type=Path)
+    for entry in (g, c):
+        worlds.add_world_arg(entry, default=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    stock_pin(args.world)
     if args.command == 'generate':
-        data = generate(args.addons, args.mission, args.scratch, args.native_census)
+        data = generate(args.addons, args.mission, args.scratch, args.native_census, args.world)
         args.out.write_bytes(data)
         print('wrote %s (%s)' % (args.out, sha(data)))
         return 0
-    data = shipped()
+    data = shipped(world_name=args.world)
     if data is None:
         print('no new buildings layer')
         return 1
     proto = (args.mission / 'mapgroupproto.xml').read_bytes()
     pos = (args.mission / 'mapgrouppos.xml').read_bytes()
-    _, _, report = apply(proto, pos, data)
+    _, _, report = apply(proto, pos, data, world_name=args.world)
     print(json.dumps(report, indent=1))
     return 0
 

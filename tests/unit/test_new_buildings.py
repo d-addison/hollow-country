@@ -134,5 +134,50 @@ class GeometryAudits(unittest.TestCase):
         self.assertFalse(report['applied'])
 
 
+class WorldSelection(unittest.TestCase):
+    def test_legacy_generation_default_and_explicit_cli_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            outputs = []
+            for selection in ([], ['--world', 'chernarusplus']):
+                out = root / ('out%d.json' % len(outputs))
+                with patch.object(nb, 'generate', return_value=b'fixture\n') as generate:
+                    self.assertEqual(nb.main(['generate', '--addons', str(root), '--mission', str(root),
+                                              '--scratch', str(root / 'scratch'), '--out', str(out)] + selection), 0)
+                    self.assertEqual(generate.call_args.args[-1], 'chernarusplus')
+                outputs.append(out.read_bytes())
+            self.assertEqual(*outputs)
+
+    def test_legacy_parser_and_receipt_bytes(self):
+        doc = {'schema': 1, 'kind': nb.KIND, 'runtime_acceptance': nb.PENDING,
+               'frame': 'stock-mapgroupproto', 'groups': {},
+               'world': {'mapgrouppos_sha256': nb.STOCK_POS_SHA256}}
+        raw = json.dumps(doc).encode()
+        self.assertEqual(nb.parse(raw), nb.parse(raw, 'chernarusplus'))
+        args = (b'<prototype/>', b'<map/>', raw)
+        self.assertEqual(nb.apply(*args), nb.apply(*args, world_name='chernarusplus'))
+        doc['world']['mapgrouppos_sha256'] = 'a' * 64
+        with self.assertRaisesRegex(ValueError, 'world_stock_pin_mismatch=chernarusplus'):
+            nb.parse(json.dumps(doc).encode())
+        doc['world'].update(mapgrouppos_sha256=nb.STOCK_POS_SHA256, name='enoch')
+        with self.assertRaisesRegex(ValueError, 'world_data_mismatch=chernarusplus'):
+            nb.parse(json.dumps(doc).encode())
+
+    def test_unpinned_world_refuses_before_read_or_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            out = root / 'out.json'
+            with self.assertRaisesRegex(ValueError, 'world_stock_pin_missing=enoch'):
+                nb.main(['--world', 'enoch', 'generate', '--addons', str(root), '--mission', str(root),
+                         '--scratch', str(root / 'scratch'), '--out', str(out)])
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_encrypted_archive_refused_before_archive_read(self):
+        with patch('tools.audit.pbo_config.read_pbo_index') as read:
+            with self.assertRaisesRegex(ValueError, 'world_archive_encrypted'):
+                nb.read_world(Path('missing'), 'sakhal')
+            read.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

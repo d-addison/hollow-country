@@ -29,6 +29,8 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.package import optional_overlays as overlays
 
+from tools.package import world as worlds
+
 TRIGGER_FILE = 'cfgundergroundtriggers.json'
 MAX_TRIGGERS = 4096
 MAX_BYTES = 4 * 1024 * 1024
@@ -83,7 +85,7 @@ def instance_refusal(instance):
     return reason
 
 
-def generate(measured, threshold=MIN_CONFIDENCE):
+def generate(measured, threshold=MIN_CONFIDENCE, world_name=worlds.DEFAULT_WORLD):
     threshold = number(threshold, 1)
     if not MIN_CONFIDENCE <= threshold < 1:
         raise ValueError('confidence threshold must be >= 0.85 and < 1')
@@ -91,8 +93,8 @@ def generate(measured, threshold=MIN_CONFIDENCE):
         raise ValueError('measurement must be a JSON object')
     if measured.get('SchemaVersion') != 1 or measured.get('Complete') is not True:
         raise ValueError('complete schema-1 measurement required')
-    if measured.get('WorldName', '').lower() != 'chernarusplus':
-        raise ValueError('ChernarusPlus measurement required')
+    if measured.get('WorldName', '').lower() != world_name:
+        raise ValueError('world_data_mismatch=' + world_name)
     classes = measured.get('Classes')
     if not isinstance(classes, list) or not 1 <= len(classes) <= 64:
         raise ValueError('1..64 measured classes required')
@@ -103,7 +105,10 @@ def generate(measured, threshold=MIN_CONFIDENCE):
     radius = number(defaults.get('BreadcrumbRadiusMeters'), 64)
     # Do not let a local override expand this first slice beyond its authored
     # defaults. These existing distances live only in the feature configuration.
-    limits = load(DEFAULTS_FILE)['TriggerDefaults']
+    defaults_file = DEFAULTS_FILE if worlds.is_legacy(world_name) else overlays.ROOT / 'mission/hollow-country' / worlds.world(world_name)['data_root'] / 'cellars/classes.json'
+    if not defaults_file.is_file():
+        raise ValueError('world_data_missing=' + world_name)
+    limits = load(defaults_file)['TriggerDefaults']
     if not 0 < padding <= limits['StairEnvelopePaddingMeters']:
         raise ValueError('stair envelope padding exceeds authored first-slice limit')
     if not 0 < radius <= limits['BreadcrumbRadiusMeters']:
@@ -224,7 +229,7 @@ def reject(text):
     raise ValueError('non-finite JSON value: ' + text)
 
 
-def generate_files(measured_path, out, threshold):
+def generate_files(measured_path, out, threshold, world_name=worlds.DEFAULT_WORLD):
     out = overlays.safe(out)
     # Check without creating a directory under a repository on rejected calls.
     if any((p / '.git').exists() for p in (out, *out.parents)):
@@ -232,7 +237,7 @@ def generate_files(measured_path, out, threshold):
     if overlays.safe(str(measured_path) + '.tmp').exists():
         raise ValueError('interrupted measurement store: preserve .tmp and recover before generation')
     measured_bytes = overlays.read(measured_path, MAX_BYTES)
-    payload, report = generate(json.loads(measured_bytes, parse_constant=reject), threshold)
+    payload, report = generate(json.loads(measured_bytes, parse_constant=reject), threshold, world_name)
     if out.exists():
         raise ValueError('output directory exists; choose a new external directory')
     encoded = (json.dumps(payload, indent=2, allow_nan=False) + '\n').encode()
@@ -254,7 +259,9 @@ def generate_files(measured_path, out, threshold):
           + ' state=' + report['state'] + ' refused=native_stair_route_unobserved runtime=PENDING')
 
 
-def install_plan(generated, mission, baseline=None):
+def install_plan(generated, mission, baseline=None, world_name=worlds.DEFAULT_WORLD):
+    if not worlds.is_legacy(world_name):
+        raise ValueError('world_stock_pin_missing=' + world_name)
     mission = overlays.mission_target(mission)
     generated = overlays.safe(Path(generated) / TRIGGER_FILE)
     generated_bytes = overlays.read(generated, MAX_BYTES)
@@ -310,6 +317,7 @@ def install_plan(generated, mission, baseline=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    worlds.add_world_arg(parser)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--measured', type=Path)
     mode.add_argument('--install', type=Path, metavar='GENERATED_DIR')
@@ -323,15 +331,17 @@ def main(argv=None):
         if args.measured:
             if args.out is None:
                 raise ValueError('--out is required with --measured')
-            generate_files(args.measured, args.out, args.min_confidence)
+            generate_files(args.measured, args.out, args.min_confidence, args.world)
         else:
             if args.mission is None:
                 raise ValueError('--mission is required')
+            if not worlds.is_legacy(args.world):
+                raise ValueError('world_stock_pin_missing=' + args.world)
             if args.rollback:
                 overlays.rollback(args.mission, managed_name=overlays.CELLARS_MANAGED)
                 print('[HC Cellars] overlay rolled back')
             else:
-                candidate = install_plan(args.install, args.mission, args.native_baseline)
+                candidate = install_plan(args.install, args.mission, args.native_baseline, args.world)
                 overlays.install(candidate, args.mission, managed_name=overlays.CELLARS_MANAGED)
                 print('[HC Cellars] overlay installed; restart required runtime=PENDING')
         return 0

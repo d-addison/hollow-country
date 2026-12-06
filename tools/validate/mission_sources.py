@@ -28,6 +28,7 @@ import struct
 import xml.etree.ElementTree as ET
 
 from tools.package import pbo
+from tools.package import world as worlds
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'mission/hollow-country'
@@ -58,7 +59,7 @@ def _vector(value):
             and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value))
 
 
-def site_problem(site, allowed=None):
+def site_problem(site, allowed=None, world_name=worlds.DEFAULT_WORLD):
     """First broken rule of one wide Site, or '' when it passes. Mirrors the runtime
     template checks 8-17 (HCRegionalValid) on the site's own template, plus the
     class allowlist (when `allowed` is given), map bounds and the SaneVector limit."""
@@ -75,7 +76,7 @@ def site_problem(site, allowed=None):
     if not isinstance(slots, list) or len(slots) != 3 or not all(_vector(slot) for slot in slots):
         return 'shape:Slots'
     x, y, z = site['Position']
-    if not (0 <= x <= 15360 and 0 <= z <= 15360 and -100 <= y <= 2000):
+    if not (0 <= x <= worlds.world(world_name)['size'] and 0 <= z <= worlds.world(world_name)['size'] and -100 <= y <= 2000):
         return 'bounds'
     # Runtime: boxes pass SaneVector(512) per component (HCInteriorTemplates.BoxValid);
     # slots pass SaneVector(30). Slots are held to a Euclidean magnitude below 30, which
@@ -107,7 +108,7 @@ def site_problem(site, allowed=None):
     return ''
 
 
-def shelter_sites_findings(source=SOURCE):
+def shelter_sites_findings(source=SOURCE, world_name=worlds.DEFAULT_WORLD):
     """Wide Sites (#384): per-row template and allowlist, pool cap, no duplicate
     position, disjoint from every other pool and from AI holdout houses. A finding
     names the scene id (or legacy barn) and the Site index."""
@@ -145,7 +146,7 @@ def shelter_sites_findings(source=SOURCE):
         seen = set()
         for index, site in enumerate(sites):
             where = f'{ident} index={index}'
-            problem = site_problem(site, FARM_CLASSES + (own,))
+            problem = site_problem(site, FARM_CLASSES + (own,), world_name)
             if problem:
                 result.append(('shelter_sites_row', where + ' ' + problem))
                 continue
@@ -189,10 +190,10 @@ def shelter_catalog_findings(source=SOURCE, catalog=SHELTER_CATALOG):
     return result
 
 
-def events_main(source=SOURCE):
+def events_main(source=SOURCE, world_name=worlds.DEFAULT_WORLD):
     from tools.package import hc_events
     try:
-        report = hc_events.validate(source)[3]
+        report = hc_events.validate(source, world_name)[3]
     except (ValueError, OSError, KeyError, TypeError, ET.ParseError) as error:
         # Refusal reasons name authored events and sites, never local paths.
         print('mission_sources: events FAIL ' + (str(error) if isinstance(error, ValueError) else type(error).__name__))
@@ -231,12 +232,17 @@ def ce_slots_main(mission):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    worlds.add_world_arg(parser)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--events', action='store_true', help='hc_events invariant summary')
     modes.add_argument('--ce-slots', type=Path, metavar='MISSION', help='CE slot pressure on a staged mission')
     args = parser.parse_args(argv)
     if args.events:
-        return events_main()
+        return events_main(SOURCE / worlds.world(args.world)['data_root'], args.world)
+    if not worlds.is_legacy(args.world):
+        # The bundle inventory and compiled shelter catalog are legacy pins.
+        print('mission_sources: world_stock_pin_missing=' + args.world)
+        return 2
     if args.ce_slots is not None:
         return ce_slots_main(args.ce_slots)
     rows = findings() + shelter_catalog_findings() + shelter_sites_findings()

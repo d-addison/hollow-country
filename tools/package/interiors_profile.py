@@ -44,7 +44,9 @@ except ImportError:  # run as a script
     from tools.package import interior_catalog as catalog
     from tools.package.economy import child, fresh_write, plain_file, read_plain
 
-WORLD = 'chernarusplus'
+from tools.package import world as worlds
+
+WORLD = worlds.DEFAULT_WORLD
 from tools.validate import dayz_build
 
 BUILD = dayz_build.pinned()
@@ -133,7 +135,7 @@ def transform_key(position, orientation):
 
 
 def instance_id(candidate, epoch):
-    return (f'chernarusplus_{BUILD.replace(".", "")}_s1_e{epoch}_{candidate["Type"]}_'
+    return (f'{WORLD}_{BUILD.replace(".", "")}_s1_e{epoch}_{candidate["Type"]}_'
             f'{transform_key(candidate["Position"], candidate["Orientation"])}_d{candidate["SlotId"]}')
 
 
@@ -1513,10 +1515,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('validate', help='check the pack and list components still pending measurement')
-    p.add_argument('--pack', type=Path, default=DEFAULT_PACK)
+    p.add_argument('--pack', type=Path)
     p.add_argument('--strict', action='store_true', help='also fail while any component is pending-measurement')
     p = sub.add_parser('generate', help='re-derive the pack; optional inputs add measured or room components')
-    p.add_argument('--pack', type=Path, default=DEFAULT_PACK)
+    p.add_argument('--pack', type=Path)
     p.add_argument('--rooms-survey', type=Path)
     p.add_argument('--house-classes', type=Path)
     p.add_argument('--measured-record', type=Path)
@@ -1524,7 +1526,7 @@ def main(argv=None):
     p.add_argument('--artifacts', type=Path)
     p.add_argument('--trusted-addon-sha256')
     p = sub.add_parser('install', help='install into <profiles>/HollowCountry with an intent receipt')
-    p.add_argument('--pack', type=Path, default=DEFAULT_PACK)
+    p.add_argument('--pack', type=Path)
     p.add_argument('--target', type=Path, required=True)
     p.add_argument('--replace', action='store_true', help='allow replacing a different existing file (backed up)')
     p = sub.add_parser('rollback', help='restore the exact prior profile bytes')
@@ -1565,8 +1567,19 @@ def main(argv=None):
     entry = commands.add_parser('rollback')
     entry.add_argument('--target', type=Path, required=True)
     entry.add_argument('--server-stopped', action='store_true')
+    worlds.add_world_arg(parser)
+    for entry in sub.choices.values():
+        worlds.add_world_arg(entry, default=argparse.SUPPRESS)
+    for entry in commands.choices.values():
+        worlds.add_world_arg(entry, default=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if hasattr(args, 'pack') and args.pack is None:
+        args.pack = ROOT / 'mission/hollow-country' / worlds.world(args.world)['data_root'] / 'interiors'
     try:
+        # Template generation still depends on the shared, Chernarus-pinned
+        # census/template producers. Do not relabel their output for another map.
+        if not worlds.is_legacy(args.world):
+            raise ValueError('world_stock_pin_missing=' + args.world)
         if args.command == 'coverage':
             from tools.package import auditinterior_coverage as coverage
             from tools.package import interior_templates as tpl

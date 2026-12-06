@@ -126,5 +126,40 @@ class AnchorInvariantTests(unittest.TestCase):
         self.assertEqual(report['event_types'] + report['cache_event_types'], len(positions))
 
 
+class WorldSelection(unittest.TestCase):
+    def test_default_and_explicit_legacy_cli_report(self):
+        from unittest.mock import patch
+        results = []
+        for selection in ([], ['--world', 'chernarusplus']):
+            stream = io.StringIO()
+            with patch.object(hc, 'validate', return_value=({}, (), {}, {'fixture': True})) as validate:
+                with contextlib.redirect_stdout(stream):
+                    self.assertEqual(hc.main(['check'] + selection), 0)
+                self.assertEqual(validate.call_args.args, (hc.SOURCE, 'chernarusplus'))
+            results.append(stream.getvalue())
+        self.assertEqual(*results)
+
+    def test_unpinned_world_refuses_without_target_mutation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stream = io.StringIO()
+            with contextlib.redirect_stdout(stream):
+                self.assertEqual(hc.main(['install', '--world', 'enoch', '--mission', str(root)]), 2)
+            self.assertIn('world_stock_pin_missing=enoch', stream.getvalue())
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_measurement_bounds_use_selected_world(self):
+        measured = {'schema': 1, 'blocker_radius_m': hc.BLOCKER_RADIUS_M,
+                    'provenance': dict.fromkeys(('server_exe_sha256', 'stock_mission_sha256',
+                                                'probe_plan_sha256', 'rpt_sha256'), 'a' * 64),
+                    'targets': [{'id': 'fixture', 'x': 13000, 'z': 100, 'y': 0, 'slope_deg': 0,
+                                 'water': 0, 'blockers': 0}]}
+        measured['provenance'].update(treatment='current', date='fixture')
+        hc.measurement_rows(measured)
+        measured['world'] = 'enoch'
+        with self.assertRaisesRegex(ValueError, 'coordinates'):
+            hc.measurement_rows(measured, 'enoch')
+
+
 if __name__ == '__main__':
     unittest.main()

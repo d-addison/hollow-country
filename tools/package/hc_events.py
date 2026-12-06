@@ -13,6 +13,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 from tools.package import economy, xml_text
+from tools.package import world as worlds
 
 SOURCE = Path(__file__).resolve().parents[2] / 'mission/hollow-country'
 MANAGED = 'hollow-country-events'
@@ -88,11 +89,13 @@ def measurement_usable(row):
             and row['blockers'] == 0)
 
 
-def measurement_rows(measured):
+def measurement_rows(measured, world_name=worlds.DEFAULT_WORLD):
     """Validate common ingested/merged evidence, including screened-out rows."""
     if not isinstance(measured, dict) or not isinstance(measured.get('provenance'), dict):
         raise ValueError('invalid measurement document')
     provenance = measured['provenance']
+    if measured.get('world', worlds.DEFAULT_WORLD) != world_name:
+        raise ValueError('world_data_mismatch=' + world_name)
     for key in ('server_exe_sha256', 'stock_mission_sha256', 'probe_plan_sha256', 'rpt_sha256'):
         if not economy.HEX64.fullmatch(str(provenance.get(key, ''))):
             raise ValueError('missing measured provenance: ' + key)
@@ -109,7 +112,7 @@ def measurement_rows(measured):
 
     for row in rows:
         measurement_usable(row)
-        if not all(0 < row[a] < 15360 for a in ('x', 'z')):
+        if not all(0 < row[a] < worlds.world(world_name)['size'] for a in ('x', 'z')):
             raise ValueError('invalid measurement coordinates')
     return by_id
 
@@ -159,7 +162,7 @@ def check_anchor_invariants(positions):
 
 
 def apply_measurements(positions, cache_positions, measured, *, relocated=None,
-                       retired=None, events=None):
+                       retired=None, events=None, world_name=worlds.DEFAULT_WORLD):
     """Apply native observations using authored indices, never renumbering survivors.
 
     Without lifecycle policies, retain/report unusable anchors for ring surveys.
@@ -167,7 +170,7 @@ def apply_measurements(positions, cache_positions, measured, *, relocated=None,
     """
     if events is not None and retired is None:
         raise ValueError('anchor retirement requires a report')
-    by_id = measurement_rows(measured)
+    by_id = measurement_rows(measured, world_name)
     rows = list(by_id.values())
 
     def checked(ident, pos):
@@ -245,8 +248,11 @@ def apply_measurements(positions, cache_positions, measured, *, relocated=None,
     return unusable
 
 
-def validate(source=SOURCE):
+def validate(source=SOURCE, world_name=worlds.DEFAULT_WORLD):
     """Validate the bounded authored policy before touching target bytes."""
+    if not worlds.is_legacy(world_name):
+        # Authored seed transfer and measurement policy have no stock pin yet.
+        raise ValueError('world_stock_pin_missing=' + world_name)
     data = {name: economy.read_plain(source, 'ce/' + name) for name in DATA}
     events, positions, groups, proto = [economy.xml(data[n], tag)
                                        for n, tag in zip(DATA, ROOTS)]
@@ -298,7 +304,7 @@ def validate(source=SOURCE):
                 raise ValueError('missing encounter group')
             used.add(p.get('group'))
             x, z = float(p.get('x')), float(p.get('z'))
-            if not (0 < x < 15360 and 0 < z < 15360) or (x, z) in coords:
+            if not (0 < x < worlds.world(world_name)['size'] and 0 < z < worlds.world(world_name)['size']) or (x, z) in coords:
                 raise ValueError('duplicate or invalid encounter anchor')
             if any(math.hypot(x - a, z - b) < 340 for a, b in coords):
                 raise ValueError('encounter anchors less than 340 m apart')
@@ -327,6 +333,8 @@ def validate(source=SOURCE):
             or any(float(p.get('pos').split()[1]) <= 0 for p in crate.findall('container/point'))):
         raise ValueError('invalid elevated weapons crate policy')
     evidence = json.loads(data[DATA[-1]])
+    if evidence.get('world', worlds.DEFAULT_WORLD) != world_name:
+        raise ValueError('world_data_mismatch=' + world_name)
     if evidence.get('schema') != 2 or len(evidence['sites']) != count:
         raise ValueError('missing anchor provenance')
     source_keys = set()
@@ -377,7 +385,7 @@ def validate(source=SOURCE):
         if len(anchors) != 1:
             raise ValueError('cache requires one fixed anchor')
         x, z = (float(anchors[0].get(axis)) for axis in ('x', 'z'))
-        if not (0 < x < 15360 and 0 < z < 15360):
+        if not (0 < x < worlds.world(world_name)['size'] and 0 < z < worlds.world(world_name)['size']):
             raise ValueError('invalid cache anchor')
     measured_path = economy.child(source, MEASUREMENTS)
     unusable = None
@@ -386,7 +394,7 @@ def validate(source=SOURCE):
     if os.path.lexists(measured_path):
         data[MEASUREMENTS] = economy.read_plain(source, MEASUREMENTS)
         unusable = apply_measurements(positions, cache_positions, json.loads(data[MEASUREMENTS]),
-                                      relocated=relocated, retired=retired, events=events)
+                                      relocated=relocated, retired=retired, events=events, world_name=world_name)
         check_anchor_invariants(positions)
         check_anchor_invariants(cache_positions)
         check_anchor_separation(events, positions)
@@ -420,9 +428,9 @@ def _digest(data):
     return economy.sha(policy + b''.join(n.encode() + b'\0' + data[n] for n in names))
 
 
-def plan(target, source=SOURCE):
+def plan(target, source=SOURCE, world_name=worlds.DEFAULT_WORLD):
     target = economy._target(target)
-    data, (events, positions, groups, proto), evidence, report = validate(source)
+    data, (events, positions, groups, proto), evidence, report = validate(source, world_name)
     if os.path.lexists(economy.child(target, MANAGED)):
         raise ValueError('encounters already installed; rollback before replanning')
     before = {n: economy.read_plain(target, n) for n in PATCHED}
@@ -538,10 +546,10 @@ def _receipt(target):
     return receipt, originals
 
 
-def install(source, target):
+def install(source, target, world_name=worlds.DEFAULT_WORLD):
     """Single bundle hook. Default-on, idempotent, with recoverable exact rollback."""
     target = economy._target(target)
-    data, _, _, report = validate(source)
+    data, _, _, report = validate(source, world_name)
     managed = economy.child(target, MANAGED)
     if os.path.lexists(managed):
         receipt, _ = _receipt(target)
@@ -551,7 +559,7 @@ def install(source, target):
             if economy.sha(economy.read_plain(target, name)) != row['after']:
                 raise ValueError('interrupted encounter install; rollback first')
         return report
-    candidate = plan(target, source)
+    candidate = plan(target, source, world_name)
     for name, old in candidate['before'].items():
         current = economy.read_plain(target, name) if os.path.lexists(economy.child(target, name)) else None
         if current != old:
@@ -595,20 +603,25 @@ def rollback(target):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    worlds.add_world_arg(parser)
     parser.add_argument('command', choices=('check', 'plan', 'install', 'rollback'))
     parser.add_argument('--source', type=Path, default=SOURCE)
     parser.add_argument('--mission', type=Path)
     args = parser.parse_args(argv)
+    if args.source == SOURCE:
+        args.source = SOURCE / worlds.world(args.world)['data_root']
     if args.command != 'check' and args.mission is None:
         parser.error('--mission is required for ' + args.command)
     try:
+        if not worlds.is_legacy(args.world):
+            raise ValueError('world_stock_pin_missing=' + args.world)
         if args.command == 'check':
-            report = validate(args.source)[3]
+            report = validate(args.source, args.world)[3]
             print(json.dumps(dict(report, valid=True), sort_keys=True))
         elif args.command == 'rollback':
             print(json.dumps({'rolled_back': rollback(args.mission), 'runtime': 'PENDING'}))
         else:
-            report = install(args.source, args.mission) if args.command == 'install' else plan(args.mission, args.source)['report']
+            report = install(args.source, args.mission, args.world) if args.command == 'install' else plan(args.mission, args.source, args.world)['report']
             print(json.dumps(report, sort_keys=True))
         return 0
     except (ValueError, OSError, KeyError, TypeError, ET.ParseError) as error:

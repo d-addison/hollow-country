@@ -12,6 +12,8 @@ import re
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from tools.package import world as worlds
+
 ROOT = Path(__file__).resolve().parents[2]
 # Official Bohemia source; explicit revision is recorded beside the derived data.
 UPSTREAM = 'https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/7bfc95cb9f6fb676311cef76be80050314b2cc16/dayzOffline.chernarusplus/cfgeventspawns.xml'
@@ -33,8 +35,9 @@ CE_INPUTS = (
 )
 
 
-def local_inputs(root):
+def local_inputs(root, world_name=worlds.DEFAULT_WORLD):
     """The same ordered inputs feed generation and the offline package check."""
+    require_stock_pin(world_name)
     names = list(JSON_INPUTS)
     names += [path.relative_to(root).as_posix()
               for path in sorted((root / 'config/map-overlays/layers').glob('*.json'))]
@@ -51,8 +54,9 @@ def inputs_digest(inputs, stock_sha256):
     return digest.hexdigest()
 
 
-def check(root=ROOT):
+def check(root=ROOT, world_name=worlds.DEFAULT_WORLD):
     """Refuse stale/missing provenance without fetching or reading stock CE."""
+    require_stock_pin(world_name)
     refusal = 'stale admin world catalog; regenerate with python3 -B -m tools.package.admin_world_catalog'
     try:
         header = (root / CATALOG).read_text(encoding='utf-8').splitlines()[:4]
@@ -77,15 +81,21 @@ def check(root=ROOT):
         raise ValueError(refusal) from exc
 
 
-def generate(output=None):
+def require_stock_pin(world_name):
+    if not worlds.is_legacy(world_name):
+        raise ValueError('world_stock_pin_missing=' + world_name)
+
+
+def generate(output=None, world_name=worlds.DEFAULT_WORLD):
+    require_stock_pin(world_name)
     rows = []
-    inputs = local_inputs(ROOT)
+    inputs = local_inputs(ROOT, world_name)
 
     def load(name):
         return json.loads(inputs[name])
 
     def add(layer, pos, label, detail):
-        if len(pos) != 3 or not (0 <= pos[0] <= 15360 and 0 <= pos[2] <= 15360):
+        if len(pos) != 3 or not (0 <= pos[0] <= worlds.world(world_name)['size'] and 0 <= pos[2] <= worlds.world(world_name)['size']):
             raise ValueError('invalid catalog coordinate')
         rows.append((layer, pos, label, detail))
 
@@ -302,15 +312,16 @@ class HCAdminWorldCatalog
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    worlds.add_world_arg(parser)
     parser.add_argument('--check', action='store_true', help='check local inputs offline; do not regenerate')
     parser.add_argument('--out', type=Path, help='generated catalogue destination')
     args = parser.parse_args(argv)
     try:
         if args.check:
-            check()
+            check(world_name=args.world)
             print('Admin world catalog inputs are current (offline check)')
         else:
-            generate(args.out)
+            generate(args.out, args.world)
     except (ValueError, OSError) as exc:
         parser.exit(1, f'{exc}\n')
 

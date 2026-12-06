@@ -19,7 +19,7 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.validate import dayz_build
-
+from tools.package import world as worlds
 
 RECORD_LIMIT = 32767
 SOURCE_LIMIT = 65536
@@ -266,9 +266,9 @@ def reference(refs, name, kind):
     require(isinstance(name, str) and refs.get(name) == kind, 'missing or wrong-kind observation reference')
 
 
-def context(value, refs):
+def context(value, refs, world_name=worlds.DEFAULT_WORLD):
     fields(value, 'World Build NativeScriptsSha256 SurveyId BuildingPosition BuildingOrientation AssetPboSha256 Operator MeasuredAt Method CoordinateBasis BuildObservation AssetObservation')
-    require(value['World'] == 'chernarusplus' and value['Build'] == BUILD
+    require(value['World'] == world_name and value['Build'] == BUILD
             and value['NativeScriptsSha256'] == NATIVE_SHA, 'world/build/native snapshot mismatch')
     identifier(value['SurveyId'])
     vector(value['BuildingPosition'], 30000)
@@ -370,7 +370,7 @@ def encode(value):
     return (json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + '\n').encode('utf-8')
 
 
-def prepare(raw, sources, artifacts):
+def prepare(raw, sources, artifacts, world_name=worlds.DEFAULT_WORLD):
     """Return review files and report; never modify a caller record or game state."""
     record = load_record(raw)
     fields(record, 'SchemaVersion Synthetic Context SourceSha256 BuildingType CatalogVersion Layouts Observations Policy')
@@ -380,7 +380,7 @@ def prepare(raw, sources, artifacts):
     source_catalog(sources)
     require(record['SourceSha256'] == {n: digest(v) for n, v in sources.items()}, 'source binding mismatch')
     refs = observations(record, artifacts)
-    context(record['Context'], refs)
+    context(record['Context'], refs, world_name)
     rooms = {}
     layouts = bounded_list(record['Layouts'], 3, 3)
     for value, expected in zip(layouts, PILOT):
@@ -419,13 +419,14 @@ def read_file(path, limit):
         return byte_input(stream.read(limit + 1), limit)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    worlds.add_world_arg(parser)
     parser.add_argument('--record', type=Path, required=True)
     parser.add_argument('--sources', type=Path, required=True, help='Directory containing the three current interior sources')
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True, help='New review directory; never an installation destination')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         raw = read_file(args.record, RECORD_LIMIT)
         record = load_record(raw)
@@ -444,7 +445,7 @@ def main():
             total += len(data)
             require(total <= ARTIFACT_TOTAL, 'artifact total exceeds limit')
             artifacts[name] = data
-        files, report = prepare(raw, sources, artifacts)
+        files, report = prepare(raw, sources, artifacts, args.world)
         out.mkdir()
         for name, data in files.items():
             with (out / name).open('xb') as stream:
