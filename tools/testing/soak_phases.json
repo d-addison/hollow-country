@@ -1214,7 +1214,61 @@
    ],
    "class": "diagnostic"
   },
-  "Interiors/resolve_heavy_ray_miss": {
+  "Interiors/resolve_heavy_fallback": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Interiors/resolve_ray_alt_view": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Interiors/resolve_ray_alt_view_x": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Interiors/resolve_ray_alt_view_z": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Interiors/resolve_ray_alt_fire": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Interiors/resolve_ray_alt_fire_x": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic"
+  },
+  "Interiors/resolve_ray_alt_fire_z": {
    "phase": "walk_town",
    "how": [
     "step:walk:site:scav-chernogorsk",
@@ -2252,6 +2306,15 @@
     "timer:20m",
     "code:HCShelterModule.c"
    ]
+  },
+  "Scenes/note_preflight_wait": {
+   "phase": "scene",
+   "how": [
+    "step:admin:scene",
+    "step:walk:scene:scene-kamenka",
+    "code:HCNoteLedger.c"
+   ],
+   "class": "diagnostic"
   }
  }
 }

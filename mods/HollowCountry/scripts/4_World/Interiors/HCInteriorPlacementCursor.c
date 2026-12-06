@@ -99,12 +99,6 @@ class HCInteriorPlacementCursor
             m_Budget.HCDeferred("Interiors", rows.Count() - m_Next + m_DeferredRemaining + 1);
             return;
         }
-        if (m_FromDeferred)
-        {
-            m_Deferred.Set(m_DeferredSlot, null);
-            m_DeferredRemaining = m_DeferredRemaining - 1;
-            m_FromDeferred = false;
-        }
         if (HCInteriorRules.PlacementAdmitted())
         {
             m_LastCost = SLOT_UNITS;
@@ -127,10 +121,30 @@ class HCInteriorPlacementCursor
                 // is retried on a later tick. Yield so the module stops furnishing for this tick.
                 if (!m_Resolve.HCHeavyFallbackPending(m_Current.BuildingClass) && !HCWorkBudget.HCHeavyAdmit("interiors_resolve", RESOLVE_HEAVY_MS)) { m_Yield = true; return; }
                 m_Resolved = m_Resolve.HCStep(m_Current);
+                if (m_Resolve.HCHeavyFallbackParked())
+                {
+                    if (!m_FromDeferred)
+                    {
+                        m_Deferred.Insert(m_Current);
+                        m_DeferredRemaining = m_DeferredRemaining + 1;
+                    }
+                    // The binding owns the pending resolver. Retry in deferred
+                    // round-robin order after all untouched catalog rows.
+                    m_Current = null;
+                    m_Resolve = null;
+                    m_LastCost = CHEAP_UNITS;
+                    return;
+                }
                 // A completed candidate loop gets no prop inspection/creation
                 // in the same grant. The resolved house and slot stay pinned.
                 m_Yield = true;
                 return;
+            }
+            if (m_FromDeferred)
+            {
+                m_Deferred.Set(m_DeferredSlot, null);
+                m_DeferredRemaining = m_DeferredRemaining - 1;
+                m_FromDeferred = false;
             }
             int beforeCount = placed.Count();
             if (!HCInteriorTemplatePlacement.HCPlaceRowSlice(module, m_Current, settings, placed, m_Slot, 1, m_Slot, m_HousePlaced, m_Resolve))
@@ -142,6 +156,12 @@ class HCInteriorPlacementCursor
         }
         else
         {
+            if (m_FromDeferred)
+            {
+                m_Deferred.Set(m_DeferredSlot, null);
+                m_DeferredRemaining = m_DeferredRemaining - 1;
+                m_FromDeferred = false;
+            }
             HCInteriorTemplatePlacement.CountRefusal("acceptance_pending", m_Current.Props.Count());
             m_Current = null;
             return;
@@ -202,6 +222,7 @@ class HCInteriorResolveCursor
     // Once per class and boot (bounded by HEAVY_CLASS_CAP, never persisted).
     protected static ref array<string> s_RayMissLogged = new array<string>;
     protected static ref array<string> s_RayAltLogged = new array<string>;
+    protected static ref array<string> s_HeavyParkLogged = new array<string>;
     // Native scripts-1.30.164423 3_Game/Global/Game.c:1535 GetTime (server ms).
     protected static bool s_HeavyFallbackUsed;
     protected static int s_HeavyFallbackAt;
@@ -229,6 +250,7 @@ class HCInteriorResolveCursor
     protected string m_Reason = "unresolved";
     protected bool m_Complete;
     protected bool m_FrameWait;
+    protected bool m_HeavyParked;
     protected bool m_StartupDeferred;
     protected int m_FilterMaxTicks;
     protected string m_FilterPhase;
@@ -239,6 +261,7 @@ class HCInteriorResolveCursor
         return !m_Entry && m_RayAttempts >= RAY_ATTEMPTS + RAY_ALT_ATTEMPTS && HCRayHeavy(buildingClass);
     }
 
+    bool HCHeavyFallbackParked() { return m_HeavyParked; }
     bool HCWaitingForFrame() { return m_FrameWait; }
     Object HCHouse() { return m_Found; }
     string HCReason() { return m_Reason; }
@@ -247,6 +270,7 @@ class HCInteriorResolveCursor
     bool HCStep(HCInteriorFurnishRow row)
     {
         m_FrameWait = false;
+        m_HeavyParked = false;
         if (m_Complete) { return true; }
         int mark = TickCount(0);
         vector position = HCInteriorTemplates.AsVector(row.Position);
@@ -318,7 +342,7 @@ class HCInteriorResolveCursor
                     if (altName != "")
                     {
                         rayPhase = "ray_alt_" + altName;
-                        if (rayHouse) { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_" + altName); }
+                        if (rayHouse) { HCRecordRayAltHit(altName); }
                         // One summary per class/boot: successful alternate, or final miss.
                         if (rayHouse || m_RayAttempts == RAY_ATTEMPTS + RAY_ALT_ATTEMPTS)
                         {
@@ -357,7 +381,18 @@ class HCInteriorResolveCursor
                 if (heavyFallback)
                 {
                     int fallbackNow = GetGame().GetTime();
-                    if (s_HeavyFallbackUsed && fallbackNow - s_HeavyFallbackAt < HEAVY_FALLBACK_INTERVAL_MS) { m_FrameWait = true; return false; }
+                    if (s_HeavyFallbackUsed && fallbackNow - s_HeavyFallbackAt < HEAVY_FALLBACK_INTERVAL_MS)
+                    {
+                        m_HeavyParked = true;
+                        if (s_HeavyParkLogged.Find(row.BuildingClass) < 0 && s_HeavyParkLogged.Count() < HEAVY_CLASS_CAP)
+                        {
+                            s_HeavyParkLogged.Insert(row.BuildingClass);
+                            Print("[HC Interiors] resolve heavy_fallback_parked class=" + row.BuildingClass);
+                        }
+                        return false;
+                    }
+                    // Refused native admission must not spend the heavy grant.
+                    if (!HCNativeQueryAdmitted(row, mark)) { return false; }
                     float fallbackMs = 100;
                     // Soak upper bounds: 140.623 ms House_2B04, 29.1 ms Tenement,
                     // 15.7 ms House_2B01 tiles (the same indivisible model cost).
@@ -370,7 +405,7 @@ class HCInteriorResolveCursor
                 }
                 if (m_TrySphere || heavyFallback)
                 {
-                    if (!HCNativeQueryAdmitted(row, mark)) { return false; }
+                    if (!heavyFallback && !HCNativeQueryAdmitted(row, mark)) { return false; }
                     if (heavyFallback)
                     {
                         s_HeavyFallbackUsed = true;
@@ -512,6 +547,17 @@ class HCInteriorResolveCursor
         if (buildingClass == "Land_House_2B04") { return true; }
         // R3 2026-12-05, 14-43/17-45/19-14: #q2:query0 tiles cost 8.3/15.7 ms.
         return buildingClass == "Land_House_2B01";
+    }
+
+    // Literal names keep the offline reach map aligned with the runtime counters.
+    protected void HCRecordRayAltHit(string probeName)
+    {
+        if (probeName == "view") { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_view"); }
+        if (probeName == "view_x") { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_view_x"); }
+        if (probeName == "view_z") { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_view_z"); }
+        if (probeName == "fire") { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_fire"); }
+        if (probeName == "fire_x") { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_fire_x"); }
+        if (probeName == "fire_z") { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_fire_z"); }
     }
 
     protected void HCRayAltDiagnostic(string buildingClass, string probeName, bool found, int ticks)
