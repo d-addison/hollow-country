@@ -18,8 +18,8 @@ modded class HCHolidaySiteQuery
         array<ref HCXAISiteState> states = director.States();
         if (!states) { return false; }
         // Refuse overflow rather than treating an incomplete scan as clear.
-        if (states.Count() > 256) { return true; }
-        for (int i = 0; i < states.Count() && i < 256; i++)
+        if (states.Count() > 1024) { return true; }
+        for (int i = 0; i < states.Count() && i < 1024; i++)
         {
             HCXAISiteState state = states[i];
             if (!state || !state.Site || !state.Qualified || state.Failed || state.Completed || !state.Patrol || !state.Patrol.m_HCLive) { continue; }
