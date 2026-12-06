@@ -105,7 +105,6 @@ Comments under `mods/` that cite a build or issue and say what failed. Open the 
 ### `mods/HollowCountry/scripts/4_World/Interiors/HCInteriorPlacementCursor.c`
 
 - Build 131's five heaviest query-labelled classes. Avoid multiplying startup latency for the remaining catalog's already-cheap queries.
-- Measured-heavy this boot, or in the build 131 list below.
 - Separate row/cursor preparation from native query cost. Build 131's CementWorks query-labelled 33 ms item had only 0.5 ms inside HCStep: its remaining cost was not a query.
 
 ### `mods/HollowCountry/scripts/4_World/Interiors/HCInteriorTemplatePlacement.c`

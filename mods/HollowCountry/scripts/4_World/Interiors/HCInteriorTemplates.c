@@ -1290,8 +1290,8 @@ class HCStartupInteriors : HCStartupOwner
     override void HCSlice() { Module.HCPackPump(); }
 }
 
-// Reuse the sphere-first/lifetime-binding resolver and its measured-heavy
-// four-cell fallback selection. Do not multiply every class into sixteen queries.
+// Reuse the lifetime-binding resolver: three vertical rays, then a separately
+// admitted 0.75 m touch on a miss; an unresolved touch gets one later retry.
 class HCInteriorBoundedResolveCursor : HCInteriorResolveCursor
 {
 }

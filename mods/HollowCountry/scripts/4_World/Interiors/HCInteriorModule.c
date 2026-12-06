@@ -218,11 +218,12 @@ modded class HCModuleRegistry
     }
 }
 
-// Optional startup-only query preference; missing fields retain registry defaults.
+// Legacy startup-only query profile; retired keys decode but are never applied.
 // Native JsonFileLoader.c:69 LoadData; EnSystem.c:397 FileExist.
 class HCInteriorQueryConfig
 {
-    bool UseSphereLookup = true;
+    // Retired: decode old interiors-query.json profiles without applying the value.
+    bool UseSphereLookup;
     protected static ref HCInteriorQueryConfig s_Config;
 
     static HCInteriorQueryConfig HCGet()
@@ -240,10 +241,12 @@ class HCInteriorQueryConfig
             Print("[HC Interiors] interiors-query.json unreadable; query defaults retained runtime=PENDING");
             return s_Config;
         }
-        if (HCJsonFields.Has(text, "UseSphereLookup") && HCOperatorSettingsRegistry.HCValid("InteriorsQuery.UseSphereLookup", decoded.UseSphereLookup))
-        {
-            s_Config.UseSphereLookup = decoded.UseSphereLookup;
-        }
+        HCRetiredKey(text, "UseSphereLookup");
         return s_Config;
+    }
+
+    protected static void HCRetiredKey(string text, string key)
+    {
+        if (HCJsonFields.Has(text, key)) { Print("[HC Interiors] retired key ignored key=" + key + " (no effect; safe to remove from interiors-query.json)"); }
     }
 }
