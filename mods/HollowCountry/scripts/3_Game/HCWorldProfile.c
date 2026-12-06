@@ -94,6 +94,10 @@ class HCWorldProfile
 
     protected static bool HCPromoteMarker(string intended, string intendedWorld)
     {
+        // CopyFile documents no overwrite (EnSystem.c:531); delete first like every store writer.
+        // Only reached when the primary is missing or invalid (an invalid one is already kept as
+        // .invalid); a crash between the two leaves the verified .tmp, which the next boot promotes.
+        if (FileExist(MARKER_PATH) && !DeleteFile(MARKER_PATH)) { return false; }
         if (!CopyFile(MARKER_PATH + ".tmp", MARKER_PATH)) { return false; }
         string actual;
         string actualWorld;
