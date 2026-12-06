@@ -28,6 +28,17 @@ IMAGES = ('DayZ_x64.exe', 'DayZDiag_x64.exe', 'DayZServer_x64.exe',
 MISSION = 'dayzOffline.chernarusplus'
 MARKER = 'diag-session.json'
 MIRROR_OWNER = 'mirror-owner.json'
+# The owner works beside diag runs: the fresh client profile starts with every volume at 0 (owner, 2026-12-06).
+# DayZ reads Users\\Survivor\\<windows user>_settings.DayZProfile (observed 12-06 in diag-rayprobe7); the
+# Windows-user folder is seeded too. The name is resolved inside PowerShell and never printed. Only the
+# per-tag diag profile is touched, never the owner's own DayZ profile.
+MUTED_SETTINGS = ('version=1;', 'volumeMaster=0;', 'volumeCD=0;', 'volumeFX=0;', 'volumeSpeech=0;', 'volumeVoN=0;')
+MUTE_CLIENT = ("$muted=[string]::Join([string][char]13+[char]10, @(" + ','.join("'%s'" % line for line in MUTED_SETTINGS) +
+               ")) + [char]13 + [char]10; foreach ($folder in @('Survivor', $env:USERNAME)) { "
+               "$dir=Join-Path $runtime ('profiles\\client\\Users\\' + $folder); "
+               "New-Item -ItemType Directory -Force -Path $dir | Out-Null; "
+               "$file=Join-Path $dir ($env:USERNAME + '_settings.DayZProfile'); "
+               "if (!(Test-Path -LiteralPath $file)) { [IO.File]::WriteAllText($file, $muted) } }")
 ASSET_DIRS = ('Addons', 'dta', 'bliss', 'enoch', 'sakhal', 'nasdara',
               'MainMenu.ChernarusPlus', 'MainMenu.Enoch')
 # Optional weapon packs that the retail compiler accepts but DayZDiag refuses
@@ -147,6 +158,7 @@ class Plan:
         for server in (True, False):
             if not server:
                 script += [
+                    MUTE_CLIENT,
                     '$deadline=(Get-Date).AddSeconds(180)',
                     "do { if ($server.HasExited) { throw 'diag server exited before connect enabled' }; "
                     "$ready=@(Get-ChildItem -LiteralPath ($runtime+'\\profiles\\server') -Filter '*.RPT' | "
@@ -408,12 +420,16 @@ def stage_hc_mission(plan):
     print('HC mission data staged: files=' + str(len(files)) + ' bytes=' + str(sum(map(len, files.values()))))
 
 
-def stage_ray_probe(plan):
-    """Arm HCInteriorRayProbe before boot; registration reads the flag at RegisterModules."""
+def stage_ray_probe(plan, cold=False):
+    """Arm HCInteriorRayProbe before boot; registration reads the flag at RegisterModules.
+
+    cold casts the nine production cells at each row before the truth sphere touches it."""
     probe = plan.runtime / 'profiles/server/HollowCountry/rayprobe'
     write_new(probe / 'arm.flag', b'armed\n')
-    write_new(probe / 'input.json', b'{"rows":[],"slice_ms":32,"units_per_tick":256}\n')
-    print('Ray probe armed in the server profile (slice_ms=32, units_per_tick=256).')
+    extra = ',"cold_first":1' if cold else ''
+    write_new(probe / 'input.json', ('{"rows":[],"slice_ms":32,"units_per_tick":256%s}\n' % extra).encode())
+    print('Ray probe armed in the server profile (slice_ms=32, units_per_tick=256%s).'
+          % (', cold_first=1' if cold else ''))
 
 
 def refresh(plan):
@@ -486,7 +502,11 @@ def main(argv=None):
     parser.add_argument('--ray-probe', action='store_true',
                         help='--launch only: arm the interior ray probe in the server profile before boot '
                              '(arm.flag plus input.json with slice_ms=32, units_per_tick=256)')
+    parser.add_argument('--ray-probe-cold', action='store_true',
+                        help='with --ray-probe: cast the production cells before the truth sphere touches a row')
     args = parser.parse_args(argv)
+    if args.ray_probe_cold and not args.ray_probe:
+        parser.error('--ray-probe-cold needs --ray-probe')
     lease = ExitStack()
     step = 'plan'
     try:
@@ -508,7 +528,7 @@ def main(argv=None):
             if args.hc_mission:
                 stage_hc_mission(plan)
             if args.ray_probe:
-                stage_ray_probe(plan)
+                stage_ray_probe(plan, cold=args.ray_probe_cold)
             # Never retry: a lost response can follow a successful launch.
             step = 'launch'
             result = winproc.run('powershell', [plan.launch_script()], attempts=1, timeout=240)
@@ -524,6 +544,7 @@ def main(argv=None):
             print('Windows Firewall may ask once for this fixed executable path, and once more after a DayZ update.')
             print('Stage stock mission + repo profile defaults; mirror repo addon sources at PBO prefixes.')
             print('Create config-only bootstrap PBOs; source scripts/layout/data remain unpacked.')
+            print('Client audio starts muted (all volumes 0 in the per-tag diag profile only).')
             print('Native source resolution, boot and debugger attachment remain UNVERIFIED.')
             print(plan.launch_script())
         return 0
