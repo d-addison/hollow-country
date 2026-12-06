@@ -499,14 +499,16 @@
   "ClientUI/season_snapshot_v2": {
    "phase": "join",
    "how": [
-    "player:join",
+    "boot",
+    "step:stand",
     "code:HCClientPresentation.c"
    ]
   },
   "ClientUI/snow_look_applied": {
    "phase": "join",
    "how": [
-    "player:join",
+    "boot",
+    "step:stand",
     "code:HCClientPresentation.c"
    ]
   },
