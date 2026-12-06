@@ -4,6 +4,7 @@ class HCHolidayTreeRow
 {
     string Site;
     int GiftDayYmd;
+    int Offset; // Optional v1 field: old rows decode to the original point (0).
 }
 class HCHolidaySleighRow
 {
@@ -56,6 +57,7 @@ class HCHolidayStore
         {
             if (!tree || !HCWorldLimits.Token(tree.Site) || seen.Contains(tree.Site)) { return false; }
             if (tree.GiftDayYmd != 0 && !HCHolidayPolicy.HCValidDay(tree.GiftDayYmd)) { return false; }
+            if (tree.Offset < 0 || tree.Offset > 4) { tree.Offset = 0; }
             seen.Set(tree.Site, true);
         }
         foreach (HCHolidaySleighRow sleigh : state.Sleighs)

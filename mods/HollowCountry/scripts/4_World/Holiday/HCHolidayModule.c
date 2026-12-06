@@ -8,7 +8,6 @@ class HCHolidayModule : HCModule
     protected ref HCHolidayGifts m_Gifts;
     protected ref HCHolidayStore m_Store;
     protected ref HCOperationalStatus m_Status = new HCOperationalStatus;
-    protected ref map<string, ref HCHolidaySite> m_ById = new map<string, ref HCHolidaySite>;
     protected ref map<string, ref HCHolidayTreeRow> m_TreeRows = new map<string, ref HCHolidayTreeRow>;
     protected ref map<string, bool> m_Confirmed = new map<string, bool>;
     protected ref map<string, bool> m_SelectedTrees = new map<string, bool>;
@@ -25,18 +24,30 @@ class HCHolidayModule : HCModule
     protected int m_RestoreCursor;
     protected int m_CleanupCursor;
     protected int m_Removed;
+    protected int m_SleighsRemoved;
+    protected bool m_WasOpen;
+    protected int m_CleanupPoint;
+    protected float m_CleanupRetry;
+    protected vector m_GiftPoint;
+    protected int m_GiftDay;
+    protected int m_GiftSiteIndex;
+    protected int m_BoxIndex;
     protected Wreck_SantasSleigh m_Sleigh;
     protected HCHolidaySite m_PendingSite;
     protected int m_Pending; // 1 gifts, 2 committed deer continuation
     protected int m_GiftsLeft;
-    protected int m_GiftCursor;
+
     protected int m_Notices;
     protected int m_SpawnFailures;
     protected float m_FailureWindow;
     protected ref HCNativeIncidentSource m_IncidentSource = new HCNativeIncidentSource;
 
     override string GetName() { return "Holiday"; }
-    override bool IsEnabled(HCSettings settings) { return HCSeasonDirectorConfig.HCGet().HolidayContent; }
+    override bool IsEnabled(HCSettings settings)
+    {
+        // Keep lifecycle/readiness and legacy-object cleanup alive when content is off.
+        return true;
+    }
     override bool RequiresSharedSaves() { return true; }
     override void RegisterUses()
     {
@@ -59,6 +70,7 @@ class HCHolidayModule : HCModule
     }
     override void OnStart(HCSettings settings)
     {
+        if (s_StopCleanup) { s_StopCleanup.HCDetachStopCleanup(); }
         m_Config = HCSeasonDirectorConfig.HCGet();
         string path = HCWorldProfile.MissionData("holiday/sites.json");
         m_Status.HCPublish("ready", "world_data_missing");
@@ -67,48 +79,35 @@ class HCHolidayModule : HCModule
         if (!HCGroupJson<HCHolidaySites>.Load(path, 8192, m_Sites) || !m_Sites) { m_Sites = null; HCNote("world_data_invalid"); return; }
         if (m_Sites.SchemaVersion != 1 || m_Sites.WorldName != HCWorldProfile.WorldName()) { m_Sites = null; HCNote("world_data_invalid"); return; }
         if (!HCHolidayPolicy.HCValidSites(m_Sites.Trees, 12) || !HCHolidayPolicy.HCValidSites(m_Sites.Sleighs, 16)) { m_Sites = null; HCNote("world_data_invalid"); return; }
-        HCHolidayAICatalog ai;
-        string aiPath = HCWorldProfile.MissionData("ai/sites.json");
-        if (aiPath != "") { HCGroupJson<HCHolidayAICatalog>.Load(aiPath, 524288, ai); }
-        if (ai && ai.WorldName != m_Sites.WorldName) { ai = null; }
-        HCHolidayPolicy.HCCheckAI(m_Sites.Trees, ai);
-        HCHolidayPolicy.HCCheckAI(m_Sites.Sleighs, ai);
-        HCHolidayCECatalog ce;
-        string cePath = HCWorldProfile.MissionData("ce/hc-event-sites.json");
-        if (cePath != "") { HCGroupJson<HCHolidayCECatalog>.Load(cePath, 131072, ce); }
-        HCHolidayPolicy.HCCheckCE(m_Sites.Trees, ce);
-        HCHolidayPolicy.HCCheckCE(m_Sites.Sleighs, ce);
         for (int treeIndex = 0; treeIndex < m_Sites.Trees.Count() && treeIndex < 12; treeIndex++)
         {
             HCHolidaySite tree = m_Sites.Trees[treeIndex];
-            m_ById.Set(tree.Id, tree);
             if (treeIndex < m_Config.HolidayMaxTrees) { m_SelectedTrees.Set(tree.Id, true); }
-        }
-        foreach (HCHolidaySite sleigh : m_Sites.Sleighs) { m_ById.Set(sleigh.Id, sleigh); }
-        string giftsPath = "$mission:hollow-country/holiday/gifts.json";
-        if (!HCGroupJson<HCHolidayGifts>.Load(giftsPath, 8192, m_Gifts) || !m_Gifts || m_Gifts.SchemaVersion != 1 || !m_Gifts.Gifts || m_Gifts.Gifts.Count() < 1 || m_Gifts.Gifts.Count() > 32)
-        {
-            m_Sites = null;
-            m_Status.HCPublish("degraded", "holiday_gift_class_refused");
-            return;
         }
         m_Store = new HCHolidayStore;
         int seasonYear = HCHolidayPolicy.HCYear(m_Config);
         m_Store.HCOpen(seasonYear);
         HCIndexJournal();
-        m_Open = HCSeasonDirector.HCHolidayActiveNow();
+        m_Open = m_Config.HolidayContent && HCSeasonDirector.HCHolidayActiveNow();
+        m_WasOpen = m_Open;
         if (m_Open) { Print("[HC Holiday] window=open"); m_Status.HCPublish("ready", "holiday_window_open"); }
+        else if (!m_Config.HolidayContent) { m_Status.HCPublish("ready", "holiday_content_disabled"); }
         else { m_Status.HCPublish("ready", "holiday_window_closed"); }
-        if (!m_Store.HCWritable()) { m_Status.HCPublish("degraded", "holiday_journal_copy_failed"); }
+        string giftsPath = "$mission:hollow-country/holiday/gifts.json";
+        if (!HCGroupJson<HCHolidayGifts>.Load(giftsPath, 8192, m_Gifts) || !m_Gifts || m_Gifts.SchemaVersion != 1 || !m_Gifts.Gifts || m_Gifts.Gifts.Count() < 1 || m_Gifts.Gifts.Count() > 32)
+        {
+            if (m_Open) { m_Status.HCPublish("degraded", "holiday_gift_class_refused"); }
+            m_Gifts = null;
+        }
+        if (m_Open && !m_Store.HCWritable()) { m_Status.HCPublish("degraded", "holiday_journal_copy_failed"); }
     }
     protected vector HCGround(HCHolidaySite site)
     {
-        vector point = site.HCPosition();
-        point[1] = GetGame().SurfaceY(point[0], point[2]);
-        return point;
+        return HCHolidayPolicy.HCOffsetPoint(site, site.Offset, 6);
     }
     protected bool HCAllowed(HCHolidaySite site, float now)
     {
+        if (site.Blocked) { return false; }
         if (now < site.RetryAfter) { return false; }
         if (m_SpawnFailures >= 3 && now < m_FailureWindow) { return false; }
         if (HCHolidayPolicy.HCConflict(site))
@@ -119,6 +118,18 @@ class HCHolidayModule : HCModule
         }
         return true;
     }
+    protected void HCBlocked(HCHolidaySite site)
+    {
+        site.ClearanceAttempt++;
+        if (site.ClearanceAttempt < 5)
+        {
+            site.Offset = site.ClearanceAttempt - 1;
+            if (site.Offset >= site.PreferredOffset) { site.Offset++; }
+            return;
+        }
+        site.Blocked = true;
+        Print("[HC Holiday] holiday_site_blocked site=" + site.Id);
+    }
     protected void HCSpawnFailed(HCHolidaySite site, float now)
     {
         if (now >= m_FailureWindow) { m_FailureWindow = now + 3600; m_SpawnFailures = 0; }
@@ -128,11 +139,16 @@ class HCHolidayModule : HCModule
     }
     protected void HCPlaceGift(HCHolidaySite site, float now)
     {
-        vector point = HCGround(site);
-        Object existing = HCHolidayPolicy.HCPresence(point, 3, GiftBox_Base);
+        int boxIndex = m_BoxIndex;
+        m_BoxIndex++;
+        float angle = boxIndex * 2.094395102;
+        vector point = m_GiftPoint;
+        point[0] = point[0] + 1.5 * Math.Cos(angle);
+        point[2] = point[2] + 1.5 * Math.Sin(angle);
+        point[1] = GetGame().SurfaceY(point[0], point[2]);
+        Object existing = HCHolidayPolicy.HCPresence(point, 0.6, GiftBox_Base);
         if (existing || HCHolidayPolicy.HCCrowded()) { return; }
-        int index = m_GiftCursor % m_Gifts.Gifts.Count();
-        m_GiftCursor++;
+        int index = HCHolidayPolicy.HCGiftPick(m_Gifts, m_GiftDay, m_GiftSiteIndex, boxIndex);
         HCHolidayGift gift = m_Gifts.Gifts[index];
         if (!gift || !gift.Items || gift.Items.Count() < 1 || gift.Items.Count() > 3) { HCNote("holiday_gift_class_refused"); return; }
         if (gift.Box != "GiftBox_Small" && gift.Box != "GiftBox_Medium" && gift.Box != "GiftBox_Large") { HCNote("holiday_gift_class_refused"); return; }
@@ -183,18 +199,26 @@ class HCHolidayModule : HCModule
         m_TreeCursor++;
         HCHolidaySite site = m_Sites.Trees[index];
         if (!HCAllowed(site, now)) { return; }
-        vector point = HCGround(site);
         HCHolidayTreeRow row;
         m_TreeRows.Find(site.Id, row);
+        if (row && !site.Attempted) { site.Offset = row.Offset; site.PreferredOffset = row.Offset; }
+        site.Attempted = true;
+        vector point = HCGround(site);
         HCHolidayState journal = m_Store.HCState();
         if (!row && journal.Trees.Count() >= 12) { return; }
         if (!m_Confirmed.Contains(site.Id))
         {
-            Object existing = HCHolidayPolicy.HCPresence(point, 2, ChristmasTree);
+            bool blocked;
+            Object existing = HCHolidayPolicy.HCClearance(point, 4, ChristmasTree, blocked);
             if (HCHolidayPolicy.HCCrowded()) { return; }
+            if (!existing && blocked)
+            {
+                HCBlocked(site);
+                return;
+            }
             if (!existing)
             {
-                Object placed = GetGame().CreateObjectEx("ChristmasTree_Green", point, ECE_SETUP | ECE_CREATEPHYSICS);
+                Object placed = GetGame().CreateObjectEx("ChristmasTree_Green", point, ECE_SETUP | ECE_CREATEPHYSICS | ECE_NOPERSISTENCY_WORLD);
                 if (!placed) { HCSpawnFailed(site, now); return; }
                 HCModuleReadiness.HCUseGuarded("Holiday", "tree_placed", placed);
             }
@@ -203,22 +227,26 @@ class HCHolidayModule : HCModule
             {
                 row = new HCHolidayTreeRow;
                 row.Site = site.Id;
+                row.Offset = site.Offset;
                 HCHolidayState state = m_Store.HCState();
                 if (state.Trees.Count() >= 12) { return; }
                 state.Trees.Insert(row);
                 m_TreeRows.Set(site.Id, row);
                 m_Store.HCMark();
             }
+            if (row.Offset != site.Offset) { row.Offset = site.Offset; m_Store.HCMark(); }
             return;
         }
         int today = HCHolidayPolicy.HCDay();
         if (!row || today == 0 || row.GiftDayYmd == today || m_Config.HolidayGiftsPerTree < 1) { return; }
-        Object gift = HCHolidayPolicy.HCPresence(point, 3, GiftBox_Base);
-        if (gift || HCHolidayPolicy.HCCrowded()) { return; }
         // Consume the whole day's allowance before releasing its first box.
         // A crash may lose gifts; a restart can never mint the allowance twice.
         row.GiftDayYmd = today;
         m_Store.HCMark();
+        m_GiftPoint = point;
+        m_GiftDay = today;
+        m_GiftSiteIndex = index;
+        m_BoxIndex = 0;
         m_PendingSite = site;
         m_GiftsLeft = m_Config.HolidayGiftsPerTree;
         m_Pending = 1;
@@ -227,19 +255,10 @@ class HCHolidayModule : HCModule
     // trees. Keep their gift tombstones; delete no box or other object.
     protected bool HCTrimTrees()
     {
-        HCHolidayState state = m_Store.HCState();
-        if (m_TrimCursor >= state.Trees.Count()) { return false; }
-        HCHolidayTreeRow row = state.Trees[m_TrimCursor];
-        HCHolidaySite site;
-        if (!m_SelectedTrees.Contains(row.Site) && m_ById.Find(row.Site, site))
-        {
-            vector point = HCGround(site);
-            Object tree = HCHolidayPolicy.HCPresence(point, 2, ChristmasTree);
-            if (HCHolidayPolicy.HCCrowded()) { return true; }
-            if (tree) { GetGame().ObjectDelete(tree); return true; }
-        }
-        m_TrimCursor++;
-        return true;
+        if (m_TrimCursor >= m_Sites.Trees.Count()) { return false; }
+        HCHolidaySite site = m_Sites.Trees[m_TrimCursor];
+        if (m_SelectedTrees.Contains(site.Id)) { m_TrimCursor++; return true; }
+        return HCCleanupSite(site, false, true);
     }
     protected bool HCRestoreSleigh(float now)
     {
@@ -247,7 +266,7 @@ class HCHolidayModule : HCModule
         HCHolidaySite site = m_Sites.Sleighs[m_RestoreCursor];
         m_RestoreCursor++;
         vector point = HCGround(site);
-        Object existing = HCHolidayPolicy.HCPresence(point, 3, Wreck_SantasSleigh);
+        Object existing = HCHolidayPolicy.HCPresence(point, 5, Wreck_SantasSleigh);
         Wreck_SantasSleigh found = Wreck_SantasSleigh.Cast(existing);
         if (found)
         {
@@ -271,6 +290,7 @@ class HCHolidayModule : HCModule
         }
         GetGame().ObjectDelete(m_Sleigh);
         m_Sleigh = null;
+        m_SleighsRemoved++;
         return true;
     }
     protected bool HCSleighSpent(int today, int hour)
@@ -294,7 +314,8 @@ class HCHolidayModule : HCModule
         int second;
         GetHourMinuteSecond(hour, minute, second);
         if (today == 0 || HCSleighSpent(today, hour)) { m_NextCrash = now + m_Config.HolidaySleighHours * 3600; return; }
-        HCHolidaySite site = m_Sites.Sleighs[m_SleighCursor];
+        int siteIndex = m_SleighCursor;
+        HCHolidaySite site = m_Sites.Sleighs[siteIndex];
         m_SleighCursor++;
         if (m_SleighCursor >= m_Sites.Sleighs.Count())
         {
@@ -302,12 +323,24 @@ class HCHolidayModule : HCModule
             m_NextCrash = now + m_Config.HolidaySleighHours * 3600;
         }
         if (!HCAllowed(site, now)) { return; }
-        vector point = HCGround(site);
+        vector point = HCHolidayPolicy.HCOffsetPoint(site, site.Offset, 12);
         if (HCHolidayPolicy.HCPlayersNear(point, 300)) { return; }
-        Object existing = HCHolidayPolicy.HCPresence(point, 3, Wreck_SantasSleigh);
+        bool blocked;
+        Object existing = HCHolidayPolicy.HCClearance(point, 8, Wreck_SantasSleigh, blocked);
         if (HCHolidayPolicy.HCCrowded()) { return; }
         if (existing) { m_Sleigh = Wreck_SantasSleigh.Cast(existing); m_RemoveAt = now; return; }
-        m_Sleigh = Wreck_SantasSleigh.Cast(GetGame().CreateObjectEx("Wreck_SantasSleigh", point, ECE_SETUP | ECE_CREATEPHYSICS));
+        if (blocked)
+        {
+            HCBlocked(site);
+            if (!site.Blocked)
+            {
+                m_SleighCursor--;
+                if (m_SleighCursor < 0) { m_SleighCursor = m_Sites.Sleighs.Count() - 1; }
+                m_NextCrash = now;
+            }
+            return;
+        }
+        m_Sleigh = Wreck_SantasSleigh.Cast(GetGame().CreateObjectEx("Wreck_SantasSleigh", point, ECE_SETUP | ECE_CREATEPHYSICS | ECE_NOPERSISTENCY_WORLD));
         if (!m_Sleigh) { HCSpawnFailed(site, now); m_NextCrash = now + 600; return; }
         m_RemoveAt = now + 7200;
         m_RemoveRetry = 0;
@@ -325,32 +358,80 @@ class HCHolidayModule : HCModule
         if (state.Sleighs.Count() >= 64) { state.Sleighs.RemoveOrdered(0); }
         state.Sleighs.Insert(row);
         m_Store.HCMark();
+        m_GiftPoint = point;
+        m_GiftDay = today;
+        m_GiftSiteIndex = m_Sites.Trees.Count() + siteIndex;
+        m_BoxIndex = 0;
         m_PendingSite = site;
         m_GiftsLeft = m_Config.HolidayGiftsPerTree;
         m_Pending = 2;
     }
+    // Site-driven, including legacy objects whose journal was reset/lost.
+    // A separate visit handles the recorded/runtime offset and the authored centre.
+    protected bool HCCleanupSite(HCHolidaySite site, bool sleigh, bool trim)
+    {
+        float now = GetGame().GetTickTime();
+        if (now < site.CleanupAfter) { return true; }
+        int offset = site.Offset;
+        float step = 6;
+        float radius = 2;
+        typename kind = ChristmasTree;
+        HCHolidayTreeRow row;
+        if (sleigh) { step = 12; radius = 5; kind = Wreck_SantasSleigh; }
+        else if (m_TreeRows.Find(site.Id, row)) { offset = row.Offset; }
+        if (m_CleanupPoint == 1) { offset = 0; }
+        vector point = HCHolidayPolicy.HCOffsetPoint(site, offset, step);
+        Object object = HCHolidayPolicy.HCPresence(point, radius, kind);
+        if (HCHolidayPolicy.HCCrowded()) { return true; }
+        if (object)
+        {
+            if (sleigh && HCHolidayPolicy.HCPlayersNear(point, 100))
+            {
+                site.CleanupAfter = now + 60;
+                HCNote("sleigh_removal_deferred");
+                // Continue other sites while this one waits for its retry.
+                m_CleanupCursor++;
+                m_CleanupPoint = 0;
+                m_CleanupRetry = now + 60;
+                return true;
+            }
+            GetGame().ObjectDelete(object);
+            if (sleigh) { m_SleighsRemoved++; }
+            else { m_Removed++; }
+            return true;
+        }
+        if (m_CleanupPoint == 0 && offset != 0) { m_CleanupPoint = 1; return true; }
+        m_CleanupPoint = 0;
+        if (trim) { m_TrimCursor++; }
+        else { m_CleanupCursor++; }
+        return true;
+    }
     protected void HCCleanup()
     {
-        HCHolidayState state = m_Store.HCState();
-        if (m_CleanupCursor >= state.Trees.Count())
+        int trees = m_Sites.Trees.Count();
+        int total = trees + m_Sites.Sleighs.Count();
+        if (m_CleanupCursor < trees)
         {
-            if (!m_ClosePrinted)
-            {
-                Print("[HC Holiday] window=closed trees_removed=" + m_Removed.ToString());
-                m_ClosePrinted = true;
-            }
+            HCCleanupSite(m_Sites.Trees[m_CleanupCursor], false, false);
             return;
         }
-        HCHolidaySite site;
-        HCHolidayTreeRow row = state.Trees[m_CleanupCursor];
-        if (m_ById.Find(row.Site, site))
+        if (m_CleanupCursor < total)
         {
-            vector point = HCGround(site);
-            Object tree = HCHolidayPolicy.HCPresence(point, 2, ChristmasTree);
-            if (HCHolidayPolicy.HCCrowded()) { return; }
-            if (tree) { GetGame().ObjectDelete(tree); m_Removed++; return; }
+            HCCleanupSite(m_Sites.Sleighs[m_CleanupCursor - trees], true, false);
+            return;
         }
-        m_CleanupCursor++;
+        if (m_CleanupRetry > 0)
+        {
+            if (GetGame().GetTickTime() < m_CleanupRetry) { return; }
+            m_CleanupCursor = trees;
+            m_CleanupRetry = 0;
+            return;
+        }
+        if (!m_ClosePrinted && (m_WasOpen || m_Removed + m_SleighsRemoved > 0))
+        {
+            Print("[HC Holiday] window=closed trees_removed=" + m_Removed.ToString() + " sleighs_removed=" + m_SleighsRemoved.ToString());
+            m_ClosePrinted = true;
+        }
     }
     override void OnTick(float deltaTime)
     {
@@ -361,24 +442,32 @@ class HCHolidayModule : HCModule
         m_NextTick = now + 5;
         array<Man> players = HCPerfPlayers.HCGet();
         if (players.Count() > 0) { m_Joined = true; }
-        if (!m_Joined) { return; }
-        bool open = HCSeasonDirector.HCHolidayActiveNow();
+        bool open = m_Config.HolidayContent && HCSeasonDirector.HCHolidayActiveNow();
         if (open != m_Open)
         {
             m_Open = open;
             m_Confirmed.Clear();
             m_CleanupCursor = 0;
             m_Removed = 0;
+            m_SleighsRemoved = 0;
+            m_CleanupPoint = 0;
+            m_CleanupRetry = 0;
             m_ClosePrinted = false;
-            if (open) { Print("[HC Holiday] window=open"); m_Status.HCPublish("ready", "holiday_window_open"); }
-            else { m_Pending = 0; m_Status.HCPublish("ready", "holiday_window_closed"); }
+            if (open) { m_WasOpen = true; Print("[HC Holiday] window=open"); m_Status.HCPublish("ready", "holiday_window_open"); }
+            else
+            {
+                m_Pending = 0;
+                if (!m_Config.HolidayContent) { m_Status.HCPublish("ready", "holiday_content_disabled"); }
+                else { m_Status.HCPublish("ready", "holiday_window_closed"); }
+            }
             HCReadyLate(m_Status);
         }
         m_Work.HCReset(1, 2);
         if (!m_Work.HCContinue()) { return; }
+        if (!m_Open) { HCCleanup(); return; }
+        if (!m_Joined || !m_Gifts) { return; }
         if (HCRemoveSleigh(now)) { return; }
         if (HCRestoreSleigh(now)) { return; }
-        if (!m_Open) { HCCleanup(); return; }
         if (!m_Store.HCWritable()) { m_Status.HCPublish("degraded", "holiday_journal_unavailable"); return; }
         if (!m_Store.HCDurable()) { return; }
         int seasonYear = HCHolidayPolicy.HCYear(m_Config);
@@ -406,6 +495,28 @@ class HCHolidayModule : HCModule
         else { HCTree(now); }
         m_SleighTurn = !m_SleighTurn;
     }
+    // Live stop uses the existing SYSTEM update invoker, with the same five-second
+    // cadence and site cursor. No timer and no placement continuation survives stop.
+    protected static ref HCHolidayModule s_StopCleanup;
+    protected void HCDetachStopCleanup()
+    {
+        GetGame().GetUpdateQueue(CALL_CATEGORY_SYSTEM).Remove(HCStopCleanupTick);
+        s_StopCleanup = null;
+    }
+    protected void HCStopCleanupTick(float deltaTime)
+    {
+        if (HCServer.HCMissionFinishing()) { HCDetachStopCleanup(); return; }
+        float now = GetGame().GetTickTime();
+        if (now < m_NextTick) { return; }
+        m_NextTick = now + 5;
+        HCCleanup();
+        int total = m_Sites.Trees.Count() + m_Sites.Sleighs.Count();
+        if (m_CleanupCursor >= total && m_CleanupRetry == 0)
+        {
+            HCCleanup(); // Completion/log only: no second presence scan.
+            HCDetachStopCleanup();
+        }
+    }
     protected bool m_SleighTurn;
     protected bool m_YearReset;
     protected ref HCWorkBudget m_Work = new HCWorkBudget;
@@ -413,6 +524,19 @@ class HCHolidayModule : HCModule
     {
         m_Pending = 0;
         if (m_Store) { m_Store.HCStop(); }
+        if (!m_Sites || !GetGame()) { return; }
+        int total = m_Sites.Trees.Count() + m_Sites.Sleighs.Count();
+        if (!m_Open && m_CleanupCursor >= total && m_CleanupRetry == 0) { return; }
+        m_Open = false;
+        m_CleanupCursor = 0;
+        m_CleanupPoint = 0;
+        m_CleanupRetry = 0;
+        m_ClosePrinted = false;
+        // At mission destruction there are no future ticks; new objects cannot be
+        // persisted. Legacy objects are also swept from configured sites on boot.
+        if (HCServer.HCMissionFinishing()) { return; }
+        s_StopCleanup = this;
+        GetGame().GetUpdateQueue(CALL_CATEGORY_SYSTEM).Insert(HCStopCleanupTick);
     }
 }
 modded class HCModuleRegistry

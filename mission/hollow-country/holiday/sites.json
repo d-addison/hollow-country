@@ -19,6 +19,78 @@
         6054
       ],
       "Source": "mission/hollow-country/leads/localities.json#kumyrna"
+    },
+    {
+      "Id": "tree-berezino",
+      "Position": [
+        12372.383,
+        0,
+        9760.981
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#berezino"
+    },
+    {
+      "Id": "tree-chernogorsk",
+      "Position": [
+        6778.619,
+        0,
+        2321.774
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#chernogorsk"
+    },
+    {
+      "Id": "tree-elektrozavodsk",
+      "Position": [
+        10286.68,
+        0,
+        1992.77
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#elektrozavodsk"
+    },
+    {
+      "Id": "tree-zelenogorsk",
+      "Position": [
+        2796,
+        0,
+        5166
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#zelenogorsk"
+    },
+    {
+      "Id": "tree-berezhki",
+      "Position": [
+        15020,
+        0,
+        13905
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#berezhki"
+    },
+    {
+      "Id": "tree-skalisty",
+      "Position": [
+        13715.454,
+        0,
+        3118.78
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#skalisty"
+    },
+    {
+      "Id": "tree-gorka",
+      "Position": [
+        9524,
+        0,
+        8945
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#gorka"
+    },
+    {
+      "Id": "tree-vybor",
+      "Position": [
+        3909.831,
+        0,
+        9019.614
+      ],
+      "Source": "mission/hollow-country/leads/localities.json#vybor"
     }
   ],
   "Sleighs": [

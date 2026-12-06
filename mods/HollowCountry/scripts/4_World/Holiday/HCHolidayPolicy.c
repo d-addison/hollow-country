@@ -4,9 +4,14 @@ class HCHolidaySite
     string Id;
     string Source;
     ref array<float> Position;
-    // Runtime-only, conservative exclusion of every configured AI route, active or idle.
-    bool Conflict;
+    // Runtime-only clearance cursor; one candidate scan per tick.
+    bool Blocked;
+    int Offset;
+    bool Attempted;
     float RetryAfter;
+    float CleanupAfter;
+    int ClearanceAttempt;
+    int PreferredOffset;
     vector HCPosition() { return Vector(Position[0], Position[1], Position[2]); }
 }
 class HCHolidaySites
@@ -26,30 +31,6 @@ class HCHolidayGifts
 {
     int SchemaVersion;
     ref array<ref HCHolidayGift> Gifts;
-}
-// Minimal projection of the installed HC AI catalog; no dependency calls.
-class HCHolidayAIRoute
-{
-    ref array<vector> Waypoints;
-}
-class HCHolidayAICatalog
-{
-    string WorldName;
-    ref array<ref HCHolidayAIRoute> Sites;
-}
-class HCHolidayCEPosition
-{
-    string x;
-    string z;
-}
-class HCHolidayCEEntry
-{
-    ref HCHolidayCEPosition authored_position;
-}
-class HCHolidayCECatalog
-{
-    int schema;
-    ref array<ref HCHolidayCEEntry> sites;
 }
 class HCHolidayPolicy
 {
@@ -104,40 +85,59 @@ class HCHolidayPolicy
         }
         return true;
     }
-    // Boot-only bounded projection. A nearby idle authored route is refused too:
-    // activating later must not turn an admitted site into an AI overlap.
-    static void HCCheckAI(array<ref HCHolidaySite> rows, HCHolidayAICatalog catalog)
+    static vector HCOffsetPoint(HCHolidaySite site, int offset, float step)
     {
-        foreach (HCHolidaySite holiday : rows)
-        {
-            holiday.Conflict = true;
-            if (!catalog || !catalog.Sites || catalog.Sites.Count() > 1024) { continue; }
-            holiday.Conflict = false;
-            vector place = holiday.HCPosition();
-            foreach (HCHolidayAIRoute route : catalog.Sites)
-            {
-                if (!route || !route.Waypoints || route.Waypoints.Count() > 32) { holiday.Conflict = true; break; }
-                foreach (vector point : route.Waypoints)
-                {
-                    if (HCHolidayPolicy.HCDistanceSq(place, point) < 22500) { holiday.Conflict = true; break; }
-                }
-                if (holiday.Conflict) { break; }
-            }
-        }
+        vector point = site.HCPosition();
+        if (offset == 1) { point[0] = point[0] + step; }
+        if (offset == 2) { point[0] = point[0] - step; }
+        if (offset == 3) { point[2] = point[2] + step; }
+        if (offset == 4) { point[2] = point[2] - step; }
+        point[1] = GetGame().SurfaceY(point[0], point[2]);
+        return point;
     }
-    static void HCCheckCE(array<ref HCHolidaySite> rows, HCHolidayCECatalog catalog)
+    // Presence and building clearance share this one bounded engine query.
+    static Object HCClearance(vector point, float radius, typename kind, out bool blocked)
     {
-        foreach (HCHolidaySite holiday : rows)
+        array<Object> objects = new array<Object>;
+        array<CargoBase> cargo = new array<CargoBase>;
+        GetGame().GetObjectsAtPosition(point, radius, objects, cargo);
+        s_Crowded = objects.Count() > 128;
+        blocked = s_Crowded;
+        Object existing;
+        if (s_Crowded) { return null; }
+        for (int i = 0; i < objects.Count() && i < 128; i++)
         {
-            if (!catalog || catalog.schema != 2 || !catalog.sites || catalog.sites.Count() > 512) { holiday.Conflict = true; continue; }
-            vector place = holiday.HCPosition();
-            foreach (HCHolidayCEEntry entry : catalog.sites)
-            {
-                if (!entry || !entry.authored_position) { holiday.Conflict = true; break; }
-                vector point = Vector(entry.authored_position.x.ToFloat(), 0, entry.authored_position.z.ToFloat());
-                if (HCHolidayPolicy.HCDistanceSq(place, point) < 22500) { holiday.Conflict = true; break; }
-            }
+            Object object = objects[i];
+            if (!object) { continue; }
+            float distance = HCHolidayPolicy.HCDistanceSq(point, object.GetPosition());
+            float presenceRadius = 2;
+            if (kind == Wreck_SantasSleigh) { presenceRadius = 5; }
+            if (object.IsInherited(kind) && distance <= presenceRadius * presenceRadius) { existing = object; }
+            if (object.IsInherited(ChristmasTree) || object.IsInherited(Wreck_SantasSleigh)) { continue; }
+            if (object.IsInherited(House) || object.IsInherited(BuildingBase)) { blocked = true; }
         }
+        return existing;
+    }
+    static int HCGiftPick(HCHolidayGifts gifts, int day, int siteIndex, int boxIndex)
+    {
+        // Small modular generator: deterministic, with no signed-int overflow.
+        int seed = day % 65521;
+        seed = (seed + siteIndex * 131 + boxIndex * 977) % 65521;
+        seed = (seed * 251 + 13849) % 65521;
+        float total;
+        for (int i = 0; i < gifts.Gifts.Count() && i < 32; i++)
+        {
+            if (gifts.Gifts[i] && gifts.Gifts[i].Weight > 0) { total += gifts.Gifts[i].Weight; }
+        }
+        if (total <= 0) { return seed % gifts.Gifts.Count(); }
+        float ticket = total * seed / 65521;
+        for (int j = 0; j < gifts.Gifts.Count() && j < 32; j++)
+        {
+            if (!gifts.Gifts[j] || gifts.Gifts[j].Weight <= 0) { continue; }
+            ticket -= gifts.Gifts[j].Weight;
+            if (ticket < 0) { return j; }
+        }
+        return 0;
     }
     static bool HCPlayersNear(vector place, float radius)
     {
@@ -166,29 +166,21 @@ class HCHolidayPolicy
         }
         return null;
     }
+    // Event admission only. Active AI-site admission still needs a shared query
+    // from the optional HC AI bridge; its owner is outside this worker scope.
     static bool HCConflict(HCHolidaySite site)
     {
-        if (site.Conflict) { return true; }
         HCEventModule events = HCEventModule.Get();
         vector point = site.HCPosition();
         return events && events.HCHolidayConflict(point);
     }
 }
-// Read-only extension in this owned file; no event-owner mutation. Conservatively
-// exclude configured event anchors even before announcement (at most eight).
+// Only live event runs exclude a holiday site; idle anchors are harmless.
 modded class HCEventModule
 {
     bool HCHolidayConflict(vector point)
     {
-        if (m_Runtime && m_Runtime.HCHolidayConflict(point)) { return true; }
-        if (!m_Config || !m_Config.Sites) { return false; }
-        if (m_Config.Sites.Count() > 8) { return true; }
-        for (int i = 0; i < m_Config.Sites.Count() && i < 8; i++)
-        {
-            HCEventSite site = m_Config.Sites[i];
-            if (site && (HCHolidayPolicy.HCDistanceSq(point, site.Position) < 22500 || HCHolidayPolicy.HCDistanceSq(point, site.Destination) < 22500)) { return true; }
-        }
-        return false;
+        return m_Runtime && m_Runtime.HCHolidayConflict(point);
     }
 }
 
