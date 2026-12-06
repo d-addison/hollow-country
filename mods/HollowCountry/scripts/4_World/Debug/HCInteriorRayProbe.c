@@ -479,7 +479,7 @@ class HCInteriorRayProbeModule : HCModule
             if (row.ticks[i] > stats.max_ticks[i]) { stats.max_ticks[i] = row.ticks[i]; }
             if (row.matrix.Substring(i, 1) == "H")
             {
-                stats.found[i]++; anyHit = true;
+                stats.found[i] = stats.found[i] + 1; anyHit = true;
                 int expected = 0;
                 if (i >= 27) { expected = 1; }
                 if (i < 81 && i % 9 == expected) { currentHit = true; }
