@@ -34,8 +34,8 @@
 // EnScript.c:380/399/389 Count/Get/Set; EnConvert.c:30 int.ToString.
 class HCVarietyStepTimer : HCStepTimer
 {
-    protected ref array<int> m_HelperCurrent = {0, 0, 0, 0, 0, 0, 0, 0};
-    protected ref array<int> m_HelperWorst = {0, 0, 0, 0, 0, 0, 0, 0};
+    protected ref array<int> m_HelperCurrent = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    protected ref array<int> m_HelperWorst = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 
     void HCVarietyStepTimer(string owner) { m_Owner = owner; }
 
@@ -50,12 +50,18 @@ class HCVarietyStepTimer : HCStepTimer
             m_HelperCurrent[5] = m_HelperCurrent[5] + HCInfectedRoomCatalog.LastBindQueryTicks();
             m_HelperCurrent[6] = m_HelperCurrent[6] + HCInfectedRoomCatalog.LastBindFilterTicks();
             m_HelperCurrent[7] = m_HelperCurrent[7] + HCInfectedRoomCatalog.LastBindAdmissionTicks();
+            // Residual includes conflict resolution, merge maintenance and
+            // ordering; query/filter/admission remain the existing disjoint splits.
+            int orderTicks = ticks - HCInfectedRoomCatalog.LastBindQueryTicks();
+            orderTicks -= HCInfectedRoomCatalog.LastBindFilterTicks();
+            orderTicks -= HCInfectedRoomCatalog.LastBindAdmissionTicks();
+            m_HelperCurrent[8] = m_HelperCurrent[8] + Math.Max(0, orderTicks);
         }
     }
 
     override void HCEndTick(int totalTicks)
     {
-        for (int index = 0; index < 8; index++)
+        for (int index = 0; index < 9; index++)
         {
             if (totalTicks > m_WorstTotal) { m_HelperWorst[index] = m_HelperCurrent[index]; }
             m_HelperCurrent[index] = 0;
@@ -71,6 +77,7 @@ class HCVarietyStepTimer : HCStepTimer
         helpers += " sleep=" + m_HelperWorst[4].ToString();
         helpers += " rooms_query=" + m_HelperWorst[5].ToString() + " rooms_filter=" + m_HelperWorst[6].ToString();
         helpers += " rooms_admit=" + m_HelperWorst[7].ToString();
+        helpers += " rooms_order=" + m_HelperWorst[8].ToString();
         line.Replace("; raw TickCount units;", helpers + "; raw TickCount units;");
         return line;
     }
@@ -78,7 +85,7 @@ class HCVarietyStepTimer : HCStepTimer
     override void HCCloseWindow()
     {
         super.HCCloseWindow();
-        for (int index = 0; index < 8; index++) { m_HelperWorst[index] = 0; }
+        for (int index = 0; index < 9; index++) { m_HelperWorst[index] = 0; }
     }
 }
 
