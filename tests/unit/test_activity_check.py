@@ -22,6 +22,31 @@ def use(module, feature, count):
     return f'[HC Use] module={module} feature={feature} count={count}\n'
 
 
+class OptionalDependencyConditionTests(unittest.TestCase):
+    def test_backend_detection_required_in_both_audits(self):
+        entry = next(e for e in audit.load_expectations()
+                     if (e['module'], e['feature']) == ('WeatherDays', 'backend_detected'))
+        for detected, count in ((False, 0), (True, 0), (True, 1)):
+            for release in (False, True):
+                with self.subTest(detected=detected, count=count, release=release):
+                    activity = (audit.UseActivity(entries=[entry]) if release
+                                else audit.Activity(entries=[entry]))
+                    activity.observe('00:00:00 ' + ready('WeatherDays'))
+                    activity.observe('00:00:00 ' + use('WeatherDays', 'backend_detected', count))
+                    if detected:
+                        activity.observe('00:00:01 [HC Seasons] weather_backend_detected')
+                    activity.observe('00:31:00 ' + use('WeatherDays', 'backend_detected', count))
+                    row, = activity.result()['features']
+                    if not detected:
+                        self.assertEqual(row['status'], 'NOT_APPLICABLE')
+                        self.assertEqual(row['reason'],
+                                         'optional-dependency: no optional backend detected during the run')
+                    elif count:
+                        self.assertEqual(row['status'], 'ACTIVE')
+                    else:
+                        self.assertIn(row['status'], ('INERT', 'SILENT'))
+
+
 class HolidayConditionTests(unittest.TestCase):
     def entry(self):
         return next(e.copy() for e in audit.load_expectations()

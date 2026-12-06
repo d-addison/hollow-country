@@ -18,7 +18,8 @@ from tools.setup.server_report import _EVENT, _PLAYER_ENABLED
 DEFAULT_EXPECTATIONS = Path(__file__).resolve().parents[2] / 'config/activity-expectations.json'
 STATUSES = ('ACTIVE', 'INERT', 'SILENT', 'NO_SIGNAL', 'WAITING', 'NOT_APPLICABLE')
 CONDITIONAL_REASONS = {'upgrade-only': 'upgrade-only: no persisted retirement candidate observed',
-                       'holiday-window': 'holiday-window: window not open during the run'}
+                       'holiday-window': 'holiday-window: window not open during the run',
+                       'optional-dependency': 'optional-dependency: no optional backend detected during the run'}
 
 def condition_reason(entry):
     return CONDITIONAL_REASONS.get(entry.get('conditional'))

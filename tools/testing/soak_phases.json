@@ -496,6 +496,22 @@
     "code:HCUseLifecycle.c"
    ]
   },
+  "ClientUI/season_snapshot_v2": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "step:stand",
+    "code:HCClientPresentation.c"
+   ]
+  },
+  "ClientUI/snow_look_applied": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "step:stand",
+    "code:HCClientPresentation.c"
+   ]
+  },
   "CookingCompat/cooking_config_rpc_refused": {
    "phase": "fixtures",
    "how": [
@@ -2352,6 +2368,13 @@
     "boot",
     "timer:1m",
     "code:HCSeasonDirector.c"
+   ]
+  },
+  "WeatherDays/backend_detected": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "code:HCWeatherBackend.c"
    ]
   },
   "WeatherDays/cover_slot": {

@@ -183,6 +183,26 @@
       "prerequisites": "EnableGroups; ChernarusMap needed for map layers, not roster."
     },
     {
+      "module": "ClientUI",
+      "feature": "season_snapshot_v2",
+      "source": "mods/HollowCountry/scripts/5_Mission/Operations/HCClientPresentation.c",
+      "trigger": "The client accepts a v2 season snapshot through RPC 4853917.",
+      "exercise": "client_action",
+      "steps": "Run campaign phase join; reach: player:join, code:HCClientPresentation.c. Join with the matching live client and require [HC Use] module=ClientUI feature=season_snapshot_v2 count>0 in its RPT. Exercise remains unverified.",
+      "est_minutes": 1,
+      "prerequisites": "Live matching client; season snapshot v2 sent by the server."
+    },
+    {
+      "module": "ClientUI",
+      "feature": "snow_look_applied",
+      "source": "mods/HollowCountry/scripts/5_Mission/Operations/HCClientPresentation.c",
+      "trigger": "The live client applies the winter snowflake look with HCSnowLook.HCApplied true.",
+      "exercise": "client_action",
+      "steps": "Run campaign phase join; reach: player:join, code:HCClientPresentation.c. On the lead smoke boot set Seasons.PinPhase=3, arrange winter snowfall and turn the snow-look preference on. Join with the matching live client and require [HC Use] module=ClientUI feature=snow_look_applied count>0 in its RPT. Exercise remains unverified.",
+      "est_minutes": 5,
+      "prerequisites": "Live matching client; winter snowfall; Seasons.PinPhase=3 on the smoke boot; snow-look preference on."
+    },
+    {
       "module": "CookingCompat",
       "feature": "cooking_dish_cooked",
       "source": "mods/HollowCountry/scripts/4_World/Compat/HCFoodCompat.c#Cooking.CookWithEquipment",
@@ -1446,6 +1466,16 @@
       "steps": "Run campaign phase holiday (lead-only: Seasons.HolidayStartMMDD set to include the host date, HolidaySleighHours=1); reach: timer:holiday-window-open, player:join, code:HCHolidayModule.c. Require [HC Holiday] window=open, then Holiday/tree_placed count>0. Outside the window the activity row is NOT_APPLICABLE, never a pass. Exercise remains unverified.",
       "est_minutes": 30,
       "prerequisites": "Seasons.HolidayContent=true; holiday window open; chernarusplus holiday/sites.json row; a player connected."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "backend_detected",
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "trigger": "HCWeatherBackend.HCDetect detects a configured optional backend and prints [HC Seasons] weather_backend_detected.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: boot, code:HCWeatherBackend.c. Require WeatherDays/backend_detected count>0 only after [HC Seasons] weather_backend_detected. Without a detected backend the row is NOT_APPLICABLE. Exercise remains unverified.",
+      "est_minutes": 30,
+      "prerequisites": "WeatherDays module ready; optional weather backend installed with verified CfgPatches names in weather-backends.json. The shipped empty list never matches until the MDGA CfgPatches names are verified."
     },
     {
       "module": "WeatherDays",
