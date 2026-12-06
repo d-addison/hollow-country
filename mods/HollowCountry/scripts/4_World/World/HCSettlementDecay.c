@@ -166,6 +166,7 @@ class HCSettlementDecay : HCModule
     protected int m_PassSaved;
     protected float m_Elapsed;
     protected ref array<string> m_RefusalReasons = new array<string>;
+    protected string m_WorldGateReason;
     protected bool m_Started;
     protected bool m_Initialized;
     protected bool m_Existing;
@@ -179,6 +180,11 @@ class HCSettlementDecay : HCModule
     // Store allocation is only a start request; both state and catalogue must finish loading.
     override HCOperationalStatus HCGetOperationalStatus()
     {
+        if (m_WorldGateReason != "")
+        {
+            m_Operational.HCPublish("refused", m_WorldGateReason);
+            return m_Operational;
+        }
         if (m_Fault)
         {
             m_Operational.HCPublish("degraded", "persistence_clock_or_schema_fault");
@@ -214,6 +220,8 @@ class HCSettlementDecay : HCModule
     override void OnStart(HCSettings settings)
     {
         Print(HCV2Admission.Line("SettlementDecay", true, "EXP-S4", HCV2Gates.Qualified("EXP-S4")));
+        // B.3: the settlement catalogue remains legacy-owned even when places arrive.
+        if (!HCWorldProfile.IsLegacy()) { m_WorldGateReason = "world_data_missing"; return; }
         m_Store = new HCSettlementDecayStore;
         // Native EnSystem.c:397 FileExist; read once at start, validate epoch
         // after World starts. Repeated ticks never reopen the settlement image.
@@ -582,6 +590,7 @@ class HCSettlementDecay : HCModule
 
     override void OnTick(float deltaTime)
     {
+        if (m_WorldGateReason != "") { return; }
         HCEnsureSteps();
         int tickStarted = TickCount(0);
         HCMeasuredTick(deltaTime);
