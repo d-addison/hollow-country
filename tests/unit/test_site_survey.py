@@ -1,4 +1,6 @@
 """Site survey tool: candidate determinism, input shape, bitmap decoding and result import (synthetic data only)."""
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -34,6 +36,29 @@ def synthetic_result(gn, cn, legend):
 
 
 class SiteSurveyTests(unittest.TestCase):
+    def test_explicit_legacy_keeps_probe_input_bytes(self):
+        self.assertEqual(ss.canonical(ss.build_input(REPO)),
+                         ss.canonical(ss.build_input(REPO, world_name='chernarusplus')))
+
+    def test_missing_roads_refuses_before_output(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            with self.assertRaisesRegex(ValueError, 'world_roads_missing=enoch'):
+                ss.build_input(repo, world_name='enoch')
+            with self.assertRaisesRegex(ValueError, 'world_roads_missing=enoch'):
+                ss.import_result(repo, repo / 'missing-input', repo / 'missing-result', 'enoch')
+            self.assertEqual(list(repo.iterdir()), [])
+
+    def test_cli_world_option_before_and_after_command_refuses_without_writes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            for command in (['--world', 'enoch', 'candidates'], ['candidates', '--world', 'enoch']):
+                error = io.StringIO()
+                with contextlib.redirect_stderr(error):
+                    self.assertEqual(ss.main(['--repo', str(repo)] + command), 2)
+                self.assertIn('world_roads_missing=enoch', error.getvalue())
+                self.assertEqual(list(repo.iterdir()), [])
+
     def test_candidates_are_committed_and_deterministic(self):
         first = ss.build_candidates(REPO, 50, ss.DEFAULTS['min_spacing_m'], ss.DEFAULTS['straight_spacing_m'])
         second = ss.build_candidates(REPO, 50, ss.DEFAULTS['min_spacing_m'], ss.DEFAULTS['straight_spacing_m'])
@@ -91,11 +116,11 @@ class SiteSurveyTests(unittest.TestCase):
             self.assertIs(entry['water'], False)
             self.assertEqual(data['manifest']['parts']['calibration']['spawned'], 1)
             self.assertEqual(ss.cmd_check(repo, None), 1)  # candidates.json and format.json are absent in this temp repo
-            for bad in ({'done': False}, {'input_id': 'other'}, {'params': {'grid_n': 3, 'cell_n': cn}}):
+            for bad in ({'world': 'enoch'}, {'done': False}, {'input_id': 'other'}, {'params': {'grid_n': 3, 'cell_n': cn}}):
                 broken = dict(res)
                 broken.update(bad)
                 (repo / 'bad.json').write_text(json.dumps(broken))
-                with self.subTest(bad=bad), self.assertRaises(ss.SurveyError):
+                with self.subTest(bad=bad), self.assertRaises((ss.SurveyError, ValueError)):
                     ss.import_result(repo, repo / 'in.json', repo / 'bad.json')
 
     def test_probe_is_inert_by_default(self):
