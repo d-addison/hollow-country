@@ -32,6 +32,15 @@ class HCDebugSceneLeaseRow
     bool Complete;
 }
 
+// Runtime-only retention metadata; no profile/schema change.
+class HCScenesPreflight : HCScenePreflight
+{
+    HCSceneChain Chain;
+    bool TracksChain;
+    bool NeedsLease;
+    int UnclaimedChecks;
+}
+
 class HCScenesModule : HCModule
 {
     protected ref HCActivityCounters m_Activity = new HCActivityCounters("work placed completed notes refused checkpoint budget not_due pacing preflight advertise failed");
@@ -69,8 +78,9 @@ class HCScenesModule : HCModule
     protected string m_Fault;
     protected ref HCOperationalStatus m_Operational = new HCOperationalStatus;
 
-    protected ref map<string, ref HCScenePreflight> m_Preflights = new map<string, ref HCScenePreflight>;
+    protected ref map<string, ref HCScenesPreflight> m_Preflights = new map<string, ref HCScenesPreflight>;
     protected int m_PreflightCursor;
+    protected static int s_PreflightEvictionsLogged;
     protected ref HCStepTimer m_Steps = new HCStepTimer("Scenes");
     protected int m_QueryStep;
     protected int m_ClassifyStep;
@@ -94,7 +104,7 @@ class HCScenesModule : HCModule
         positions = null;
         variant = 0;
         string signature = HCScenePreflight.HCSignature(kit, site);
-        ref HCScenePreflight cursor;
+        ref HCScenesPreflight cursor;
         m_Preflights.Find(key, cursor);
         if (cursor && cursor.Signature != signature) { m_Preflights.Remove(key); cursor = null; }
         if (site && !HCObserverTransitionGate.CanTransition(site.Position, 500))
@@ -106,13 +116,29 @@ class HCScenesModule : HCModule
         if (!cursor)
         {
             if (m_Preflights.Count() >= 16) { return -1; }
-            cursor = new HCScenePreflight;
+            cursor = new HCScenesPreflight;
+            // Place requests legitimately precede their first lease; note
+            // requests require a lease from admission onward.
+            if (m_State)
+            {
+                foreach (HCSceneChain candidateChain : m_State.Chains)
+                {
+                    if (key == "place:" + candidateChain.Id || key == "note:" + candidateChain.Id)
+                    {
+                        cursor.Chain = candidateChain;
+                        cursor.TracksChain = true;
+                        cursor.NeedsLease = key == "note:" + candidateChain.Id;
+                        break;
+                    }
+                }
+            }
             cursor.Kit = kit;
             cursor.Site = site;
             cursor.Signature = signature;
             m_Preflights.Set(key, cursor);
             return -1;
         }
+        cursor.UnclaimedChecks = 0;
         if (!cursor.Complete) { return -1; }
         if (!retain || !cursor.Passed) { m_Preflights.Remove(key); }
         HCSceneKits.HCSetRefusal(cursor.Reason);
@@ -122,14 +148,55 @@ class HCScenesModule : HCModule
         return 1;
     }
 
+    // Table cap bounds this pass to 16. Requests reset the completed-result
+    // age; two checks without a claimant release abandoned receipts.
+    void HCPrunePreflights()
+    {
+        for (int index = m_Preflights.Count() - 1; index >= 0; index--)
+        {
+            HCScenesPreflight retained = m_Preflights.GetElement(index);
+            string reason = "";
+            if (retained.Chain)
+            {
+                if (retained.Chain.Complete) { reason = "chain-complete"; }
+                if (retained.Chain.Cancelled) { reason = "chain-cancelled"; }
+                HCSceneLease retainedLease = Lease(retained.Chain.Id);
+                if (retainedLease)
+                {
+                    retained.NeedsLease = true;
+                    if (retainedLease.Closing) { reason = "lease-closing"; }
+                }
+                else if (retained.NeedsLease) { reason = "no-lease"; }
+            }
+            else if (retained.TracksChain) { reason = "chain-closed"; }
+            if (retained.Complete)
+            {
+                retained.UnclaimedChecks++;
+                if (reason == "" && retained.UnclaimedChecks >= 2) { reason = "unclaimed"; }
+            }
+            if (reason == "") { continue; }
+            string evictedKey = m_Preflights.GetKey(index);
+            m_Preflights.Remove(evictedKey);
+            HCLogPreflightEvicted(evictedKey, reason);
+        }
+    }
+
+    void HCLogPreflightEvicted(string key, string reason)
+    {
+        if (s_PreflightEvictionsLogged >= 16) { return; }
+        s_PreflightEvictionsLogged++;
+        Print("[HC Scenes] preflight evicted key=" + key + " reason=" + reason);
+    }
+
     bool HCPreflightTick()
     {
+        HCPrunePreflights();
         int count = m_Preflights.Count();
         // At most 16 retained requests; completed receipts do not starve pending ones.
         for (int visit = 0; visit < count; visit++)
         {
             if (m_PreflightCursor >= count) { m_PreflightCursor = 0; }
-            ref HCScenePreflight cursor = m_Preflights.GetElement(m_PreflightCursor);
+            ref HCScenesPreflight cursor = m_Preflights.GetElement(m_PreflightCursor);
             m_PreflightCursor++;
             // Completed results also lose permission if observation begins before consumption.
             if (cursor.Complete && cursor.Passed && cursor.Site && !HCObserverTransitionGate.CanTransition(cursor.Site.Position, 500))
@@ -142,7 +209,10 @@ class HCScenesModule : HCModule
             if (signature != cursor.Signature)
             {
                 string key = m_Preflights.GetKey(m_PreflightCursor - 1);
-                HCScenePreflight restarted = new HCScenePreflight;
+                HCScenesPreflight restarted = new HCScenesPreflight;
+                restarted.Chain = cursor.Chain;
+                restarted.TracksChain = cursor.TracksChain;
+                restarted.NeedsLease = cursor.NeedsLease;
                 restarted.Kit = cursor.Kit;
                 restarted.Site = cursor.Site;
                 restarted.Signature = signature;
@@ -453,13 +523,14 @@ class HCScenesModule : HCModule
         Print("[HollowCountry] V2 scene advertise refused id=" + lease.ChainId + " stage=" + lease.Stage.ToString() + " reason=" + reason + "; retry pending");
     }
 
+    // -1 pending, 0 refused, 1 allowed; pending never consumes a note.
     // Consume the sliced note clearance receipt after its durable reservation.
     // HCPreflight rechecks the kit signature and observer gate before consumption.
-    static bool HCNotePlacementAllowed(string sceneId, vector position)
+    static int HCNotePlacementAllowed(string sceneId, vector position)
     {
-        if (!s_DebugOwner || !s_DebugOwner.m_Running) { return false; }
+        if (!s_DebugOwner || !s_DebugOwner.m_Running) { return 0; }
         HCSceneLease lease = s_DebugOwner.Lease(sceneId);
-        if (!lease || lease.Closing || !HCSceneKits.Healthy(lease)) { return false; }
+        if (!lease || lease.Closing || !HCSceneKits.Healthy(lease)) { return 0; }
         for (int index = 0; index < s_DebugOwner.m_State.Chains.Count(); index++)
         {
             HCSceneChain chain = s_DebugOwner.m_State.Chains[index];
@@ -470,10 +541,14 @@ class HCScenesModule : HCModule
             HCSceneKits.Add(kit, "Paper", 0, 7, 0, 0.3);
             array<vector> positions;
             int variant;
-            if (!site || s_DebugOwner.HCPreflight("note:" + sceneId, kit, site, positions, variant) != 1 || positions.Count() < 1) { return false; }
-            return vector.DistanceSq(position, positions[0]) < 0.01;
+            if (!site) { return 0; }
+            int result = s_DebugOwner.HCPreflight("note:" + sceneId, kit, site, positions, variant);
+            if (result != 1) { return result; }
+            if (!positions || positions.Count() < 1) { return 0; }
+            if (vector.DistanceSq(position, positions[0]) < 0.01) { return 1; }
+            return 0;
         }
-        return false;
+        return 0;
     }
 
     static bool SceneNote(HCNoteLedger notes, HCWorldLead lead, string sceneId, string placeId, vector position, int now)

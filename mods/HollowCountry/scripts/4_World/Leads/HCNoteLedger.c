@@ -297,12 +297,19 @@ class HCNoteLedger : HCModule
         if (m_PendingNotes.Count() < 1) { return; }
         ref HCPendingNote pending = m_PendingNotes[0];
         if (!m_Store.HCDurable(pending.Revision)) { return; }
-        m_PendingNotes.RemoveOrdered(0); // at most one native creation per tick
         HCLeadNote entry = pending.Entry;
         HCWorldLead lead = entry.Lead;
         vector position = pending.Position;
         string text = entry.NativeText;
-        if (entry.Expires <= HCWorldClock.UTC() || !HCScenesModule.HCNotePlacementAllowed(entry.Row.SceneId, position))
+        int clearance = 0;
+        if (entry.Expires > HCWorldClock.UTC()) { clearance = HCScenesModule.HCNotePlacementAllowed(entry.Row.SceneId, position); }
+        if (clearance < 0)
+        {
+            HCModuleReadiness.HCUse("Scenes", "note_preflight_wait");
+            return;
+        }
+        m_PendingNotes.RemoveOrdered(0); // one clearance/creation attempt per tick
+        if (clearance == 0)
         {
             // Keep the durable reservation: a changed scene is not spawn permission.
             return;
