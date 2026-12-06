@@ -8,7 +8,7 @@
       "CfgPatches": [],
       "Owns": ["sky"],
       "Verified": false,
-      "Note": "CfgPatches names are unverified (no local copy). The licence allows only an optional Workshop dependency; no repack or derivative."
+      "Note": "Verified 2026-12-06 against MDGA Snow 0.9.1.2: core item 3847679757 patches MDGA_Snow and MDGA_Snow_Near; this Chernarus data item adds MDGA_Snow_chernarusplus. In normal play MDGA reads the sky and only writes weather through its lab command, so HC keeps the sky: CfgPatches stays empty on purpose. Do not list those names while Owns is sky. The licence allows only an optional Workshop dependency; no repack or derivative."
     }
   ]
 }
