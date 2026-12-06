@@ -42,6 +42,7 @@ class HCClientPresentation
     protected float m_SignsElapsed;
     protected float m_SoundElapsed;
     protected float m_SeasonStartElapsed;
+    protected float m_SeasonUpdateElapsed;
     protected int m_SeasonStartAttempts;
     protected bool m_Stopped = true;
     protected bool m_Alive;
@@ -60,6 +61,7 @@ class HCClientPresentation
     {
         if (!m_Stopped || !GetGame() || GetGame().IsDedicatedServer()) { return; }
         m_Stopped = false;
+        m_SeasonUpdateElapsed = 0.0;
         m_SnowUsed = false;
         m_LastSnowReason = -1;
         s_Current = this;
@@ -274,7 +276,15 @@ class HCClientPresentation
     {
         // No owner callbacks, native queries, clock reads, saves or scans off.
         if (m_Stopped) { return; }
-        if (m_Seasons) { m_Seasons.HCPushSnow(); }
+        if (m_Seasons && timeslice > 0.0)
+        {
+            m_SeasonUpdateElapsed = m_SeasonUpdateElapsed + timeslice;
+            if (m_SeasonUpdateElapsed >= 1.0)
+            {
+                m_SeasonUpdateElapsed = 0.0;
+                m_Seasons.HCUpdate();
+            }
+        }
         HCReportSnow();
         if (m_EffectiveMask == 0) { return; }
         if ((m_EffectiveMask & HCClientPresentationSettings.GRADE) != 0 && (!m_Seasons || !m_Lighting) && m_SeasonStartAttempts < SEASON_START_MAX_ATTEMPTS)
