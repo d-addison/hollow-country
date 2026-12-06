@@ -452,11 +452,15 @@ modded class ChernarusPlusData
             HCMeasureStep(m_HCStep_snow_limits, "snow_limits", stepStarted);
             m_Weather.GetFog().Set(fog, 30.0, 0.0);
             HCModuleReadiness.HCUse("WeatherDays", "profile_applied");
-            m_HCForecastNext = 0;
+            // Slot-only updates retain the original forecast cadence.
+            if (changed || boundary || m_HCWeatherDaysSuspended || m_HCForecastRestart)
+            {
+                m_HCForecastNext = 0;
+            }
             m_HCForecastRestart = false;
         }
-        // Snow limits are committed before the first phenomenon. Restarting a
-        // slot/override discards the old spread; never apply an old remainder.
+        // Snow limits are committed before the first phenomenon. A forecast
+        // restart discards the old spread; never apply an old remainder.
         if (m_HCForecastNext >= 0)
         {
             stepStarted = TickCount(0);
