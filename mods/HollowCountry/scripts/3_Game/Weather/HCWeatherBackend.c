@@ -147,5 +147,7 @@ class HCWeatherBackend
             if (s_Sky) { owns = "sky+temperature"; }
         }
         Print("[HC Seasons] weather_backend=" + id + " state=" + state + " owns=" + owns + " source=" + source);
+        // Fixed marker line: activity_check requires backend_detected only after this line.
+        if (state == "detected") { Print("[HC Seasons] weather_backend_detected"); }
     }
 }
