@@ -1,4 +1,4 @@
-"""Read-only aggregate checks and disposable regeneration; never replaces outputs."""
+"""Aggregate checks and disposable regeneration; alternate worlds write their own receipts."""
 import argparse
 from dataclasses import dataclass
 import json
@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+from tools.package import world as worlds
 from tools.validate import dayz_build
 from tools.release.rpt_summary import filtered
 from tools.release.ship_inputs import ADDONS
@@ -141,6 +142,10 @@ def preservation_input(label, revision, timeout):
 def missing_inputs(generator, values):
     for name in generator.inputs:
         if name == 'ai_roads':
+            if not worlds.is_legacy(values.get('world', worlds.DEFAULT_WORLD)):
+                # The world-aware producer owns its road pin and source lookup.
+                # Never probe the legacy road_bytes adapter for another world.
+                continue
             from tools.package.ai_route_precompute import road_bytes
             try:
                 road_bytes(ROOT, values['workshop'])
@@ -168,6 +173,9 @@ def missing_inputs(generator, values):
 
 
 def check_generator(generator, values, timeout):
+    name_world = values.get('world', worlds.DEFAULT_WORLD)
+    world_args = worlds.generator_world_args(generator.name, generator.package + '.' + generator.name,
+                                             name_world, ROOT)
     timeout = max(timeout, generator.timeout)
     missing = missing_inputs(generator, values)
     if missing:
@@ -179,7 +187,7 @@ def check_generator(generator, values, timeout):
         arguments = dict(values)
         if generator.name == 'loot_support_audit' and values.get('geometry_addons'):
             arguments['addons'] = values['geometry_addons']
-        if generator.name == 'loot_point_preserve':
+        if generator.name == 'loot_point_preserve' and worlds.is_legacy(name_world):
             for name, revision in LOOT_REVISIONS:
                 try:
                     raw = preservation_input(name, revision, timeout)
@@ -188,10 +196,11 @@ def check_generator(generator, values, timeout):
                 path = Path(scratch) / (name + '.json')
                 path.write_bytes(raw)
                 arguments[name] = path
-        validation = bool(generator.arguments) and generator.name not in REPRODUCTION_CHECKS
+        validation = (bool(generator.arguments) and generator.name not in REPRODUCTION_CHECKS
+                      and not (generator.name == 'loot_point_preserve' and not worlds.is_legacy(name_world)))
         if validation:
             command = [sys.executable, '-B', '-m', generator.package + '.' + generator.name,
-                       *(arg.format_map(arguments) for arg in generator.arguments)]
+                       *(arg.format_map(arguments) for arg in generator.arguments), *world_args]
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
                                     errors='replace', timeout=timeout)
             if result.returncode in (137, -9):
@@ -205,7 +214,7 @@ def check_generator(generator, values, timeout):
         if values.get('geometry_addons'):
             timeout = max(timeout, GEOMETRY_COMPARE_TIMEOUTS.get(generator.name, 0))
         command = [sys.executable, '-B', '-m', 'tools.package.generated_digests', '--compare', generator.name,
-                   '--timeout', str(timeout)]
+                   '--timeout', str(timeout), *world_args]
         for key in ('addons', 'geometry_addons', 'workshop', 'source', 'snafu_report', 'tactical_flava_report', 'image_to_paa'):
             if values.get(key) is not None:
                 command += ['--' + key.replace('_', '-'), str(values[key])]
@@ -241,6 +250,7 @@ def positive_timeout(value):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    worlds.add_world_arg(parser)
     parser.add_argument('--check', action='store_true', help='read-only checks (the default)')
     parser.add_argument('--require-installed', action='store_true', help='fail if any required input is skipped')
     parser.add_argument('--addons', type=Path, default=ADDONS)
@@ -262,15 +272,23 @@ def main(argv=None):
                         help='installed ImageToPAA converter')
     parser.add_argument('--timeout', type=positive_timeout, default=60, help='seconds per child (default: 60)')
     args = parser.parse_args(argv)
+    try:
+        worlds.require_plain_archive(args.world)
+    except ValueError as exc:
+        print(str(exc))
+        return 1
     values = {name: path.expanduser().resolve() if path is not None else None
               for name, path in vars(args).items() if name in
               {'addons', 'geometry_addons', 'workshop', 'source', 'snafu_report', 'tactical_flava_report', 'image_to_paa',
                'native_scripts'}}
+    values['world'] = args.world
     values['native_census'] = [p.expanduser().resolve() for p in args.native_census]
     if values['source'] is None:
-        values['source'] = values['addons'].parent / 'mpmissions/dayzOffline.chernarusplus'
+        values['source'] = values['addons'].parent / 'mpmissions' / worlds.world(args.world)['mission']
     counts = {'PASS': 0, 'FAIL': 0, 'SKIP': 0}
     for generator in GENERATORS:
+        if not worlds.is_legacy(args.world) and generator.name in worlds.WORLD_NEUTRAL:
+            continue
         try:
             status, reason = check_generator(generator, values, args.timeout)
         except subprocess.TimeoutExpired:
@@ -280,13 +298,29 @@ def main(argv=None):
                 subprocess.CompletedProcess([], 1, '', str(exc)))
         counts[status] += 1
         print(f'{status} {generator.name} {reason}', flush=True)
-    try:
-        status, reason = check_names_index(values)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        status, reason = 'FAIL', 'check unavailable: ' + diagnostic(subprocess.CompletedProcess([], 1, '', str(exc)))
-    counts[status] += 1
-    print(f'{status} {NAMES_INDEX_CHECK} {reason}', flush=True)
-    failed = counts['FAIL'] > 0 or (args.require_installed and counts['SKIP'] > 0)
+    if worlds.is_legacy(args.world):
+        try:
+            status, reason = check_names_index(values)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            status, reason = 'FAIL', 'check unavailable: ' + diagnostic(subprocess.CompletedProcess([], 1, '', str(exc)))
+        counts[status] += 1
+        print(f'{status} {NAMES_INDEX_CHECK} {reason}', flush=True)
+    elif counts['FAIL'] == 0 and counts['SKIP'] == 0:
+        command = [sys.executable, '-B', '-m', 'tools.package.generated_digests', '--update',
+                   '--world', args.world, '--require-installed', '--timeout', str(args.timeout)]
+        for key in ('addons', 'geometry_addons', 'workshop', 'source', 'snafu_report',
+                    'tactical_flava_report', 'image_to_paa'):
+            if values.get(key) is not None:
+                command += ['--' + key.replace('_', '-'), str(values[key])]
+        for census in values['native_census']:
+            command += ['--native-census', str(census)]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
+                                errors='replace', timeout=1800)
+        if result.returncode:
+            counts['FAIL'] += 1
+            print('FAIL generated_digests ' + diagnostic(result))
+    failed = counts['FAIL'] > 0 or ((args.require_installed or not worlds.is_legacy(args.world))
+                                     and counts['SKIP'] > 0)
     print(f'regenerate_all: {"fail" if failed else "pass"} '
           f'checked={counts["PASS"] + counts["FAIL"]} failed={counts["FAIL"]} skipped={counts["SKIP"]}')
     return 1 if failed else 0

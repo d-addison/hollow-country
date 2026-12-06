@@ -6,6 +6,7 @@ operator named a world. config/worlds/<world>.json lists the B.5 expected-missin
 waivers; the legacy world takes none. A waiver is never acceptance.
 """
 import argparse
+import ast
 import json
 from pathlib import Path
 import re
@@ -210,3 +211,34 @@ def waived(waivers, module, reason):
 
 def waived_line(module, reason):
     return 'waived module=%s reason=%s' % (module, reason)
+
+
+# C.2: these receipts have one owner, the legacy manifest. All other registered
+# generators are world-bound; names_index is checked in-process by the aggregate.
+WORLD_NEUTRAL = frozenset({'inventory_sizes', 'gui_icons', 'gen_modules',
+                           'names_index', 'firearms', 'anims_config',
+                           'activity_check', 'pitfall_cards', 'site_geometry'})
+
+
+def generator_world_args(name, module, name_world, root=REPO):
+    """Inspect the CLI declaration before any installed-input read or child launch.
+
+    A shared add_world_arg call or a literal --world argparse declaration is the
+    capability contract. No import: old generators may read inputs at import time.
+    """
+    require_plain_archive(name_world)
+    if is_legacy(name_world):
+        return []
+    path = Path(root) / (module.replace('.', '/') + '.py')
+    try:
+        tree = ast.parse(path.read_bytes())
+    except (OSError, SyntaxError):
+        raise ValueError('world_generator_unsupported=' + name) from None
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call):
+            continue
+        method = call.func.id if isinstance(call.func, ast.Name) else getattr(call.func, 'attr', '')
+        if method == 'add_world_arg' or (method == 'add_argument' and any(
+                isinstance(arg, ast.Constant) and arg.value == '--world' for arg in call.args)):
+            return ['--world', name_world]
+    raise ValueError('world_generator_unsupported=' + name)
