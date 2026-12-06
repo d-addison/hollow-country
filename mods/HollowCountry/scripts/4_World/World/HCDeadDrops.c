@@ -149,7 +149,7 @@ class HCDeadDrops : HCModule
     {
         m_TickPhase = 0;
         bool replaceable = row.Cache.Phase == 0 && row.Deposits == 0 && !row.Quarantined && row.SurvivorDeposits.Count() == 0;
-        if (replaceable && row.SiteRefusals < 3) { row.SiteRefusals++; m_Dirty = true; }
+        if (replaceable && row.SiteRefusals < 3) { row.SiteRefusals++; m_Dirty = true; m_Unsaved = true; }
         string refusalLine = "[HC DeadDrops] site_refused id=" + row.Id + " reason=" + reason;
         refusalLine += " refusals=" + row.SiteRefusals.ToString() + "/3";
         if (queryCount >= 0) { refusalLine += " count=" + queryCount.ToString(); }
@@ -161,7 +161,7 @@ class HCDeadDrops : HCModule
             int candidateIndex = m_DrawOrder[m_State.DrawCursor] % 256;
             m_State.DrawCursor++;
             examined++;
-            m_Dirty = true;
+            m_Dirty = true; m_Unsaved = true;
             HCDeadDropCandidate candidate = s_Pool.Candidates[candidateIndex];
             bool used = false;
             for (int usedIndex = 0; usedIndex < Count() && usedIndex < 10; usedIndex++)
@@ -195,6 +195,13 @@ class HCDeadDrops : HCModule
     protected string m_Fault;
     protected ref HCOperationalStatus m_Operational = new HCOperationalStatus;
     protected bool m_Dirty;
+    // Writer rewrites are dirty too; only actual DTO mutations are unsaved.
+    protected bool m_Unsaved;
+    protected int m_RevocationsUnsaved;
+    protected bool m_IndexFaultLogged;
+    protected float m_IndexFaultLast;
+    protected int m_IndexFaultSuppressed;
+    protected ref map<int, bool> m_ProvenanceReconciled = new map<int, bool>;
     protected int m_Next;
     protected ref HCWorkBudget m_WorkBudget = new HCWorkBudget;
     protected ref HCUnitBudget m_Units = new HCUnitBudget;
@@ -331,6 +338,8 @@ class HCDeadDrops : HCModule
             return false;
         }
         m_Dirty = false;
+        m_Unsaved = false;
+        m_RevocationsUnsaved = 0;
         if (m_SaveJob)
         {
             m_SaveJob.HCDirty = false;
@@ -355,6 +364,11 @@ class HCDeadDrops : HCModule
             HCSaveFailed();
         }
         if (result == HCSaveJob.STEP_DONE && m_Dirty) { return HCSaveJob.STEP_MORE; }
+        if (result == HCSaveJob.STEP_DONE)
+        {
+            m_Unsaved = false;
+            m_RevocationsUnsaved = 0;
+        }
         if (result == HCSaveJob.STEP_DONE && m_Retrying)
         {
             m_Fault = "";
@@ -399,29 +413,6 @@ class HCDeadDrops : HCModule
         return true;
     }
 
-    // Legacy provenance writer, retained for compatibility only. V2Visit now
-    // refuses remote hops; never infer a new deposit from abstract progress.
-    static bool RecordHouseDeposit(EntityAI destination, string itemId)
-    {
-        HCDeadDrops module = Get();
-        if (!module) return true;
-        HCDeadDropRow deposit;
-        for (int depositIndex = 0; depositIndex < module.Count(); depositIndex++)
-        {
-            if (module.Cache(depositIndex) != destination) continue;
-            deposit = module.m_State.Rows[depositIndex];
-            break;
-        }
-        if (!deposit) { return true; }
-        if (itemId == "" || deposit.SurvivorDeposits.Count() >= 32) return false;
-        if (deposit.SurvivorDeposits.Find(itemId) < 0)
-        {
-            deposit.SurvivorDeposits.Insert(itemId);
-            module.m_Dirty = true;
-        }
-        return module.SaveChanged();
-    }
-
     // Any cargo removal revokes provenance before a player can put it back.
     static void CargoRemoved(EntityAI container, EntityAI item)
     {
@@ -432,7 +423,7 @@ class HCDeadDrops : HCModule
         {
             if (removalIndex >= module.m_Caches.Count())
             {
-                Print("[HC DeadDrops] provenance_revoked reason=index_invalid");
+                module.HCIndexFault();
                 return;
             }
             HCDeadDropRow removed = module.m_State.Rows[removalIndex];
@@ -440,11 +431,70 @@ class HCDeadDrops : HCModule
             int recordedIndex = module.m_State.Rows[removalIndex].SurvivorDeposits.Find(itemId);
             if (recordedIndex < 0) return;
             module.m_State.Rows[removalIndex].SurvivorDeposits.Remove(recordedIndex);
-            module.m_Dirty = true;
-            if (module.m_Ready) { module.SaveChanged(); }
-            else { Print("[HC DeadDrops] provenance_revoked reason=store_faulted persist=pending"); }
+            module.m_Dirty = true; module.m_Unsaved = true;
+            bool revokeSaved = false;
+            if (module.m_Ready) { revokeSaved = module.SaveChanged(); }
+            if (revokeSaved) { return; }
+            module.m_RevocationsUnsaved++;
+            if (!module.m_Ready)
+            {
+                Print("[HC DeadDrops] provenance_revoked reason=store_faulted persist=pending");
+            }
             return;
         }
+    }
+
+    protected void HCIndexFault()
+    {
+        float now = GetGame().GetTickTime();
+        if (m_IndexFaultLogged && now - m_IndexFaultLast < 600)
+        {
+            m_IndexFaultSuppressed++;
+            return;
+        }
+        Print("[HC DeadDrops] provenance_revoked reason=index_invalid suppressed=" + m_IndexFaultSuppressed.ToString());
+        m_IndexFaultLogged = true;
+        m_IndexFaultLast = now;
+        m_IndexFaultSuppressed = 0;
+    }
+
+    protected void HCReconcileProvenance(int index)
+    {
+        if (m_Fault != "" || !m_Ready || !m_State || m_ProvenanceReconciled.Contains(index)) { return; }
+        EntityAI container = m_Caches[index].Handle;
+        if (!container) { return; }
+        HCDeadDropRow row = m_State.Rows[index];
+        GameInventory inventory = container.GetInventory();
+        if (!inventory) { return; }
+        CargoBase cargo = inventory.GetCargo();
+        if (!cargo) { return; }
+        m_ProvenanceReconciled.Set(index, true);
+        int cargoCount = cargo.GetItemCount();
+        if (cargoCount > 64)
+        {
+            Print("[HC DeadDrops] provenance_reconcile_skipped reason=cargo_cap row=" + row.Id);
+            return;
+        }
+        // One bound row per admitted tick; <=64 cargo items and <=32 recorded ids.
+        map<string, bool> present = new map<string, bool>;
+        for (int cargoIndex = 0; cargoIndex < cargoCount && cargoIndex < 64; cargoIndex++)
+        {
+            EntityAI item = cargo.GetItem(cargoIndex);
+            if (!item) { continue; }
+            string itemId = HCSearchSupplyRegistry.PersistentId(item);
+            if (itemId != "") { present.Set(itemId, true); }
+        }
+        int removed = 0;
+        for (int recordedIndex = row.SurvivorDeposits.Count() - 1; recordedIndex >= 0 && recordedIndex < 32; recordedIndex--)
+        {
+            if (present.Contains(row.SurvivorDeposits[recordedIndex])) { continue; }
+            row.SurvivorDeposits.Remove(recordedIndex);
+            removed++;
+        }
+        if (removed == 0) { return; }
+        m_Dirty = true; m_Unsaved = true;
+        m_SaveJob.HCDirty = true;
+        Print("[HC DeadDrops] provenance_pruned row=" + row.Id + " removed=" + removed.ToString());
     }
 
     void Spot(string id, vector position, int day)
@@ -454,7 +504,7 @@ class HCDeadDrops : HCModule
         row.Cache.Position = position;
         row.NextDay = day;
         m_State.Rows.Insert(row);
-        m_Dirty = true;
+        m_Dirty = true; m_Unsaved = true;
     }
 
     override void OnStart(HCSettings settings)
@@ -474,7 +524,7 @@ class HCDeadDrops : HCModule
             {
                 m_State.WorldName = HCWorldProfile.WorldName();
                 m_State.Seed = Math.RandomInt(1, 2147483647);
-                m_Dirty = true;
+                m_Dirty = true; m_Unsaved = true;
             }
             if (m_State.WorldName != HCWorldProfile.WorldName()) { m_Refusal = "dead_drop_world_mismatch"; return; }
         }
@@ -502,7 +552,7 @@ class HCDeadDrops : HCModule
                     if (legacyCandidate == "balota" || legacyCandidate == "pavlovo" || legacyCandidate == "zeleno" || legacyCandidate == "vybor" || legacyCandidate == "stary" || legacyCandidate == "gorka" || legacyCandidate == "severo" || legacyCandidate == "berezino")
                     {
                         row.Candidate = legacyCandidate;
-                        m_Dirty = true;
+                        m_Dirty = true; m_Unsaved = true;
                     }
                 }
             }
@@ -649,7 +699,7 @@ class HCDeadDrops : HCModule
                 row.Cache.Position = spot;
                 row.Cache.Phase = 1;
                 m_HCIntentThisBoot.Set(index, true);
-                m_Dirty = true;
+                m_Dirty = true; m_Unsaved = true;
                 m_SaveJob.HCDirty = true;
                 m_SaveJob.HCUrgent = true;
             }
@@ -671,10 +721,11 @@ class HCDeadDrops : HCModule
             m_Caches[index].Create(row.Cache);
         }
         else { m_Caches[index].LinkCache(row.Cache); }
+        HCReconcileProvenance(index);
         if (Cache(index)) { HCModuleReadiness.HCUse("DeadDrops", "cache_bound"); }
         if (row.Cache.Phase != priorPhase || row.Cache.EntityRef != priorRef)
         {
-            m_Dirty = true;
+            m_Dirty = true; m_Unsaved = true;
             m_SaveJob.HCDirty = true;
             m_SaveJob.HCUrgent = true;
         }
@@ -702,14 +753,21 @@ class HCDeadDrops : HCModule
             if (!finalOk)
             {
                 int dirty = 0;
-                if (m_Dirty) { dirty = 1; }
-                Print("[HC Save] job=DeadDrops state=final_attempt result=skipped reason=pending_tmp_unresolved dirty=" + dirty.ToString() + " action=boot_recovery");
+                if (m_Unsaved) { dirty = 1; }
+                string finalLine = "[HC Save] job=DeadDrops state=final_attempt result=skipped reason=pending_tmp_unresolved dirty=" + dirty.ToString() + " action=boot_recovery";
+                if (m_RevocationsUnsaved > 0) { finalLine += " revocations_unsaved=" + m_RevocationsUnsaved.ToString(); }
+                Print(finalLine);
             }
             else
             {
                 finalOk = m_Store.Save(m_State);
                 string finalResult = "failed";
-                if (finalOk) { finalResult = "ok"; }
+                if (finalOk)
+                {
+                    finalResult = "ok";
+                    m_Unsaved = false;
+                    m_RevocationsUnsaved = 0;
+                }
                 Print("[HC Save] job=DeadDrops state=final_attempt result=" + finalResult + " runtime=PENDING");
             }
         }
