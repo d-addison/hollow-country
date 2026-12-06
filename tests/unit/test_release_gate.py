@@ -17,6 +17,56 @@ from tests.unit.test_rpt_config_audit import SAMPLE_LINES
 TARGETS = policy.load_targets()
 
 
+class RequireStoppedTests(unittest.TestCase):
+    def check_states(self, states, *, reason='installation requires stopped server',
+                     refused=None, queries=None, elapsed=None):
+        output = io.StringIO()
+        with patch.object(gate.winproc, 'process_state', side_effect=states) as state, \
+                patch.object(gate.time, 'sleep') as sleep, \
+                patch.object(gate.time, 'monotonic', side_effect=elapsed, return_value=0), \
+                contextlib.redirect_stdout(output):
+            if refused is None:
+                gate.require_stopped(reason)
+            else:
+                with self.assertRaises(gate.Refused) as error:
+                    gate.require_stopped(reason)
+                self.assertEqual(str(error.exception), refused)
+        count = len(states) if queries is None else queries
+        self.assertEqual(state.call_args_list,
+                         [call(gate.SERVER_IMAGE, attempts=3, timeout=10)] * count)
+        self.assertEqual(sleep.call_args_list, [call(3)] * (count - 1))
+        self.assertEqual(output.getvalue().splitlines(),
+                         [f'release_gate: process state unknown, retry {k}/5'
+                          for k in range(1, count)])
+
+    def test_unknown_then_gone_passes(self):
+        self.check_states(['unknown', 'gone'])
+
+    def test_unknown_exhaustion_refuses_with_suffix(self):
+        self.check_states(['unknown'] * 5, refused=
+                          'installation requires stopped server (process state unknown after 5 checks)')
+
+    def test_unknown_then_running_refuses(self):
+        self.check_states(['unknown', 'running'], refused='installation requires stopped server')
+
+    def test_running_refuses_without_retry(self):
+        self.check_states(['running', 'gone'], queries=1,
+                          refused='installation requires stopped server')
+
+    def test_gone_passes_without_retry(self):
+        self.check_states(['gone', 'running'], queries=1)
+
+    def test_interop_error_counts_as_unknown(self):
+        self.check_states([gate.winproc.InteropError('synthetic'), 'gone'])
+        self.check_states([gate.winproc.InteropError('synthetic')] * 5,
+                          reason='boot requires stopped server', refused=
+                          'boot requires stopped server (process state unknown after 5 checks)')
+
+    def test_slow_queries_stop_before_exceeding_time_budget(self):
+        self.check_states(['unknown'] * 5, queries=2, elapsed=[0, 34, 71], refused=
+                          'installation requires stopped server (process state unknown after 2 checks)')
+
+
 class ReleaseGateTests(unittest.TestCase):
     def setUp(self):
         # Synthetic policy measurements; production category 15 is unmeasured.
@@ -507,6 +557,7 @@ class ReleaseGateTests(unittest.TestCase):
     def test_unknown_server_refuses_before_install(self):
         steps = gate.NativeSteps(self.args())
         with patch.object(gate.winproc, 'process_state', return_value='unknown'), \
+                patch.object(gate.time, 'sleep'), \
                 patch.object(gate.winproc, 'run') as native:
             with self.assertRaises(gate.Refused):
                 steps.install(Path('bundle'))

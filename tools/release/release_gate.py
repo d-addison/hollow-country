@@ -96,6 +96,28 @@ def emit(text):
             print(safe, flush=True)
 
 
+def require_stopped(reason):
+    """Retry unknown state, reserving enough time for each bounded interop query."""
+    checks = 5
+    retry_seconds = 3
+    # winproc's three 10-second attempts include two default 2-second delays.
+    query_seconds = 3 * 10 + 2 * 2
+    deadline = time.monotonic() + 85  # Leave headroom below the 90-second bound.
+    for check in range(1, checks + 1):
+        try:
+            state = winproc.process_state(SERVER_IMAGE, attempts=3, timeout=10)
+        except winproc.InteropError:
+            state = 'unknown'
+        if state == 'gone':
+            return
+        if state != 'unknown':
+            raise Refused(reason)
+        if check == checks or time.monotonic() + retry_seconds + query_seconds >= deadline:
+            raise Refused(reason + f' (process state unknown after {check} checks)')
+        emit(f'release_gate: process state unknown, retry {check}/{checks}')
+        time.sleep(retry_seconds)
+
+
 def command(argv, timeout):
     result = subprocess.run([str(x) for x in argv], capture_output=True, text=True, timeout=timeout)
     emit(result.stdout)
@@ -640,8 +662,7 @@ class NativeSteps:
             raise Refused('bundle was not built with strict generated-artefact digests (local test waivers)')
 
     def install(self, bundle, rebase_stock=None):
-        if winproc.process_state(SERVER_IMAGE) != 'gone':
-            raise Refused('installation requires stopped server')
+        require_stopped('installation requires stopped server')
         # Same installer flow as friendcycle, through bounded shared interop.
         windows = friendcycle.windows_path(bundle)
         rebase = ''
@@ -661,8 +682,7 @@ class NativeSteps:
 
     def boot(self, bundle, minutes, *, startup_only=False):
         before = set(self.args.profiles.glob('*.RPT'))
-        if winproc.process_state(SERVER_IMAGE) != 'gone':
-            raise Refused('boot requires stopped server')
+        require_stopped('boot requires stopped server')
         # Record ownership before launch: an interop failure may hide a successful start.
         self.started = True
         try:
@@ -692,8 +712,7 @@ class NativeSteps:
         stall, lost process or a boot that never enables player connect still refuses.
         The candidate boots after the upgrade keep the full readiness and error bar."""
         before = set(self.args.profiles.glob('*.RPT'))
-        if winproc.process_state(SERVER_IMAGE) != 'gone':
-            raise Refused('boot requires stopped server')
+        require_stopped('boot requires stopped server')
         self.started = True
         output = io.StringIO()
         try:
@@ -791,8 +810,7 @@ class NativeSteps:
         bundle's installer then writes its own config. A partial move is rolled back.
         """
         from tools.testing.soak_campaign import Stager, default_linux
-        if winproc.process_state(SERVER_IMAGE) != 'gone':
-            raise Refused('upgrade world baseline move refused')
+        require_stopped('upgrade world baseline move refused')
         mission = Stager(default_linux(self.args.server_root), None).mission_dir()
         world = mission / 'storage_1'
         profiles = getattr(self.args, 'profiles', None)
@@ -842,8 +860,7 @@ class NativeSteps:
         if source is None:
             return
         source = Path(source)
-        if winproc.process_state(SERVER_IMAGE) != 'gone':
-            raise Refused('upgrade mission baseline refused')
+        require_stopped('upgrade mission baseline refused')
         mission = Stager(default_linux(self.args.server_root), None).mission_dir()
         if (not source.is_dir() or source.is_symlink()
                 or any(p.name.startswith(('storage_', 'hollow-country')) for p in source.iterdir())):
