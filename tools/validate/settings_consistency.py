@@ -259,6 +259,101 @@ def check_seasons(rows):
     return errors
 
 
+def check_season_atmosphere(data=None, worlds=None):
+    """Validate the mission layer against the reviewed native/HC bands."""
+    if data is None:
+        data = json.loads((ROOT / 'mission/hollow-country/seasons/atmosphere.json').read_text())
+    if worlds is None:
+        worlds = json.loads((ROOT / 'mission/hollow-country/seasons/world-profiles.json').read_text())
+    errors = []
+    phase_bands = {
+        'VolDistanceScale': (.5, 1.5), 'WindScale': (.5, 1.5), 'CloudCeiling': (.35, 1),
+        'NightCloud': (.25, .55), 'NightWind': (2, 4), 'StormDensity': (.1, 1),
+        'StormThreshold': (.85, .98), 'StormTimeout': (20, 120), 'MorningBiasLift': (0, 40),
+    }
+    event_bands = {
+        'Cloud': (.25, .98), 'Rain': (0, .9), 'Wind': (2, 16), 'Snow': (0, .85),
+        'Fog': (.005, .35), 'VolDistance': (.001, .05), 'HeightDensity': (.8, 1),
+        'HeightBias': (50, 90), 'Storm': (.1, 1),
+    }
+    phase_keys = {'Phase', *phase_bands}
+    event_keys = {'Phase', 'Id', 'Weight', 'FogDayOnly', 'Heavy', 'StartSlotMin',
+                  'StartSlotMax', 'PeakSlots', 'RampSlots', 'PulsePeriod', 'PulseOn', *event_bands}
+    optional_phase = {'NightCloud', 'NightWind', 'StormDensity', 'StormThreshold', 'StormTimeout'}
+
+    def number(value):
+        return type(value) in (int, float) and float('-inf') < value < float('inf')
+
+    def band(row, key, limits, optional):
+        value = row.get(key)
+        return number(value) and ((optional and value == -1) or limits[0] <= value <= limits[1])
+
+    if not isinstance(data, dict) or data.keys() != {'SchemaVersion', 'Phases', 'Events'} or data.get('SchemaVersion') != 1:
+        return ['season atmosphere schema invalid']
+    phases, events = data['Phases'], data['Events']
+    if not isinstance(phases, list) or not isinstance(events, list) or len(phases) != 4 or len(events) > 24:
+        return ['season atmosphere arrays invalid']
+    seen = set()
+    for row in phases:
+        if not isinstance(row, dict) or row.keys() != phase_keys:
+            errors.append('season atmosphere phase fields missing'); continue
+        phase = row['Phase']
+        if type(phase) is not int or phase not in range(4) or phase in seen:
+            errors.append('season atmosphere phase invalid'); continue
+        seen.add(phase)
+        for key, limits in phase_bands.items():
+            if not band(row, key, limits, key in optional_phase):
+                errors.append(f'season atmosphere phase={phase} {key} out of band')
+        floor = {2: .75, 3: .80}.get(phase, .35)
+        if number(row['CloudCeiling']) and row['CloudCeiling'] < floor:
+            errors.append(f'season atmosphere phase={phase} cloud ceiling below floor')
+    weights = {}
+    identifiers = set()
+    for row in events:
+        if not isinstance(row, dict) or row.keys() != event_keys:
+            errors.append('season atmosphere event fields missing'); continue
+        phase = row['Phase']
+        int_keys = ('Phase', 'Weight', 'StartSlotMin', 'StartSlotMax', 'PeakSlots', 'RampSlots', 'PulsePeriod', 'PulseOn')
+        if any(type(row[k]) is not int for k in int_keys) or phase not in range(4):
+            errors.append('season atmosphere event integer invalid'); continue
+        if type(row['Heavy']) is not bool or type(row['FogDayOnly']) is not bool:
+            errors.append('season atmosphere event flags invalid'); continue
+        identifier = row['Id']
+        if not isinstance(identifier, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,47}', identifier) or identifier in identifiers:
+            errors.append('season atmosphere event id invalid')
+        else:
+            identifiers.add(identifier)
+        if not 0 <= row['Weight'] <= 100:
+            errors.append('season atmosphere event weight invalid')
+        bucket = phase, row['FogDayOnly']
+        weights[bucket] = weights.get(bucket, 0) + row['Weight']
+        if not (20 <= row['StartSlotMin'] <= row['StartSlotMax'] and 1 <= row['PeakSlots'] <= 32 and
+                1 <= row['RampSlots'] <= 4 and row['StartSlotMax'] + row['PeakSlots'] + 2 * row['RampSlots'] <= 80):
+            errors.append('season atmosphere event slot window invalid')
+        if not ((row['PulsePeriod'] == row['PulseOn'] == 0) or
+                (2 <= row['PulsePeriod'] <= 8 and 1 <= row['PulseOn'] < row['PulsePeriod'])):
+            errors.append('season atmosphere event pulse invalid')
+        for key, limits in event_bands.items():
+            if not band(row, key, limits, True):
+                errors.append(f'season atmosphere event={identifier} {key} out of band')
+        if row['Snow'] != -1 and phase != 3:
+            errors.append('season atmosphere snow outside winter')
+        if not row['Heavy']:
+            if number(row['Fog']) and row['Fog'] > .30 or number(row['VolDistance']) and row['VolDistance'] > .018:
+                errors.append('season atmosphere non-heavy fog out of band')
+            if number(row['HeightDensity']) and row['HeightDensity'] != -1 and row['HeightDensity'] < .9:
+                errors.append('season atmosphere non-heavy height out of band')
+    if any(weight > 100 for weight in weights.values()):
+        errors.append('season atmosphere weight sum exceeds 100')
+    if not isinstance(worlds, dict) or worlds.get('SchemaVersion') != 1 or not isinstance(worlds.get('Worlds'), list):
+        errors.append('season atmosphere world schema invalid')
+    else:
+        for row in worlds['Worlds']:
+            if not isinstance(row, dict) or row.get('Atmos', '') not in ('', 'full', 'observe', 'none'):
+                errors.append('season atmosphere world Atmos invalid')
+    return errors
+
+
 def check_actor_settings(rows):
     """Optional actor profiles: defaults, missing-field guards and bounded bindings."""
     owners = {
@@ -511,6 +606,7 @@ def check_consistency(*, registry=None, shipped=None, native=None, perf_native=N
     if errors: return errors
     errors.extend(check_season_leaves([r for r in rows if r['key'].startswith('SeasonLeaves.')]))
     errors.extend(check_seasons([r for r in rows if r['key'].startswith('Seasons.')]))
+    errors.extend(check_season_atmosphere())
     hearth_rows = [r for r in rows if r['key'].startswith('HearthFires.')]
     errors.extend(check_hearth(hearth_rows, HEARTH_NATIVE.read_text(), HEARTH_REGISTRY.read_text()))
     sites_rows = [r for r in rows if r['key'].startswith('Sites.')]

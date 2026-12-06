@@ -26,6 +26,8 @@ class HCSeasonDirectorConfig
     int HolidayMaxTrees = 6;
     int HolidayGiftsPerTree = 2;
     int HolidaySleighHours = 4;
+    bool AtmosphereProfiles = true;
+    bool AtmosphereHeavyEvents = false;
     protected static ref HCSeasonDirectorConfig s_Config;
     protected static bool s_WorldLoaded;
     protected static ref HCSeasonWorldProfile s_World;
@@ -82,6 +84,8 @@ class HCSeasonDirectorConfig
         if (HCJsonFields.Has(image, "HolidayMaxTrees") && HCOperatorSettingsRegistry.HCValid("Seasons.HolidayMaxTrees", decoded.HolidayMaxTrees)) { HolidayMaxTrees = decoded.HolidayMaxTrees; }
         if (HCJsonFields.Has(image, "HolidayGiftsPerTree") && HCOperatorSettingsRegistry.HCValid("Seasons.HolidayGiftsPerTree", decoded.HolidayGiftsPerTree)) { HolidayGiftsPerTree = decoded.HolidayGiftsPerTree; }
         if (HCJsonFields.Has(image, "HolidaySleighHours") && HCOperatorSettingsRegistry.HCValid("Seasons.HolidaySleighHours", decoded.HolidaySleighHours)) { HolidaySleighHours = decoded.HolidaySleighHours; }
+        if (HCJsonFields.Has(image, "AtmosphereProfiles") && HCOperatorSettingsRegistry.HCValid("Seasons.AtmosphereProfiles", decoded.AtmosphereProfiles)) { AtmosphereProfiles = decoded.AtmosphereProfiles; }
+        if (HCJsonFields.Has(image, "AtmosphereHeavyEvents") && HCOperatorSettingsRegistry.HCValid("Seasons.AtmosphereHeavyEvents", decoded.AtmosphereHeavyEvents)) { AtmosphereHeavyEvents = decoded.AtmosphereHeavyEvents; }
         SpringStartMMDD = HCMMDD(SpringStartMMDD, 301);
         SummerStartMMDD = HCMMDD(SummerStartMMDD, 601);
         AutumnStartMMDD = HCMMDD(AutumnStartMMDD, 901);
@@ -125,6 +129,7 @@ class HCSeasonDirectorConfig
         }
         if (matches == 0) { Print("[HC Seasons] world_profile_missing world=" + world); return null; }
         if (matches != 1 || !selected.HCValid()) { Print("[HC Seasons] season_world_profile_invalid"); return null; }
+        if (selected.Atmos == "") { selected.Atmos = "none"; Print("[HC Seasons] season_atmos_world_off"); }
         s_World = selected;
         return s_World;
     }
@@ -134,12 +139,14 @@ class HCSeasonWorldProfile
 {
     string WorldName;
     string Snow;
+    string Atmos;
     bool Cold;
     ref array<float> MinC;
     ref array<float> MaxC;
 
     bool HCValid()
     {
+        if (Atmos != "" && Atmos != "full" && Atmos != "observe" && Atmos != "none") { return false; }
         if (Snow != "full" && Snow != "observe" && Snow != "none") { return false; }
         if (!MinC || !MaxC) { return false; }
         if (!Cold && MinC.Count() == 0 && MaxC.Count() == 0) { return true; }
@@ -202,5 +209,7 @@ modded class HCOperatorSettingsRegistry
         HCAdd("Seasons.HolidayMaxTrees", "int", 6, 0, 12, "HCSeasonDirectorConfig");
         HCAdd("Seasons.HolidayGiftsPerTree", "int", 2, 0, 4, "HCSeasonDirectorConfig");
         HCAdd("Seasons.HolidaySleighHours", "int", 4, 1, 24, "HCSeasonDirectorConfig");
+        HCAdd("Seasons.AtmosphereProfiles", "bool", 1, 0, 1, "HCSeasonDirectorConfig");
+        HCAdd("Seasons.AtmosphereHeavyEvents", "bool", 0, 0, 1, "HCSeasonDirectorConfig");
     }
 }

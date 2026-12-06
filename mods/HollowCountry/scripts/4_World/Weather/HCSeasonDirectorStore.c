@@ -76,6 +76,7 @@ class HCSeasonDirectorStore
     protected bool HCCopyAside(string source, string destination)
     {
         // Copy once at boot; retain the source until a new staged image commits.
+        if (FileExist(destination)) { Print("[HC Seasons] season_director_aside_kept"); return true; }
         if (CopyFile(source, destination)) { return true; }
         m_SaveAllowed = false;
         Print("[HC Seasons] season_director_copy_failed");
@@ -93,11 +94,17 @@ class HCSeasonDirectorStore
         if (!FileExist("$profile:HollowCountry") && !MakeDirectory("$profile:HollowCountry"))
         {
             m_SaveAllowed = false;
-            Print("[HC Seasons] season_director_copy_failed");
+            Print("[HC Seasons] season_director_dir_failed");
         }
         if (FileExist(PATH))
         {
-            valid = HCGroupIO.Read(PATH, 2048, image) && JsonFileLoader<HCSeasonDirectorState>.LoadData(image, loaded, error);
+            bool admitted = HCGroupIO.Read(PATH, 2048, image);
+            if (!admitted)
+            {
+                m_SaveAllowed = false;
+                Print("[HC Seasons] season_director_read_refused");
+            }
+            valid = admitted && JsonFileLoader<HCSeasonDirectorState>.LoadData(image, loaded, error);
             if (valid) { valid = HCValid(loaded, image); }
             if (loaded && loaded.Version > 1)
             {
@@ -111,9 +118,9 @@ class HCSeasonDirectorStore
                 Print("[HC Seasons] world_data_mismatch");
                 valid = false;
             }
-            else if (!valid) { Print("[HC Seasons] season_director_state_invalid"); }
+            else if (admitted && !valid) { Print("[HC Seasons] season_director_state_invalid"); }
             if (valid) { m_State = loaded; m_LoadState = "loaded"; }
-            else { HCCopyAside(PATH, aside); m_LoadState = "recovered"; }
+            else if (admitted) { HCCopyAside(PATH, aside); m_LoadState = "recovered"; }
         }
         // Primary wins: a director decision is re-derived, never replayed from a torn intent.
         string temporary = PATH + ".tmp";

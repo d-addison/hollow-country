@@ -44,5 +44,28 @@ class SettingsSizeRuleTests(unittest.TestCase):
             self.assertIn(source, covered)
 
 
+class SeasonAtmosphereTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((sc.ROOT / 'mission/hollow-country/seasons/atmosphere.json').read_text())
+        self.worlds = json.loads((sc.ROOT / 'mission/hollow-country/seasons/world-profiles.json').read_text())
+
+    def test_valid_atmosphere_and_27_scoped_settings(self):
+        self.assertEqual([], sc.check_season_atmosphere(self.data, self.worlds))
+        rows = sc.load_registry(include_scoped=True)
+        seasons = [r for r in rows if r['key'].startswith('Seasons.')]
+        self.assertEqual(27, len(seasons))
+        self.assertEqual([], sc.check_seasons(seasons))
+
+    def test_out_of_band_phase_is_refused(self):
+        self.data['Phases'][0]['WindScale'] = 1.51
+        self.assertIn('season atmosphere phase=0 WindScale out of band',
+                      sc.check_season_atmosphere(self.data, self.worlds))
+
+    def test_unknown_world_atmos_is_refused(self):
+        self.worlds['Worlds'][0]['Atmos'] = 'unknown'
+        self.assertIn('season atmosphere world Atmos invalid',
+                      sc.check_season_atmosphere(self.data, self.worlds))
+
+
 if __name__ == '__main__':
     unittest.main()

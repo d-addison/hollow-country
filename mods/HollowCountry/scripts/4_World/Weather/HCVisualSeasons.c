@@ -91,6 +91,15 @@ class HCVisualSeasons
         m_Running = true;
         m_Director = new HCSeasonDirector;
         m_Director.HCStart(this, m_Config.EnableVisualSeasons);
+        HCSeasonDirectorConfig directorConfig = HCSeasonDirectorConfig.HCGet();
+        if (!m_ClockStarted && directorConfig.Enabled && (directorConfig.PinPhase >= 0 || directorConfig.Mode == 1))
+        {
+            string mode = "calendar";
+            if (directorConfig.PinPhase >= 0) { mode = "pin"; }
+            string reason = "store_unhealthy";
+            if (m_Store.HCHealthy()) { reason = "clock_start_failed"; }
+            Print("[HC Seasons] uptime_store=unhealthy reason=" + reason + " mode=" + mode);
+        }
         return true;
     }
 

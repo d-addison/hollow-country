@@ -7,6 +7,7 @@ class HCSeasonDirector
     protected ref HCSeasonDirectorConfig m_Config;
     protected float m_NextResolve;
     protected bool m_DateReported;
+    protected HCVisualSeasons m_Owner;
     protected bool m_Resolved;
     protected bool m_UsedResolve;
     protected bool m_UsedCover;
@@ -38,14 +39,12 @@ class HCSeasonDirector
 
     void HCStart(HCVisualSeasons owner, bool enabled)
     {
-        HCModuleReadiness.HCRegisterUse("WeatherDays", "season_resolved");
-        HCModuleReadiness.HCRegisterUse("WeatherDays", "cover_slot");
+        m_Owner = owner;
         m_Config = HCSeasonDirectorConfig.HCGet();
         HCSeasonWorldProfile world = HCSeasonDirectorConfig.HCWorld();
         m_Store = new HCSeasonDirectorStore;
         m_Store.HCOpen();
         HCResolve(owner, enabled);
-        m_Resolved = false;
         HCSeasonDirectorState initial = m_Store.HCState();
         if (!enabled || !m_Config.Enabled || !m_Config.CoverEnabled || !world || world.Snow == "none") { initial.CoverPermille = 0; }
         string mode = "calendar";
@@ -53,13 +52,19 @@ class HCSeasonDirector
         HCSeasonDirectorState state = m_Store.HCState();
         string line = "[HC Seasons] state=" + m_Store.HCLoadState() + " phase=" + HCPhaseName(state.ResolvedPhase);
         line += " source=" + HCSourceName(state.Source) + " mode=" + mode + " holiday=" + state.HolidayActive.ToString();
-        Print("" + line);
+        if (m_Config.Enabled) { Print("" + line); }
     }
 
     int HCPhase()
     {
         if (!m_Store) { return -1; }
-        return m_Store.HCState().ResolvedPhase;
+        HCSeasonDirectorState state = m_Store.HCState();
+        if (state.Source == 0 || state.Source == 4)
+        {
+            if (!m_Owner || !m_Owner.HCValidClock()) { return -1; }
+            return m_Owner.HCPhase();
+        }
+        return state.ResolvedPhase;
     }
     int HCSource()
     {
@@ -89,13 +94,18 @@ class HCSeasonDirector
         int year;
         int month;
         int day;
-        if (m_Config.UseUtcDate) { GetYearMonthDayUTC(year, month, day); }
-        else { GetYearMonthDay(year, month, day); }
-        int mmdd = month * 100 + day;
-        if (year < 1 || year > 9999 || !HCSeasonCalendar.HCValidMMDD(mmdd))
+        int mmdd;
+        // Pin and legacy uptime never depend on a valid civil date.
+        if (enabled && m_Config.Enabled && m_Config.PinPhase < 0 && (m_Config.HolidayEnabled || m_Config.Mode == 1))
         {
-            if (!m_DateReported) { Print("[HC Seasons] season_date_invalid"); m_DateReported = true; }
-            return;
+            if (m_Config.UseUtcDate) { GetYearMonthDayUTC(year, month, day); }
+            else { GetYearMonthDay(year, month, day); }
+            mmdd = month * 100 + day;
+            if (year < 1 || year > 9999 || !HCSeasonCalendar.HCValidMMDD(mmdd))
+            {
+                if (!m_DateReported) { Print("[HC Seasons] season_date_invalid"); m_DateReported = true; }
+                return;
+            }
         }
         HCSeasonDirectorState state = m_Store.HCState();
         int phase = -1;
@@ -129,7 +139,7 @@ class HCSeasonDirector
             string date = year.ToString() + "-" + HCTwoDigits(month) + "-" + HCTwoDigits(day);
             string line = "[HC Seasons] phase=" + HCPhaseName(phase) + " source=" + HCSourceName(source);
             line += " prev=" + previous + " date=" + date;
-            Print("" + line);
+            if (m_Config.Enabled) { Print("" + line); }
             state.LastChangeYmd = year * 10000 + mmdd;
         }
         state.ResolvedPhase = phase;
@@ -152,14 +162,14 @@ class HCSeasonDirector
         if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) { return false; }
         // Persist a bounded game-calendar day key, distinct across months and years.
         int dayKey = (year * 12 + month) * 32 + day;
-        int slot = dayKey * 96 + hour * 4 + minute / 15;
+        int slot = dayKey * 96 + hour * 4 + (int)(minute / 15);
         if (slot == state.LastCoverSlot) { return false; }
         HCSeasonWorldProfile profile = HCSeasonDirectorConfig.HCWorld();
         if (!m_Config.Enabled || !m_Config.CoverEnabled || !profile || profile.Snow == "none")
         {
             state.CoverPermille = 0;
             state.LastCoverSlot = slot;
-            return true;
+            return false;
         }
         Mission mission = GetGame().GetMission();
         Weather weather = GetGame().GetWeather();
@@ -172,7 +182,7 @@ class HCSeasonDirector
         if (!(actual >= 0 && actual <= 1) || !(temperature >= -100 && temperature <= 100)) { return false; }
         float cover = state.CoverPermille + actual * m_Config.CoverGainPerSlot * 1000;
         if (temperature > 0) { cover -= m_Config.CoverMeltPerSlot * 1000 * Math.Min(1, temperature / 5); }
-        state.CoverPermille = Math.Round(Math.Clamp(cover, 0, 1000));
+        state.CoverPermille = (int)Math.Round(Math.Clamp(cover, 0, 1000));
         state.LastCoverSlot = slot;
         return true;
     }
@@ -181,8 +191,8 @@ class HCSeasonDirector
     {
         float now = GetGame().GetTickTime();
         if (now >= m_NextResolve) { HCResolve(owner, enabled); }
-        // Tick-only live evidence. Never count startup resolution as gameplay activity.
-        if (m_Resolved && !m_UsedResolve) { m_UsedResolve = HCModuleReadiness.HCUseGuarded("WeatherDays", "season_resolved", this); }
+        // Consume the startup resolve only from the real module tick.
+        if (m_Config.Enabled && m_Resolved && !m_UsedResolve) { m_UsedResolve = HCModuleReadiness.HCUseGuarded("WeatherDays", "season_resolved", this); }
         if (HCIntegrateCover()) { m_CoverIntegrated = true; }
         if (m_CoverIntegrated && !m_UsedCover) { m_UsedCover = HCModuleReadiness.HCUseGuarded("WeatherDays", "cover_slot", this); }
         m_Store.HCQueueCheckpoint(now, checkpointSeconds);
@@ -190,5 +200,6 @@ class HCSeasonDirector
     void HCStop()
     {
         if (m_Store) { m_Store.HCStop(); }
+        m_Owner = null;
     }
 }
