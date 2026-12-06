@@ -1,4 +1,4 @@
-// Scoped interiors-query.json preference; same script layer as the registry.
+// Legacy interiors-query.json registry hook; all query preferences are retired.
 modded class HCOperatorSettingsRegistry
 {
     protected static bool s_InteriorQueryRegistered;
@@ -7,6 +7,6 @@ modded class HCOperatorSettingsRegistry
         HCInit();
         if (s_InteriorQueryRegistered) { return; }
         s_InteriorQueryRegistered = true;
-        HCAdd("InteriorsQuery.UseSphereLookup", "bool", 1, 0, 1, "HCInteriorQueryConfig");
+        // UseSphereLookup is decode-only in HCInteriorQueryConfig, never registered or applied.
     }
 }

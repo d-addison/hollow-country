@@ -1214,69 +1214,6 @@
    ],
    "class": "diagnostic"
   },
-  "Interiors/resolve_heavy_fallback": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
-  "Interiors/resolve_ray_alt_view": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
-  "Interiors/resolve_ray_alt_view_x": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
-  "Interiors/resolve_ray_alt_view_z": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
-  "Interiors/resolve_ray_alt_fire": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
-  "Interiors/resolve_ray_alt_fire_x": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
-  "Interiors/resolve_ray_alt_fire_z": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
   "Interiors/resolve_query_fallback": {
    "phase": "walk_town",
    "how": [
@@ -1313,15 +1250,6 @@
    ],
    "class": "diagnostic"
   },
-  "Interiors/resolve_ray_hit_alt": {
-   "phase": "walk_town",
-   "how": [
-    "step:walk:site:scav-chernogorsk",
-    "timer:20m",
-    "code:HCInteriorPlacementCursor.c"
-   ],
-   "class": "diagnostic"
-  },
   "Interiors/resolve_startup_deferred": {
    "phase": "walk_town",
    "how": [
@@ -1331,7 +1259,7 @@
    ],
    "class": "diagnostic"
   },
-  "Interiors/resolve_tile_slow": {
+  "Interiors/resolve_touch": {
    "phase": "walk_town",
    "how": [
     "step:walk:site:scav-chernogorsk",
@@ -1340,7 +1268,17 @@
    ],
    "class": "diagnostic"
   },
-  "Interiors/resolve_tiled_routed": {
+  "Interiors/resolve_touch_slow": {
+   "phase": "walk_town",
+   "how": [
+    "step:walk:site:scav-chernogorsk",
+    "timer:20m",
+    "code:HCInteriorPlacementCursor.c"
+   ],
+   "class": "diagnostic",
+   "note": "Slow-touch diagnostic (at least 20 ms); healthy runs may report zero."
+  },
+  "Interiors/resolve_tile_slow": {
    "phase": "walk_town",
    "how": [
     "step:walk:site:scav-chernogorsk",

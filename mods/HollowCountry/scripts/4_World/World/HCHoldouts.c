@@ -983,11 +983,11 @@ class HCHoldouts : HCModule
         return pose;
     }
 
-    // One admitted resolve-cursor step. The house lookup is a native sphere whose cost is the
-    // building's proxy count (soak 176: 15.7 ms in structure_lookup), so it is never made in one
-    // call here: the shared cursor takes rays first, refuses known-heavy classes without a sphere
-    // and waits for the startup pump. False = still resolving, call again next tick; true =
-    // finished, `structure` is the house or null (refused or missing).
+    // One admitted resolve-cursor step: up to three vertical rays, then one separately
+    // admitted 0.75 m touch on a miss. Native query cost follows the building's proxy
+    // count (soak 176: 15.7 ms in structure_lookup); the shared cursor owns admission,
+    // startup waits and one later retry of an unresolved touch. False = still resolving,
+    // call again next tick; true = finished, `structure` is the house or null.
     protected bool HCStructureStep(int index, out Object structure)
     {
         structure = null;
