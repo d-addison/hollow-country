@@ -188,7 +188,7 @@ class HCWorldLimits
 
     static bool Position(vector pos)
     {
-        return pos[0] >= 0 && pos[0] <= 15360 && pos[1] >= -100 && pos[1] <= 2000 && pos[2] >= 0 && pos[2] <= 15360;
+        return HCWorldProfile.InBounds(pos);
     }
 
 }
@@ -216,6 +216,21 @@ class HCWorldMeta
     int Epoch;
     int LastTick;
     string BuildId;
+}
+
+// Mission input is separate from saved places: a missing/truncated position is refused.
+class HCWorldMissionPlace
+{
+    string Id;
+    string Name;
+    ref array<float> Position;
+}
+
+class HCWorldMissionPlaces
+{
+    int Version;
+    string WorldName;
+    ref array<ref HCWorldMissionPlace> Places;
 }
 
 class HCWorldPlace
@@ -929,6 +944,74 @@ class HCWorldData
         return data.Places.Count() > 0 && data.Escalation.Day >= 0;
     }
 
+    protected static bool s_PlacesLoaded;
+    protected static string s_PlacesFault;
+    protected static ref HCWorldData s_MissionPlaces;
+
+    static string HCPlacesFault()
+    {
+        if (!HCWorldProfile.IsLegacy()) { HCLoadPlaces(); }
+        return s_PlacesFault;
+    }
+
+    // Fresh has gameplay callers. Cache both success and refusal for the process;
+    // only the first non-legacy call can touch the mission file.
+    protected static void HCLoadPlaces()
+    {
+        if (s_PlacesLoaded) { return; }
+        s_PlacesLoaded = true;
+        s_MissionPlaces = new HCWorldData;
+        string path = HCWorldProfile.MissionData("world/places.json");
+        s_PlacesFault = "world_data_missing";
+        if (path != "" && FileExist(path))
+        {
+            s_PlacesFault = "world_data_invalid";
+            string image;
+            string error;
+            HCWorldMissionPlaces loaded;
+            bool whole = HCGroupIO.HCLooksWholeObject(path, 65536);
+            if (whole && HCGroupIO.Read(path, 65536, image) && JsonFileLoader<HCWorldMissionPlaces>.LoadData(image, loaded, error) && loaded)
+            {
+                if (loaded.Version == 1 && loaded.Places && loaded.WorldName != "")
+                {
+                    s_PlacesFault = "world_data_mismatch";
+                    if (loaded.WorldName == HCWorldProfile.WorldName())
+                    {
+                        s_PlacesFault = "";
+                        int skipped = 0;
+                        int extras = Math.Max(0, loaded.Places.Count() - 64);
+                        for (int placeIndex = 0; placeIndex < loaded.Places.Count() && placeIndex < 64; placeIndex++)
+                        {
+                            HCWorldMissionPlace row = loaded.Places[placeIndex];
+                            if (!row || !row.Position || row.Position.Count() != 3) { skipped++; continue; }
+                            vector point;
+                            point[0] = row.Position[0]; point[1] = row.Position[1]; point[2] = row.Position[2];
+                            int before = s_MissionPlaces.Places.Count();
+                            Town(s_MissionPlaces, row.Id, row.Name, point);
+                            if (s_MissionPlaces.Places.Count() == before) { skipped++; }
+                        }
+                        if (skipped > 0 || extras > 0)
+                        {
+                            Print("[HC World] places skipped=" + skipped.ToString() + " extra=" + extras.ToString() + " file=world/places.json");
+                        }
+                    }
+                }
+            }
+        }
+        string reason = s_PlacesFault;
+        if (reason == "") { reason = "loaded"; }
+        Print("[HC World] world_data reason=" + reason + " file=world/places.json");
+    }
+
+    protected static void HCAppendMissionPlaces(HCWorldData data)
+    {
+        HCLoadPlaces();
+        foreach (HCWorldPlace place : s_MissionPlaces.Places)
+        {
+            Town(data, place.Id, place.Name, place.Position);
+        }
+    }
+
     static void Town(HCWorldData data, string id, string name, vector position)
     {
         if (data.Place(id)) { return; }
@@ -950,6 +1033,7 @@ class HCWorldData
     static void ExtendPlaces(HCWorldData data)
     {
         if (!data || !data.Places) { return; }
+        if (!HCWorldProfile.IsLegacy()) { HCAppendMissionPlaces(data); return; }
         Town(data, "komarovo", "Komarovo", "3588.9 0 2191.5");
         Town(data, "mogilevka", "Mogilevka", "7562.9 0 5149.57");
         Town(data, "nadezhdino", "Nadezhdino", "5853.87 0 4722.04");
@@ -976,6 +1060,12 @@ class HCWorldData
         fresh.Meta.Epoch = now;
         fresh.Meta.LastTick = now;
         fresh.Meta.BuildId = HCBuildIdentity.Canonical();
+        if (!HCWorldProfile.IsLegacy())
+        {
+            HCAppendMissionPlaces(fresh);
+            HCWorldFactionCatalog.Populate(fresh);
+            return fresh;
+        }
         // Own approximate Chernarus town centres, not spawn/geometry evidence.
         Town(fresh, "chernogorsk", "Chernogorsk", "6700 0 2600");
         Town(fresh, "elektrozavodsk", "Elektrozavodsk", "10400 0 2200");

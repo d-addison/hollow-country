@@ -88,6 +88,7 @@ class HCShelterRemnant
 {
     int MovedUtc;
     bool Counted;
+    ref HCPathgraphRefresh RemovedRegion = new HCPathgraphRefresh;
     ref array<Object> Props = new array<Object>;
 }
 
@@ -103,6 +104,7 @@ class HCShelterModule : HCModule
     protected int m_RemnantSlot;
     protected int m_RemnantPropLiveCursor;
     protected bool m_RemnantMode;
+    protected bool m_RemnantPublishing;
     protected bool m_MovesReported;
     protected ref HCShelterEntry m_RemnantEntry;
     protected ref map<string, bool> m_RemnantMissingClasses = new map<string, bool>;
@@ -176,6 +178,7 @@ class HCShelterModule : HCModule
 
     protected void HCQueuePathgraph(HCPathgraphRefresh region)
     {
+        if (HCServer.HCMissionFinishing()) { HCServer.HCTeardownPathgraphSkipped++; return; }
         m_PathgraphMarked += region.Marked;
         m_PathgraphSkipped += region.SkippedNoGeom;
         if (!region.HasBounds) { return; }
@@ -325,6 +328,12 @@ class HCShelterModule : HCModule
     // pending native acceptance alone never blocks the admitted scene queue.
     override HCOperationalStatus HCGetOperationalStatus()
     {
+        string worldGate = HCShelterCatalog.HCWorldGateReason();
+        if (m_Started && worldGate != "")
+        {
+            m_Operational.HCPublish("refused", worldGate);
+            return m_Operational;
+        }
         string fault = "";
         if (m_Started && m_Placed < 1) { fault = "no_shelter_placed"; }
         if (m_Started && m_RegionalFailed > 0) { fault = "regional_scene_placement_failed"; }
@@ -357,6 +366,7 @@ class HCShelterModule : HCModule
     override void OnAllModulesStarted()
     {
         if (!m_Started || m_PlacementStarted) { return; }
+        if (!HCWorldProfile.IsLegacy()) { HCStartPlacements(); return; }
         // HCServer calls this after every OnStart and before readiness capture.
         // Wait for the authoritative world load before resolving the marker or picks.
         HCWorldModule world = HCWorldModule.Get();
@@ -385,9 +395,7 @@ class HCShelterModule : HCModule
         // Publish the once-per-lifecycle latch before any catalog/layout work.
         if (m_PlacementStarted) { return; }
         m_PlacementStarted = true;
-        string worldName = GetGame().GetWorldName();
-        worldName.ToLower();
-        if (worldName == "chernarusplus")
+        if (HCWorldProfile.IsLegacy())
         {
             int shelterIndex = 0;
             while (shelterIndex < HCShelterCatalog.Count())
@@ -410,9 +418,7 @@ class HCShelterModule : HCModule
     override void OnTick(float deltaTime)
     {
         if (!m_Started || !GetGame() || !GetGame().IsServer()) { return; }
-        string regionalWorld = GetGame().GetWorldName();
-        regionalWorld.ToLower();
-        if (regionalWorld != "chernarusplus") { return; }
+        if (!HCWorldProfile.IsLegacy()) { return; }
         if (!m_PlacementStarted) { return; }
         bool shelterQueuePending = HCStartupPending();
         HCPumpRegional();
@@ -1414,6 +1420,19 @@ class HCShelterModule : HCModule
 
     protected void HCRemnantPublish(HCShelterEntry entry)
     {
+        m_RemnantPublishing = true;
+        // Also covers a partial remnant when its house disappears. Resume here
+        // before house/placement checks on the next admitted tick.
+        if (!m_RegionalRegion) { m_RegionalRegion = new HCPathgraphRefresh; }
+        if (!m_RegionalBounds.HCDone())
+        {
+            m_StepKind = "pathgraph_bounds";
+            if (!m_RegionalBounds.HCRunning()) { m_RegionalBounds.HCStart(m_RegionalBatch, m_RegionalRegion); }
+            m_Work.HCReset(HC_REGIONAL_BOUNDS_UNITS, HC_REGIONAL_BOUNDS_MS);
+            m_RegionalBounds.HCRun(m_Work);
+            return;
+        }
+        HCQueuePathgraph(m_RegionalRegion);
         if (m_RegionalBatch.Count() > 0)
         {
             HCShelterRemnant remnant = new HCShelterRemnant;
@@ -1434,22 +1453,38 @@ class HCShelterModule : HCModule
     {
         HCShelterRegionalConfig config = HCShelterCatalog.HCRegionalConfig();
         if (!config || (m_MovesReported && m_Remnants.Count() == 0)) { return; }
+        HCShelterRemnant existing;
+        bool expiryDue = false;
+        bool usePending = false;
+        if (m_Remnants.Count() > 0)
+        {
+            if (m_RemnantExpiryCursor >= m_Remnants.Count()) { m_RemnantExpiryCursor = 0; }
+            existing = m_Remnants[m_RemnantExpiryCursor];
+            int now = HCWorldClock.UTC();
+            expiryDue = now >= existing.MovedUtc && now - existing.MovedUtc >= 259200;
+            usePending = !existing.Counted && existing.Props.Count() > 0;
+        }
+        // A quiet poll advances without claiming the shared shelter budget.
+        if (!expiryDue && !usePending && m_MovesReported)
+        {
+            m_RemnantExpiryCursor++;
+            return;
+        }
         if (!HCServer.HCTickWork().HCTakeFor(HCUnitBudget.HC_WORK_SHELTER, config.WorkUnits)) { return; }
         // One set per visit, one expired prop per admission. Deferred use proof
         // survives the init guard until a player connects/summary unlocks it.
         if (m_Remnants.Count() > 0)
         {
-            if (m_RemnantExpiryCursor >= m_Remnants.Count()) { m_RemnantExpiryCursor = 0; }
-            HCShelterRemnant existing = m_Remnants[m_RemnantExpiryCursor];
-            int now = HCWorldClock.UTC();
-            if (now >= existing.MovedUtc && now - existing.MovedUtc >= 259200)
+            if (expiryDue)
             {
                 if (existing.Props.Count() > 0)
                 {
                     int last = existing.Props.Count() - 1;
                     Object expired = existing.Props[last];
-                    DeleteProp(expired);
+                    existing.RemovedRegion.IncludeRemoved(expired);
+                    DeleteProp(expired, false);
                     existing.Props.RemoveOrdered(last);
+                    if (existing.Props.Count() == 0) { HCQueuePathgraph(existing.RemovedRegion); }
                     return;
                 }
                 m_Remnants.RemoveOrdered(m_RemnantExpiryCursor);
@@ -1663,6 +1698,7 @@ class HCShelterModule : HCModule
         m_RegionalResolve = null;
         m_RegionalBinding = null;
         m_RegionalBounds.HCClear();
+        m_RemnantPublishing = false;
         m_RegionalRegion = null;
         m_RegionalRollingBack = false;
         m_RegionalJobEntry = null;
@@ -1710,6 +1746,7 @@ class HCShelterModule : HCModule
 
     protected void HCPlaceRegional(HCShelterEntry entry)
     {
+        if (m_RemnantPublishing) { HCRemnantPublish(entry); return; }
         if (!m_RegionalJobEntry)
         {
             m_StepKind = "resolve_prepare";
@@ -2152,7 +2189,7 @@ class HCShelterModule : HCModule
         return false;
     }
 
-    protected void DeleteProp(Object prop)
+    protected void DeleteProp(Object prop, bool refreshPathgraph = true)
     {
         if (!prop || !GetGame() || !GetGame().IsServer()) return;
         for (int shelterIndex = 0; shelterIndex < HCShelterCatalog.Count(); shelterIndex++)
@@ -2163,10 +2200,14 @@ class HCShelterModule : HCModule
             entry.PlacementAnchor = null;
         }
         // Capture the transformed geometry before deletion; rebuild after it.
-        HCPathgraphRefresh region = new HCPathgraphRefresh;
-        region.Include(prop);
+        HCPathgraphRefresh region;
+        if (refreshPathgraph)
+        {
+            region = new HCPathgraphRefresh;
+            region.Include(prop);
+        }
         GetGame().ObjectDelete(prop);
-        HCQueuePathgraph(region);
+        if (refreshPathgraph) { HCQueuePathgraph(region); }
     }
 }
 

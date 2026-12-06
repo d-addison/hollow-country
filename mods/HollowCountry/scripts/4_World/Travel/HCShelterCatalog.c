@@ -52,7 +52,7 @@ class HCShelterVariety
                 }
                 if (valid)
                 {
-                    if (row[0] < 0 || row[0] > 15360 || row[2] < 0 || row[2] > 15360) { valid = false; }
+                    if (row[0] < 0 || row[0] > HCWorldProfile.Size() || row[2] < 0 || row[2] > HCWorldProfile.Size()) { valid = false; }
                     if (row[1] < -100 || row[1] > 2000) { valid = false; }
                 }
                 if (!valid) { Print("[HC Shelters] variety_pool_invalid=" + ident); continue; }
@@ -163,7 +163,7 @@ class HCShelterVariety
         if (!allowed) { return 18; }
         if (!site.Position || site.Position.Count() != 3) { return 19; }
         foreach (float coordinate : site.Position) { if (!HCObserverTransitionGate.Finite(coordinate)) { return 19; } }
-        if (site.Position[0] < 0 || site.Position[0] > 15360 || site.Position[2] < 0 || site.Position[2] > 15360) { return 19; }
+        if (site.Position[0] < 0 || site.Position[0] > HCWorldProfile.Size() || site.Position[2] < 0 || site.Position[2] > HCWorldProfile.Size()) { return 19; }
         if (site.Position[1] < -100 || site.Position[1] > 2000) { return 19; }
         return 0;
     }
@@ -240,6 +240,7 @@ class HCShelterCatalog
 
     protected static void HCEnsureCandidates()
     {
+        if (HCWorldGateReason() != "") { return; }
         if (s_Candidates.Count() != 0) return;
         // Exact stock-map anchors. Exterior slots now live in the regional
         // scene file; generic interior path measurements remain untested.
@@ -345,8 +346,15 @@ class HCShelterCatalog
         s_Entries.Insert(entry);
     }
 
+    static string HCWorldGateReason()
+    {
+        if (!HCWorldProfile.IsLegacy()) { return "world_data_missing"; }
+        return "";
+    }
+
     protected static void Ensure()
     {
+        if (HCWorldGateReason() != "") { return; }
         if (s_Entries.Count() != 0) return;
         // Zelenogorsk to Drozhino: farm tracks below the western woods.
         Add("Drozhino Hay Refuge", "2585.119873 202.433472 5360.409668", "A family waited out the rain here. Their empty packing box and a chair remain beside the cold cooking grate.");
@@ -396,6 +404,7 @@ class HCShelterCatalog
     // Once per process; finite authored catalog, never persistent scene state.
     protected static void HCLoadRegional()
     {
+        if (HCWorldGateReason() != "") { return; }
         if (s_RegionalLoaded) { return; }
         s_RegionalLoaded = true;
         string content = HCWorldStore.Read("$mission:hollow-country/travel/auditshelter_scenes.json");
