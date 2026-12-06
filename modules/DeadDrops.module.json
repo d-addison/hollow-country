@@ -19,6 +19,11 @@
   "readiness_reasons": [
     "dead_drop_state_loaded",
     "dead_drop_save_failed",
-    "dead_drop_state_invalid_or_save_failed"
+    "dead_drop_state_invalid_or_save_failed",
+    "dead_drop_world_mismatch",
+    "dead_drop_candidates_insufficient",
+    "world_data_missing",
+    "world_data_mismatch",
+    "world_data_invalid"
   ]
 }

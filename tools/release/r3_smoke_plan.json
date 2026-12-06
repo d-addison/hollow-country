@@ -208,7 +208,7 @@
       "source": "mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c#HCDeadDrops.OnTick",
       "trigger": "V2Visit links an existing real cache successfully after guarded placement if needed.",
       "exercise": "not_deterministic",
-      "steps": "1. Use Pause -> Overview -> list/Map snapshot to locate hc-drop-balota at x=4086,z=3005 (HCDeadDrops.c#HCDeadDrops.OnStart; terrain Y resolved in engine). 2. Run World & Events -> deaddrop within 1000 m. 3. For an uncreated cache stay beyond 500 m while its placement runs, then approach on foot after binding. 4. Require cache_bound; command due receipt alone does not count.",
+      "steps": "1. Use Pause -> Overview -> list/Map snapshot to locate the nearest drop from the admin dead drop list (HCDeadDrops.c#HCDeadDrops.OnStart; terrain Y resolved in engine). 2. Run World & Events -> deaddrop within 1000 m. 3. For an uncreated cache stay beyond 500 m while its placement runs, then approach on foot after binding. 4. Require cache_bound; command due receipt alone does not count.",
       "est_minutes": 5,
       "prerequisites": "EnableEncounters; finite drop row, valid terrain, healthy cache store; creation requires observer-clear 500 m (HCDeadDrops.c#HCDeadDrops.OnTick).",
       "deterministic_exercise_proposal": "Pre-stage a naturally created finite cache during player-free soak, then run normal LinkCache maintenance while entering its area. If normal creation requires conflicting near/far guards, family A proposes enqueueing only cache maintenance at a selected existing row, leaving observer guard and finite allocations unchanged; no deposit/refill grant."

@@ -90,6 +90,7 @@ GENERATORS = (
     Generator('anims_config', (), ('addons',)),
     Generator('new_buildings', ('check', '--mission', '{source}'), ('source',),
               'shipped layer dry-run passed; CLI does not regenerate geometry'),
+    Generator('dead_drop_candidates', ('--check', '--mission', '{source}'), ('source',), package='tools.audit'),
     Generator('pitfall_cards', ('--check',), (), 'committed docs/pitfalls cards match fresh generation',
               package='tools.validate', digest=False),
     # Composed-sites groundwork (wh-sites): repo-local derived tables compared by their own check, no digest contract.

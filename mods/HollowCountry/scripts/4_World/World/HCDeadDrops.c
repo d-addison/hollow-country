@@ -10,14 +10,16 @@
 // :902 map.Set, :917 map.Contains; EntityAI.c:1248 EECargoOut (WoodenCrate bridge);
 // EnConvert.c:30 int.ToString; EnDebug.c:96 Print.
 // HCEncounterStore uses the inspected HCWorldStore/HCSearchJson file primitives.
-// Coordinates are OWN approximate hidden woodland spots, not surveyed geometry
-// or acceptance evidence. Terrain height + collision refusal precede creation.
+// Candidates are generated from pinned per-world stock inputs, not surveyed geometry
+// or acceptance evidence. Terrain, collision and base refusal precede creation.
 // HC-34 retires abstract remote harvesting. Existing provenance/history stays
 // intact, in recoverable ordinary persistent vanilla crates. No refill.
 // EXP-L4 persistence and EXP-L5 noise, native compile and two clients PENDING.
 class HCDeadDropRow
 {
     string Id;
+    string Candidate;
+    int SiteRefusals;
     ref HCEncounterCache Cache = new HCEncounterCache;
     int Deposits;
     int NextDay;
@@ -28,12 +30,159 @@ class HCDeadDropRow
 class HCDeadDropState
 {
     int Version = 1;
+    string WorldName;
+    int Seed;
+    int DrawCursor;
+    int Replacements;
     ref array<ref HCDeadDropRow> Rows = new array<ref HCDeadDropRow>;
+}
+
+class HCDeadDropCandidate
+{
+    string Id;
+    string Origin;
+    ref array<float> Position;
+
+    vector HCPosition()
+    {
+        return Vector(Position[0], Position[1], Position[2]);
+    }
+}
+
+class HCDeadDropCandidates
+{
+    int SchemaVersion;
+    string WorldName;
+    string Generator;
+    string SourceSha256;
+    int WorldSize;
+    ref array<ref HCDeadDropCandidate> Candidates;
 }
 
 class HCDeadDrops : HCModule
 {
     protected static HCDeadDrops s_Instance;
+    protected static bool s_PoolLoaded;
+    protected static ref HCDeadDropCandidates s_Pool;
+    protected static string s_PoolReason;
+    protected ref array<int> m_DrawOrder = new array<int>;
+    protected float m_Spacing;
+    protected bool m_PoolExhaustedLine;
+
+    protected static void HCLoadPool()
+    {
+        if (s_PoolLoaded) { return; }
+        s_PoolLoaded = true;
+        s_PoolReason = "world_data_missing";
+        string path = HCWorldProfile.MissionData("world/dead-drop-candidates.json");
+        if (path == "" || !FileExist(path)) { return; }
+        s_PoolReason = "world_data_invalid";
+        HCDeadDropCandidates pool;
+        if (!HCGroupIO.HCLooksWholeObject(path, 65536)) { return; }
+        if (!HCGroupJson<HCDeadDropCandidates>.Load(path, 65536, pool) || !pool) { return; }
+        if (pool.SchemaVersion != 1 || !pool.Candidates || pool.Candidates.Count() < 1 || pool.Candidates.Count() > 256) { return; }
+        if (pool.WorldName != HCWorldProfile.WorldName()) { s_PoolReason = "world_data_mismatch"; return; }
+        map<string, bool> ids = new map<string, bool>;
+        foreach (HCDeadDropCandidate candidate : pool.Candidates)
+        {
+            if (!candidate || !HCWorldLimits.Token(candidate.Id) || ids.Contains(candidate.Id)) { return; }
+            if (!candidate.Position || candidate.Position.Count() != 3) { return; }
+            vector point = candidate.HCPosition();
+            if (!HCWorldProfile.InBounds(point)) { return; }
+            ids.Set(candidate.Id, true);
+        }
+        s_Pool = pool;
+        s_PoolReason = "";
+    }
+
+    protected void HCOrder()
+    {
+        m_DrawOrder.Clear();
+        if (!s_Pool) { return; }
+        for (int orderIndex = 0; orderIndex < s_Pool.Candidates.Count(); orderIndex++)
+        {
+            string key = m_State.WorldName + "|" + m_State.Seed.ToString() + "|" + s_Pool.Candidates[orderIndex].Id;
+            int hash = key.Hash() & 0x7FFFFF;
+            m_DrawOrder.Insert(hash * 256 + orderIndex);
+        }
+        m_DrawOrder.Sort();
+    }
+
+    protected bool HCSpaced(vector point, float spacing, int exceptIndex = -1)
+    {
+        // At most ten persisted rows; caller examines at most sixteen candidates per tick.
+        for (int spaceIndex = 0; spaceIndex < Count() && spaceIndex < 10; spaceIndex++)
+        {
+            if (spaceIndex == exceptIndex) { continue; }
+            vector other = m_State.Rows[spaceIndex].Cache.Position;
+            float dx = point[0] - other[0];
+            float dz = point[2] - other[2];
+            if (dx * dx + dz * dz < spacing * spacing) { return false; }
+        }
+        return true;
+    }
+
+    protected bool HCDraw()
+    {
+        m_Spacing = Math.Max(1000, HCWorldProfile.Size() / 10);
+        while (true)
+        {
+            m_State.Rows.Clear();
+            m_State.DrawCursor = 0;
+            for (int drawIndex = 0; drawIndex < m_DrawOrder.Count() && Count() < 8; drawIndex++)
+            {
+                int candidateIndex = m_DrawOrder[drawIndex] % 256;
+                HCDeadDropCandidate candidate = s_Pool.Candidates[candidateIndex];
+                vector point = candidate.HCPosition();
+                if (!HCSpaced(point, m_Spacing)) { continue; }
+                Spot("hc-drop-" + candidate.Id, point, HCEscalationClock.Day());
+                m_State.Rows[Count() - 1].Candidate = candidate.Id;
+                m_State.DrawCursor = drawIndex + 1;
+            }
+            if (Count() == 8 || m_Spacing <= 500) { break; }
+            m_Spacing = Math.Max(500, m_Spacing / 2);
+        }
+        return Count() >= 6;
+    }
+
+    protected void HCSiteRefused(HCDeadDropRow row, int index, string reason)
+    {
+        m_TickPhase = 0;
+        if (row.Cache.Phase != 0 || row.Deposits != 0 || row.Quarantined || row.SurvivorDeposits.Count() != 0) { return; }
+        if (row.SiteRefusals < 3) { row.SiteRefusals++; m_Dirty = true; }
+        if (row.SiteRefusals < 3 || !s_Pool) { return; }
+        int examined = 0;
+        while (m_State.Replacements < 16 && m_State.DrawCursor < m_DrawOrder.Count() && examined < 16)
+        {
+            int candidateIndex = m_DrawOrder[m_State.DrawCursor] % 256;
+            m_State.DrawCursor++;
+            examined++;
+            m_Dirty = true;
+            HCDeadDropCandidate candidate = s_Pool.Candidates[candidateIndex];
+            bool used = false;
+            for (int usedIndex = 0; usedIndex < Count() && usedIndex < 10; usedIndex++)
+            {
+                if (m_State.Rows[usedIndex].Candidate == candidate.Id) { used = true; break; }
+            }
+            if (used) { continue; }
+            vector point = candidate.HCPosition();
+            if (!HCSpaced(point, m_Spacing, index)) { continue; }
+            string prior = row.Id;
+            row.Id = "hc-drop-" + candidate.Id;
+            row.Candidate = candidate.Id;
+            row.Cache.Position = point;
+            row.SiteRefusals = 0;
+            m_State.Replacements++;
+            Print("[HC DeadDrops] replaced from=" + prior + " to=" + row.Id + " reason=" + reason + " replacements=" + m_State.Replacements.ToString() + "/16");
+            return;
+        }
+        if ((m_State.Replacements >= 16 || m_State.DrawCursor >= m_DrawOrder.Count()) && !m_PoolExhaustedLine)
+        {
+            m_PoolExhaustedLine = true;
+            Print("[HC DeadDrops] replaced from=" + row.Id + " to=" + row.Id + " reason=pool_exhausted replacements=" + m_State.Replacements.ToString() + "/16");
+        }
+    }
+
     protected ref HCEncounterStore<HCDeadDropState> m_Store;
     protected ref HCDeadDropState m_State;
     protected ref array<ref HCEncounterCacheIO> m_Caches = new array<ref HCEncounterCacheIO>;
@@ -300,31 +449,84 @@ class HCDeadDrops : HCModule
         m_Store = new HCEncounterStore<HCDeadDropState>("dead-drops");
         m_State = m_Store.Load(new HCDeadDropState, "Rows");
         if (!m_State || m_State.Version != 1 || !m_State.Rows) { HCRefuseState(); return; }
-        if (m_State.Rows.Count() == 0)
+        HCLoadPool();
+        if (m_State.WorldName != "" && m_State.WorldName != HCWorldProfile.WorldName()) { m_Refusal = "dead_drop_world_mismatch"; return; }
+        bool seeded = Count() == 0;
+        if (!seeded)
         {
-            int day = HCEscalationClock.Day();
-            Spot("hc-drop-balota", "4086 0 3005", day);
-            Spot("hc-drop-pavlovo", "2008 0 4230", day);
-            Spot("hc-drop-zeleno", "2470 0 5795", day);
-            Spot("hc-drop-vybor", "3405 0 9380", day);
-            Spot("hc-drop-stary", "5675 0 7990", day);
-            Spot("hc-drop-gorka", "9065 0 9115", day);
-            Spot("hc-drop-severo", "7450 0 13040", day);
-            Spot("hc-drop-berezino", "11710 0 10285", day);
-            if (!SaveChanged()) { HCRefuseState(); return; }
+            if (m_State.WorldName == "" && HCWorldProfile.IsLegacy() && Count() >= 6 && Count() <= 10)
+            {
+                m_State.WorldName = HCWorldProfile.WorldName();
+                m_State.Seed = Math.RandomInt(1, 2147483647);
+                m_Dirty = true;
+            }
+            if (m_State.WorldName != HCWorldProfile.WorldName()) { m_Refusal = "dead_drop_world_mismatch"; return; }
         }
+        else
+        {
+            if (!s_Pool) { m_Refusal = s_PoolReason; return; }
+            m_State.WorldName = HCWorldProfile.WorldName();
+            m_State.Seed = Math.RandomInt(1, 2147483647);
+            HCOrder();
+            if (!HCDraw()) { m_Refusal = "dead_drop_candidates_insufficient"; return; }
+        }
+        if (m_State.Seed < 0 || m_State.DrawCursor < 0 || m_State.DrawCursor > 256 || m_State.Replacements < 0 || m_State.Replacements > 16) { HCRefuseState(); return; }
         if (Count() < 6 || Count() > 10) { HCRefuseState(); return; }
         map<string, bool> ids = new map<string, bool>;
         foreach (HCDeadDropRow row : m_State.Rows)
         {
             if (!row || !HCWorldLimits.Token(row.Id) || ids.Contains(row.Id) || !HCEncounterCacheIO.Valid(row.Cache) || row.Deposits < 0 || row.Deposits > 4 || row.NextDay < 0 || !row.SurvivorDeposits || row.SurvivorDeposits.Count() > 32) { HCRefuseState(); return; }
             if (!HCWorldLimits.Strings(row.SurvivorDeposits, 32)) { HCRefuseState(); return; }
+            if (row.SiteRefusals < 0 || row.SiteRefusals > 3) { HCRefuseState(); return; }
+            if (row.Candidate == "" && HCWorldProfile.IsLegacy())
+            {
+                if (row.Id.Length() > 8 && row.Id.IndexOf("hc-drop-") == 0)
+                {
+                    string legacyCandidate = row.Id.Substring(8, row.Id.Length() - 8);
+                    if (legacyCandidate == "balota" || legacyCandidate == "pavlovo" || legacyCandidate == "zeleno" || legacyCandidate == "vybor" || legacyCandidate == "stary" || legacyCandidate == "gorka" || legacyCandidate == "severo" || legacyCandidate == "berezino")
+                    {
+                        row.Candidate = legacyCandidate;
+                        m_Dirty = true;
+                    }
+                }
+            }
+            if (row.Candidate != "" && !HCWorldLimits.Token(row.Candidate)) { HCRefuseState(); return; }
             ids.Set(row.Id, true);
             m_Caches.Insert(new HCEncounterCacheIO);
         }
+        if (seeded && !SaveChanged()) { HCRefuseState(); return; }
+        HCOrder();
+        if (!seeded)
+        {
+            m_Spacing = Math.Max(1000, HCWorldProfile.Size() / 10);
+            bool spaced = false;
+            while (!spaced && m_Spacing > 500)
+            {
+                spaced = true;
+                for (int spacingIndex = 0; spacingIndex < Count(); spacingIndex++)
+                {
+                    vector existingPoint = m_State.Rows[spacingIndex].Cache.Position;
+                    if (!HCSpaced(existingPoint, m_Spacing, spacingIndex)) { spaced = false; break; }
+                }
+                if (!spaced) { m_Spacing = Math.Max(500, m_Spacing / 2); }
+            }
+        }
+        int loaded = 0;
+        string source = "";
+        string selection = "existing";
+        if (seeded) { selection = "seeded"; }
+        if (s_Pool)
+        {
+            loaded = s_Pool.Candidates.Count();
+            source = s_Pool.SourceSha256;
+            if (source.Length() > 12) { source = source.Substring(0, 12); }
+        }
+        else { Print("[HC DeadDrops] candidates reason=" + s_PoolReason + " replacement=off"); }
+        Print("[HC DeadDrops] candidates world=" + m_State.WorldName + " loaded=" + loaded.ToString() + " source=" + source + " selection=" + selection + " rows=" + Count().ToString());
         s_Instance = this;
         m_SaveJob = new HCDeadDropSaveJob;
         m_SaveJob.Owner = this;
+        m_SaveJob.HCDirty = m_Dirty;
         HCSaveScheduler.HCRegister(m_SaveJob);
         m_TickPhase = 0;
         m_Ready = true;
@@ -389,16 +591,30 @@ class HCDeadDrops : HCModule
             if (row.Cache.Phase == 0)
             {
                 vector anchor = row.Cache.Position;
-                if (GetGame().SurfaceIsSea(anchor[0], anchor[2]) || GetGame().SurfaceIsPond(anchor[0], anchor[2])) { m_TickPhase = 0; return; }
+                if (GetGame().SurfaceIsSea(anchor[0], anchor[2]) || GetGame().SurfaceIsPond(anchor[0], anchor[2])) { HCSiteRefused(row, index, "water"); return; }
                 vector normal = GetGame().SurfaceGetNormal(anchor[0], anchor[2]);
-                if (normal[1] < 0.8660254) { m_TickPhase = 0; return; }
+                if (normal[1] < 0.8660254) { HCSiteRefused(row, index, "slope"); return; }
                 vector spot = Vector(anchor[0], GetGame().SurfaceY(anchor[0], anchor[2]) + 0.03, anchor[2]);
-                if (!HCObserverTransitionGate.CanTransition(spot, 500)) { m_TickPhase = 0; return; }
+
                 // Validate without changing a row on a refused placement.
                 HCEncounterCache placement = new HCEncounterCache;
                 placement.Position = spot;
                 placement.Orientation = row.Cache.Orientation;
-                if (!HCWorldLimits.Position(spot) || !m_Caches[index].Clear(placement, null)) { m_TickPhase = 0; return; }
+                if (!HCWorldProfile.InBounds(spot)) { HCSiteRefused(row, index, "bounds"); return; }
+                if (!HCWorkBudget.HCHeavyAdmit("deaddrops_create", 6)) { return; }
+                if (!m_Caches[index].Clear(placement, null)) { HCSiteRefused(row, index, "collision"); return; }
+                if (!HCBuildingClaim.HCAIFortificationAllowed(spot)) { HCSiteRefused(row, index, "base_claim"); return; }
+                // Native 3_Game/Global/Game.c:930 query, :1197 pond, :1333 box.
+                // One admitted query per row round; only the first 256 results are inspected.
+                array<Object> objects = new array<Object>;
+                array<CargoBase> cargos = new array<CargoBase>;
+                GetGame().GetObjectsAtPosition3D(spot, 30, objects, cargos);
+                for (int objectIndex = 0; objectIndex < objects.Count() && objectIndex < 256; objectIndex++)
+                {
+                    if (objects[objectIndex] && (objects[objectIndex].IsInherited(BaseBuildingBase) || objects[objectIndex].IsInherited(TentBase))) { HCSiteRefused(row, index, "base_object"); return; }
+                }
+                if (objects.Count() > 256) { HCSiteRefused(row, index, "base_query_cap"); return; }
+                if (!HCObserverTransitionGate.CanTransition(spot, 500)) { m_TickPhase = 0; return; }
                 row.Cache.Position = spot;
                 row.Cache.Phase = 1;
                 m_HCIntentThisBoot.Set(index, true);
