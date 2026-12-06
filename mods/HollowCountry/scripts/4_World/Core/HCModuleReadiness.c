@@ -358,7 +358,7 @@ class HCModuleReadiness
             s_LegacyUses.Insert("InfectedLOD", "tier_changed,herd_materialized");
             s_LegacyUses.Insert("InfectedReach", "strike_landed,vehicle_battered,vault_started");
             s_LegacyUses.Insert("InfectedVariety", "actor_woken");
-            s_LegacyUses.Insert("ClientUI", "map_open,inventory_open,earplugs_applied");
+            s_LegacyUses.Insert("ClientUI", "map_open,inventory_open,earplugs_applied,season_snapshot_v2,snow_look_applied");
         }
         string features;
         if (!s_LegacyUses.Find(module, features)) { return; }

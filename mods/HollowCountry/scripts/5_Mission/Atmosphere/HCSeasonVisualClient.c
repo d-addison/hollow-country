@@ -1,7 +1,7 @@
 // HC-51: bounded server-phase cache; no weather writes, effects, timers or IO.
 // HC-27's mission control transport calls HCApplyServer ONLY after its
-// server-origin/target checks. Three ints: VERSION, revision (1..2e9), phase
-// (-1 = off, 0..3 = HC-6 phase). No client gameplay request or local season clock.
+// server-origin/target checks. V1 has version/revision/phase; v2 adds resolved
+// source, cover permille and holiday. No request or local season clock.
 // Repeat the same revision/phase as a heartbeat at <=30 seconds; expire at 90.
 // New revision required after conflict. Revisions never wrap within a mission.
 // Client preferences/effect cleanup remain HC-27 + HCLightingClient's GRADE.
@@ -11,8 +11,8 @@
 // 3_Game/gameplay.c:636 GetGame; 1_Core/proto/EnDebug.c:96 Print;
 // 1_Core/proto/EnConvert.c:30 int.ToString;
 // 5_Mission/mission/missionGameplay.c:102 OnInit, :266 OnMissionFinish.
-// No snowflake scale mutation: native/operator value remains deterministic.
-// Runtime=PENDING: source/PBO and two-client transport/presentation acceptance.
+// Snow look chains native WorldData.c:195-214, capped at vanilla scale 1.25.
+// Runtime=PENDING: native compile and one-client/old-client transport/presentation.
 class HCSeasonVisualClient
 {
     protected static ref HCSeasonVisualClient s_Current;
@@ -22,6 +22,12 @@ class HCSeasonVisualClient
     protected float m_ReceivedAt;
     protected bool m_Conflict;
     protected string m_LastReceipt;
+    protected string m_LastSnapshot;
+    protected bool m_HasV2;
+    protected static bool s_UsedV2;
+    protected int m_TailRevision;
+    protected int m_Source = -1;
+    protected float m_TailAt;
 
     HCOperationalStatus HCGetOperationalStatus() { return m_Status; }
 
@@ -33,9 +39,60 @@ class HCSeasonVisualClient
         HCReport("off", "awaiting_server_snapshot");
     }
 
-    void HCRejectSnapshot()
+    void HCRejectSnapshot(bool v2 = false)
     {
+        if (v2)
+        {
+            // Refuse only the tail; never set m_Conflict or discard v1 phase.
+            m_HasV2 = false;
+            m_Source = -1;
+            HCPushSnow();
+            HCReport("refused", "snapshot_v2_malformed");
+            return;
+        }
         HCRefuse("malformed_season_rpc");
+    }
+
+    void HCAcceptV2(int version, int revision, int phaseCode, int source, int cover, int holiday)
+    {
+        if (version != HCSeasonVisualPolicy.VERSION_V2 || revision < 1 || revision > 2000000000 || phaseCode < -1 || phaseCode > 3 || source < -1 || source > 4 || cover < 0 || cover > 1000 || holiday < 0 || holiday > 1)
+        {
+            HCRejectSnapshot(true);
+            return;
+        }
+        float now = GetGame().GetTickTime();
+        bool accepted = HCAccept(HCSeasonVisualPolicy.VERSION, revision, phaseCode, now, true);
+        if (!accepted) { return; }
+        m_HasV2 = true;
+        m_Source = source;
+        m_TailRevision = revision;
+        m_TailAt = now;
+        HCPushSnow();
+        string line = "[HC Seasons] client_snapshot=v2 phase=" + phaseCode.ToString() + " source=" + source.ToString();
+        line = line + " cover=" + cover.ToString() + " holiday=" + holiday.ToString();
+        HCLogSnapshot(line);
+        if (!s_UsedV2)
+        {
+            s_UsedV2 = true;
+            HCModuleReadiness.HCUse("ClientUI", "season_snapshot_v2");
+        }
+    }
+
+    protected void HCLogSnapshot(string line)
+    {
+        if (line == m_LastSnapshot) { return; }
+        m_LastSnapshot = line;
+        Print("" + line);
+    }
+
+    void HCPushSnow()
+    {
+        float now = GetGame().GetTickTime();
+        bool valid = m_HasV2 && !m_Conflict && m_TailRevision == m_Revision;
+        if (now < m_TailAt || now - m_TailAt >= HCSeasonVisualPolicy.SNAPSHOT_TTL_SECONDS) { valid = false; }
+        int source = -1;
+        if (valid) { source = m_Source; }
+        HCSnowLook.HCSnapshot(m_Phase, source, m_HasV2, valid);
     }
 
     static void HCApplyServer(int version, int revision, int phaseCode)
@@ -55,11 +112,12 @@ class HCSeasonVisualClient
     {
         if (s_Current) { s_Current.HCStop(); }
         s_Current = null;
+        s_UsedV2 = false;
     }
 
     // Explicit 'now' port keeps acceptance/expiry decisions executable offline.
     // No untrusted wall clock/calendar or persisted uptime is accepted.
-    bool HCAccept(int version, int revision, int phaseCode, float now)
+    bool HCAccept(int version, int revision, int phaseCode, float now, bool v2 = false)
     {
         if (version != HCSeasonVisualPolicy.VERSION || revision < 1 || revision > 2000000000)
         {
@@ -92,6 +150,8 @@ class HCSeasonVisualClient
         m_Conflict = false;
         if (phaseCode == -1) { HCReport("off", "server_off"); }
         else { HCReport("ready", "server_snapshot"); }
+        HCPushSnow();
+        if (!v2 && !m_HasV2 && version == HCSeasonVisualPolicy.VERSION) { HCLogSnapshot("[HC Seasons] client_snapshot=v1"); }
         return true;
     }
 
@@ -116,6 +176,7 @@ class HCSeasonVisualClient
     protected void HCRefuse(string reason)
     {
         m_Conflict = true;
+        HCPushSnow();
         HCReport("refused", reason);
     }
 
@@ -138,6 +199,9 @@ class HCSeasonVisualClient
 
     void HCStop()
     {
+        m_HasV2 = false;
+        m_Source = -1;
+        HCSnowLook.HCSnapshot(-1, -1, false, false);
         m_Revision = 0;
         m_Phase = -1;
         m_ReceivedAt = 0.0;

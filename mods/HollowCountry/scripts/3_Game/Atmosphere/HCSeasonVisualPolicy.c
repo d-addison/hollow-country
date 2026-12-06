@@ -4,11 +4,12 @@
 // No calendar, temperature, clothing, loot or terrain writes. Native snow
 // keeps stock wetness effects (Environment.c:889-938, 1742).
 // HC-50 alone admits white terrain; falling snow never qualifies that track.
-// No new distances. Snowflake scale stays at the native/operator value: Weather.c
-// :328 is explicitly unsynchronized; no extra scale owner is needed here.
+// No new distances. Client snow look chains WorldData.c:195-214 and stays
+// inside vanilla's 1.25 scale cap; Weather.c:328 is unsynchronized.
 class HCSeasonVisualPolicy
 {
     static const int VERSION = 1;
+    static const int VERSION_V2 = 2;
     static float SNAPSHOT_TTL_SECONDS = 90.0;
     static float SNAPSHOT_HEARTBEAT_SECONDS = 30.0;
     static float FOG_BLEND_HOURS = 0.5;

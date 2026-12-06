@@ -17,6 +17,7 @@
 // bounded signs-of-life query remains its owner's responsibility. Runtime=PENDING.
 class HCClientPresentation
 {
+    static const string SNOW_PROFILE_KEY = "HollowCountrySnowLookV1";
     static const string PROFILE_KEY = "HollowCountryPresentationMaskV1";
     static const float SEASON_START_RETRY_SECONDS = 5.0;
     static const int SEASON_START_MAX_ATTEMPTS = 12;
@@ -44,6 +45,9 @@ class HCClientPresentation
     protected int m_SeasonStartAttempts;
     protected bool m_Stopped = true;
     protected bool m_Alive;
+    protected bool m_SnowPreference = true;
+    protected bool m_SnowUsed;
+    protected int m_LastSnowReason = -1;
     protected string m_LastRefusal;
 
     // Local callers may use HCGet().HCSetPreference(key, enabled). No menu is
@@ -56,8 +60,11 @@ class HCClientPresentation
     {
         if (!m_Stopped || !GetGame() || GetGame().IsDedicatedServer()) { return; }
         m_Stopped = false;
+        m_SnowUsed = false;
+        m_LastSnowReason = -1;
         s_Current = this;
         HCSeasonVisualClient.HCReset();
+        HCSnowLook.HCReset();
         m_Settings = new HCClientPresentationSettings;
         m_LocalMask = HCClientPresentationSettings.ALL;
         string saved;
@@ -74,6 +81,9 @@ class HCClientPresentation
             }
             if (!found) { HCRefuse("invalid_local_mask"); }
         }
+        string snowSaved;
+        m_SnowPreference = true;
+        if (GetGame().GetProfileString(SNOW_PROFILE_KEY, snowSaved) && snowSaved == "0") { m_SnowPreference = false; }
         m_Holdouts = new HCSignsOfLifeSnapshotClient;
         DayZGame.Event_OnRPC.Insert(HCReceive);
         Print(HCV2Admission.Line("ClientPresentation", true, "HC-27", false));
@@ -88,9 +98,9 @@ class HCClientPresentation
     void HCReceive(PlayerIdentity sender, Object target, int rpcType, ParamsReadContext ctx)
     {
         if (m_Stopped || GetGame().IsDedicatedServer() || sender || target) { return; }
-        if (rpcType == HCSeasonSnapshotRPC.RPC_SEASON)
+        if (rpcType == HCSeasonSnapshotRPC.RPC_SEASON || rpcType == HCSeasonSnapshotRPC.RPC_SEASON_V2)
         {
-            HCReceiveSeason(ctx);
+            HCReceiveSeason(ctx, rpcType);
             return;
         }
         if (rpcType != HCClientPresentationSettings.RPC_SETTINGS) { return; }
@@ -107,15 +117,35 @@ class HCClientPresentation
         HCApplyServer(version, revision, mask);
     }
 
-    protected void HCReceiveSeason(ParamsReadContext ctx)
+    protected void HCReceiveSeason(ParamsReadContext ctx, int rpcType)
     {
         if (!m_Seasons) { return; }
         int version;
         int revision;
         int phaseCode;
+        bool v2 = rpcType == HCSeasonSnapshotRPC.RPC_SEASON_V2;
         if (!ctx || !ctx.Read(version) || !ctx.Read(revision) || !ctx.Read(phaseCode))
         {
-            m_Seasons.HCRejectSnapshot();
+            m_Seasons.HCRejectSnapshot(v2);
+            return;
+        }
+        // A wrong v1 version keeps the old path: HCApplyServer refuses it as before.
+        if (v2 && version != HCSeasonVisualPolicy.VERSION_V2)
+        {
+            m_Seasons.HCRejectSnapshot(true);
+            return;
+        }
+        if (v2)
+        {
+            int source;
+            int cover;
+            int holiday;
+            if (!ctx.Read(source) || !ctx.Read(cover) || !ctx.Read(holiday))
+            {
+                m_Seasons.HCRejectSnapshot(true);
+                return;
+            }
+            m_Seasons.HCAcceptV2(version, revision, phaseCode, source, cover, holiday);
             return;
         }
         // Cache validates schema/revision, -1..3 bounds and conflicting repeats;
@@ -169,6 +199,18 @@ class HCClientPresentation
     bool HCSetPreference(string key, bool enabled)
     {
         if (m_Stopped) { return false; }
+        if (key == "snow_look")
+        {
+            m_LastRefusal = "";
+            m_SnowPreference = enabled;
+            HCSnowLook.HCPresentation((m_EffectiveMask & HCClientPresentationSettings.GRADE) != 0, m_SnowPreference, m_Alive);
+            HCReportSnow();
+            string savedSnow = "0";
+            if (enabled) { savedSnow = "1"; }
+            GetGame().SetProfileString(SNOW_PROFILE_KEY, savedSnow);
+            GetGame().SaveProfile();
+            return true;
+        }
         int bit = HCClientPresentationSettings.HCBit(key);
         if (bit < 0) { HCRefuse("unknown_setting"); return false; }
         m_LastRefusal = "";
@@ -217,6 +259,8 @@ class HCClientPresentation
         }
         else if (!m_Sound) { m_Sound = new HCEnvSound; }
         m_EffectiveMask = desired;
+        HCSnowLook.HCPresentation((desired & HCClientPresentationSettings.GRADE) != 0, m_SnowPreference, m_Alive);
+        HCReportSnow();
         m_Next = 0;
         m_HintElapsed = 0;
         m_SignsElapsed = 0;
@@ -229,7 +273,10 @@ class HCClientPresentation
     void HCUpdate(float timeslice, bool allowInput)
     {
         // No owner callbacks, native queries, clock reads, saves or scans off.
-        if (m_Stopped || m_EffectiveMask == 0) { return; }
+        if (m_Stopped) { return; }
+        if (m_Seasons) { m_Seasons.HCPushSnow(); }
+        HCReportSnow();
+        if (m_EffectiveMask == 0) { return; }
         if ((m_EffectiveMask & HCClientPresentationSettings.GRADE) != 0 && (!m_Seasons || !m_Lighting) && m_SeasonStartAttempts < SEASON_START_MAX_ATTEMPTS)
         {
             if (timeslice > 0.0 && timeslice <= SEASON_START_RETRY_SECONDS)
@@ -248,12 +295,21 @@ class HCClientPresentation
                 if (m_Sound) { m_Sound.StopSound(); }
             }
             m_Alive = false;
+            HCSnowLook.HCPresentation((m_EffectiveMask & HCClientPresentationSettings.GRADE) != 0, m_SnowPreference, false);
+            HCReportSnow();
             m_HintElapsed = 0;
             m_SignsElapsed = 0;
             m_SoundElapsed = 0;
             return;
         }
         m_Alive = true;
+        HCSnowLook.HCPresentation((m_EffectiveMask & HCClientPresentationSettings.GRADE) != 0, m_SnowPreference, true);
+        HCReportSnow();
+        if (!m_SnowUsed && HCSnowLook.HCApplied())
+        {
+            m_SnowUsed = true;
+            HCModuleReadiness.HCUse("ClientUI", "snow_look_applied");
+        }
         // Preserve each active owner's elapsed time when its lane yields.
         if (m_Hints) { m_HintElapsed = m_HintElapsed + timeslice; }
         if (m_Signs) { m_SignsElapsed = m_SignsElapsed + timeslice; }
@@ -274,6 +330,25 @@ class HCClientPresentation
             if (lane == 1 && m_Signs) { m_Signs.HCTickEffects(m_SignsElapsed); m_SignsElapsed = 0; }
             if (lane == 2 && m_Sound) { m_Sound.Update(m_SoundElapsed); m_SoundElapsed = 0; }
         }
+    }
+
+    protected void HCReportSnow()
+    {
+        int reason = HCSnowLook.HCReason();
+        if (reason == m_LastSnowReason) { return; }
+        m_LastSnowReason = reason;
+        string code = "stopped";
+        if (reason == 1) { code = "dead"; }
+        if (reason == 2) { code = "grade_off"; }
+        if (reason == 3) { code = "pref_off"; }
+        if (reason == 4) { code = "snapshot_v1"; }
+        if (reason == 5) { code = "snapshot_expired"; }
+        if (reason == 6) { code = "not_winter"; }
+        if (reason == 7) { code = "no_snowfall"; }
+        if (reason == 8) { code = "active"; }
+        string state = "off";
+        if (reason == 8) { state = "on"; }
+        Print("[HC Seasons] client_snow_look=" + state + " reason=" + code);
     }
 
     int HCHandleCount()
@@ -311,6 +386,8 @@ class HCClientPresentation
         HCReconcile();
         if (m_Holdouts) { m_Holdouts.Stop(); m_Holdouts = null; }
         HCSeasonVisualClient.HCReset();
+        HCSnowLook.HCReset();
+        HCReportSnow();
         m_Alive = false;
         m_Settings = new HCClientPresentationSettings;
         if (s_Current == this) { s_Current = null; }
