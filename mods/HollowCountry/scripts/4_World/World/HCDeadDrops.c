@@ -432,10 +432,12 @@ class HCDeadDrops : HCModule
             if (recordedIndex < 0) return;
             module.m_State.Rows[removalIndex].SurvivorDeposits.Remove(recordedIndex);
             module.m_Dirty = true; module.m_Unsaved = true;
-            if (module.m_Ready) { module.SaveChanged(); }
-            else
+            bool revokeSaved = false;
+            if (module.m_Ready) { revokeSaved = module.SaveChanged(); }
+            if (revokeSaved) { return; }
+            module.m_RevocationsUnsaved++;
+            if (!module.m_Ready)
             {
-                module.m_RevocationsUnsaved++;
                 Print("[HC DeadDrops] provenance_revoked reason=store_faulted persist=pending");
             }
             return;
