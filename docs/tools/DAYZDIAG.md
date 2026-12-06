@@ -43,6 +43,14 @@ vanilla), so Diag still strict-compiles every base script:
 python3 -B -m tools.setup.diag_session --launch --tag edit-003 --core-only
 ```
 
+The stock mission carries no HC data, so data-backed modules report `ready=false`
+(observed 2026-12-06: Shelters, Scenes, Infected, HordeMigration, Pickers and others).
+`--hc-mission` stages the repo `mission/hollow-country` allowlist (the same 515 files
+the compile gate pins) under the staged mission. `--ray-probe` arms the interior ray
+probe in the server profile before boot. A refusal names the failing step (`plan`,
+`staging` or `launch`); the read-only idle guard retries a dropped interop reply, the
+launch itself never retries.
+
 Observed 2026-11-21 (session full-005, core-only): the Diag server compiled the GameLib,
 Game (491 files) and World (2613 files) modules with HollowCountry included, with no
 script errors. Then it logged `Player dpid=2 added`, counted down

@@ -280,6 +280,19 @@ def stage(plan):
     write_new(plan.runtime / MARKER, (json.dumps(receipt, indent=2) + '\n').encode())
 
 
+def stage_hc_mission(plan):
+    """Overlay the repo HC mission data at the commit under test; never an installed copy."""
+    from tools.setup import wine_compile_probe
+    files = wine_compile_probe.hc_mission_inputs(plan.repo)
+    target = plan.runtime / 'mpmissions' / MISSION / 'hollow-country'
+    if target.exists():
+        raise Refused('staged mission already holds hollow-country data')
+    for name, data in files.items():
+        pbo.safe_name(name)
+        write_new(target / name, data)
+    print('HC mission data staged: files=' + str(len(files)) + ' bytes=' + str(sum(map(len, files.values()))))
+
+
 def stage_ray_probe(plan):
     """Arm HCInteriorRayProbe before boot; registration reads the flag at RegisterModules."""
     probe = plan.runtime / 'profiles/server/HollowCountry/rayprobe'
@@ -352,6 +365,9 @@ def main(argv=None):
                              '(' + ', '.join(sorted(DIAG_OPTIONAL)) + ')')
     parser.add_argument('--core-only', action='store_true',
                         help='load only the base addon (no Workshop dependencies, no AI addon)')
+    parser.add_argument('--hc-mission', action='store_true',
+                        help='--launch only: stage the repo mission/hollow-country data (the compile gate\'s '
+                             'pinned allowlist) under the stock mission, so data-backed modules can start')
     parser.add_argument('--ray-probe', action='store_true',
                         help='--launch only: arm the interior ray probe in the server profile before boot '
                              '(arm.flag plus input.json with slice_ms=32, units_per_tick=256)')
@@ -374,6 +390,8 @@ def main(argv=None):
         elif args.launch:
             step = 'staging'
             stage(plan)
+            if args.hc_mission:
+                stage_hc_mission(plan)
             if args.ray_probe:
                 stage_ray_probe(plan)
             # Never retry: a lost response can follow a successful launch.
