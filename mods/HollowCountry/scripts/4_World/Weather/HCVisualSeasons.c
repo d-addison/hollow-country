@@ -288,8 +288,18 @@ class HCVisualSeasons
         }
     }
 
+    // HCVisualSeasonIO.HCLoadConfig hands this 4_World config to HCSeasonVisualPolicy.HCConfigure,
+    // which keeps it in the 3_Game static HCc2SeasonTuning.s_Config (c2_AtmosConfig.c:29). Release it
+    // on stop and on destruction so mission teardown does not report it leaked (DayZDiag 12-06);
+    // a later HCc2SeasonTuning.HCGet() reloads the plain 3_Game tuning.
+    void ~HCVisualSeasons()
+    {
+        HCc2SeasonTuning.HCSet(null);
+    }
+
     void HCStop()
     {
+        HCc2SeasonTuning.HCSet(null);
         if (!m_Running) { return; }
         HCAdvance(GetGame().GetTickTime());
         m_Store.HCStop();
