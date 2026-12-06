@@ -24,6 +24,9 @@ class HCSeasonVisualClient
     protected string m_LastReceipt;
     protected string m_LastSnapshot;
     protected bool m_HasV2;
+    protected bool m_SeenV2;
+    protected bool m_V1Pending;
+    protected float m_V1At;
     protected static bool s_UsedV2;
     protected int m_TailRevision;
     protected int m_Source = -1;
@@ -63,6 +66,8 @@ class HCSeasonVisualClient
         float now = GetGame().GetTickTime();
         bool accepted = HCAccept(HCSeasonVisualPolicy.VERSION, revision, phaseCode, now, true);
         if (!accepted) { return; }
+        m_SeenV2 = true;
+        m_V1Pending = false;
         m_HasV2 = true;
         m_Source = source;
         m_TailRevision = revision;
@@ -83,6 +88,18 @@ class HCSeasonVisualClient
         if (line == m_LastSnapshot) { return; }
         m_LastSnapshot = line;
         Print("" + line);
+    }
+
+    // Called by the existing presentation update at most once per second.
+    void HCUpdate()
+    {
+        float now = GetGame().GetTickTime();
+        if (m_V1Pending && !m_SeenV2 && now - m_V1At >= 10.0)
+        {
+            m_V1Pending = false;
+            HCLogSnapshot("[HC Seasons] client_snapshot=v1");
+        }
+        HCPushSnow();
     }
 
     void HCPushSnow()
@@ -151,7 +168,13 @@ class HCSeasonVisualClient
         if (phaseCode == -1) { HCReport("off", "server_off"); }
         else { HCReport("ready", "server_snapshot"); }
         HCPushSnow();
-        if (!v2 && !m_HasV2 && version == HCSeasonVisualPolicy.VERSION) { HCLogSnapshot("[HC Seasons] client_snapshot=v1"); }
+        // Preserve the first accepted v1 uptime across heartbeats. A paired
+        // v2 tail cancels this evidence line before the update can emit it.
+        if (!v2 && !m_SeenV2 && !m_V1Pending && m_LastSnapshot == "")
+        {
+            m_V1Pending = true;
+            m_V1At = now;
+        }
         return true;
     }
 
@@ -199,6 +222,9 @@ class HCSeasonVisualClient
 
     void HCStop()
     {
+        m_SeenV2 = false;
+        m_V1Pending = false;
+        m_V1At = 0.0;
         m_HasV2 = false;
         m_Source = -1;
         HCSnowLook.HCSnapshot(-1, -1, false, false);
