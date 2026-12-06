@@ -104,7 +104,28 @@ modded class HCObserverTransitionGate
 
 class HCSettlementDecay : HCModule
 {
-    protected ref HCActivityCounters m_Activity = new HCActivityCounters("rows changed props refused fault world_unavailable budget history_pending visual_cap no_visual quiet_300m_60s quiet_wait candidates exhausted position_or_water surface slope occupied_15m building_standoff occupancy_cap class_missing create_failed bounds");
+    protected ref HCStepTimer m_HCSteps;
+    protected int m_HCStep_history;
+    protected int m_HCStep_visual;
+    protected int m_HCStep_occupancy;
+
+    protected void HCEnsureSteps()
+    {
+        if (m_HCSteps) { return; }
+        m_HCSteps = new HCStepTimer("SettlementDecay");
+        m_HCStep_history = m_HCSteps.HCDefine("history");
+        m_HCStep_visual = m_HCSteps.HCDefine("visual");
+        m_HCStep_occupancy = m_HCSteps.HCDefine("occupancy");
+    }
+
+    protected void HCMeasureStep(int step, string item, int started)
+    {
+        int ticks = TickCount(started);
+        m_HCSteps.HCAdd(step, ticks);
+        m_HCSteps.HCItem(item, ticks);
+    }
+
+    protected ref HCActivityCounters m_Activity = new HCActivityCounters("rows changed props refused fault world_unavailable budget history_pending visual_cap no_visual quiet_300m_60s quiet_wait candidates exhausted position_or_water surface slope occupied_15m building_standoff occupancy_cap class_missing create_failed bounds occupancy_deferred");
     protected ref HCSettlementState m_State;
     protected ref HCSettlementDecayStore m_Store;
     protected ref HCWorldData m_Catalog;
@@ -123,6 +144,8 @@ class HCSettlementDecay : HCModule
     static const float VISUAL_BOX_HEIGHT = 4.0;
     static const int VISUAL_QUERY_CAP = 64;
     protected int m_MaxQueryTicks;
+    protected int m_HCVisualRetry = -1;
+    protected int m_HCOccupancyTicks;
     // 0.35 / 3 (~6.7 degrees) admits gentle ground without conspicuous tilt
     // or burying a <=6 m decorative prop. Probe both signs of both axes.
     static const float VISUAL_SLOPE_RISE = 0.35;
@@ -390,6 +413,17 @@ class HCSettlementDecay : HCModule
 
     protected string HCVisualOccupancy(vector point)
     {
+        int started = TickCount(0);
+        string result = HCMeasuredOccupancy(point);
+        int ticks = TickCount(started);
+        m_HCOccupancyTicks += ticks;
+        m_HCSteps.HCAdd(m_HCStep_occupancy, ticks);
+        m_HCSteps.HCItem("occupancy_query", ticks);
+        return result;
+    }
+
+    protected string HCMeasuredOccupancy(vector point)
+    {
         // At most 24 owned props; refuse before any scenery exemption.
         foreach (Object placed : m_Props)
         {
@@ -399,6 +433,9 @@ class HCSettlementDecay : HCModule
             float placedClearance = VISUAL_FOOTPRINT_RADIUS + VISUAL_CLEARANCE;
             if (vector.DistanceSq(point, placedPosition) <= placedClearance * placedClearance) { return "occupied_15m"; }
         }
+        // Neither measured interiors nor world places exposes a loaded static
+        // building-origin index. Keep the authoritative native query.
+        if (!HCWorkBudget.HCHeavyAdmit("decay_occupancy", 10)) { return "occupancy_deferred"; }
         array<Object> nearby = new array<Object>;
         array<CargoBase> cargo = new array<CargoBase>;
         // Game.c:930. Small local broad phase only; no building-origin search
@@ -447,6 +484,16 @@ class HCSettlementDecay : HCModule
 
     protected void Visual(int index, int now)
     {
+        int started = TickCount(0);
+        m_HCOccupancyTicks = 0;
+        HCMeasuredVisual(index, now);
+        int ticks = TickCount(started) - m_HCOccupancyTicks;
+        m_HCSteps.HCAdd(m_HCStep_visual, ticks);
+        m_HCSteps.HCItem("visual_candidate", ticks);
+    }
+
+    protected void HCMeasuredVisual(int index, int now)
+    {
         if (m_Props.Count() >= 24 || m_PropSlots[index] >= 4) { m_Activity.Add("visual_cap"); return; }
         HCSettlementTown town = m_State.Towns[index];
         if (town.Ransack < 1) { m_Activity.Add("no_visual"); return; }
@@ -486,6 +533,13 @@ class HCSettlementDecay : HCModule
         // Include both native queries and bounded classification, even refusals.
         int queryStart = TickCount(0);
         string occupied = HCVisualOccupancy(point);
+        if (occupied == "occupancy_deferred")
+        {
+            m_VisualAttempts[index] = m_VisualAttempts[index] - 1;
+            m_HCVisualRetry = index;
+            m_Activity.Add("occupancy_deferred");
+            return;
+        }
         int queryTicks = TickCount(queryStart);
         m_MaxQueryTicks = Math.Max(m_MaxQueryTicks, queryTicks);
         if (occupied != "") { HCVisualRefused(index, occupied); return; }
@@ -528,6 +582,14 @@ class HCSettlementDecay : HCModule
 
     override void OnTick(float deltaTime)
     {
+        HCEnsureSteps();
+        int tickStarted = TickCount(0);
+        HCMeasuredTick(deltaTime);
+        m_HCSteps.HCEndTick(TickCount(tickStarted));
+    }
+
+    protected void HCMeasuredTick(float deltaTime)
+    {
         if (m_Activity.HCDue(deltaTime))
         {
             string gauges = " initialized=" + m_Initialized.ToString() + " fault=" + m_Fault.ToString();
@@ -536,7 +598,7 @@ class HCSettlementDecay : HCModule
         }
         if (m_Fault || !(deltaTime > 0)) { return; }
         m_Elapsed += Math.Min(deltaTime, 60);
-        if (!m_HistoryPending && m_Elapsed < 10) { return; }
+        if (m_HCVisualRetry < 0 && !m_HistoryPending && m_Elapsed < 10) { return; }
         HCWorldModule world = HCWorldModule.Get();
         if (!world) { m_Activity.Add("world_unavailable"); return; }
         int now = HCWorldClock.UTC();
@@ -545,6 +607,13 @@ class HCSettlementDecay : HCModule
         if (m_State.Epoch != world.Epoch() || now < m_State.SavedUtc) { Fail(); return; }
         m_WorkBudget.HCReset(1);
         if (!m_WorkBudget.HCContinue()) { m_Activity.Add("budget"); m_WorkBudget.HCDeferred(GetName(), 1); return; }
+        if (m_HCVisualRetry >= 0)
+        {
+            int retryIndex = m_HCVisualRetry;
+            m_HCVisualRetry = -1;
+            Visual(retryIndex, now);
+            return;
+        }
         int index = m_Cursor;
         HCReached.Mark("settlement_decay.row");
         HCSettlementTown town = m_State.Towns[index];
@@ -557,7 +626,9 @@ class HCSettlementDecay : HCModule
         }
         if (now < m_TownNow) { Fail(); return; }
         int sliceSeverity;
+        int historyStarted = TickCount(0);
         m_FactNext = world.HCScanDamage(town.Id, m_TownNow, m_FactNext, sliceSeverity);
+        HCMeasureStep(m_HCStep_history, "damage_history", historyStarted);
         m_FactSeverity = Math.Max(m_FactSeverity, sliceSeverity);
         if (m_FactNext >= 0) { m_Activity.Add("history_pending"); m_WorkBudget.HCDeferred(GetName(), 1); return; }
         m_Activity.Add("rows");
@@ -603,6 +674,7 @@ class HCSettlementDecay : HCModule
             HCSaveScheduler.HCFlush(m_SaveJob);
             HCSaveScheduler.HCUnregister(m_SaveJob);
         }
+        m_HCVisualRetry = -1;
         m_Started = false;
         m_Initialized = false;
         m_State = null;

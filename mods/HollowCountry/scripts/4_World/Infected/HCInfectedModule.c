@@ -28,6 +28,37 @@ class HCHordeSweep
 
 class HCInfectedModule : HCModule
 {
+    protected ref HCStepTimer m_HCSteps;
+    protected int m_HCStep_releases;
+    protected int m_HCStep_migration;
+    protected int m_HCStep_pack_tick;
+    protected int m_HCStep_search_tick;
+    protected int m_HCStep_extend_route;
+    protected int m_HCStep_adoption;
+    protected int m_HCStep_actors;
+    protected int m_HCStep_save;
+
+    protected void HCEnsureSteps()
+    {
+        if (m_HCSteps) { return; }
+        m_HCSteps = new HCStepTimer("Infected");
+        m_HCStep_releases = m_HCSteps.HCDefine("releases");
+        m_HCStep_migration = m_HCSteps.HCDefine("migration");
+        m_HCStep_pack_tick = m_HCSteps.HCDefine("pack_tick");
+        m_HCStep_search_tick = m_HCSteps.HCDefine("search_tick");
+        m_HCStep_extend_route = m_HCSteps.HCDefine("extend_route");
+        m_HCStep_adoption = m_HCSteps.HCDefine("adoption");
+        m_HCStep_actors = m_HCSteps.HCDefine("actors");
+        m_HCStep_save = m_HCSteps.HCDefine("save");
+    }
+
+    protected void HCMeasureStep(int step, string item, int started)
+    {
+        int ticks = TickCount(started);
+        m_HCSteps.HCAdd(step, ticks);
+        m_HCSteps.HCItem(item, ticks);
+    }
+
     static HCInfectedModule Instance;
     protected ref HCInfectedConfig m_Config;
     protected ref HCOperationalStatus m_HCOwnerStatus = new HCOperationalStatus;
@@ -1238,8 +1269,20 @@ class HCInfectedModule : HCModule
 
     override void OnTick(float deltaTime)
     {
+        HCEnsureSteps();
+        int tickStarted = TickCount(0);
+        HCMeasuredTick(deltaTime);
+        m_HCSteps.HCEndTick(TickCount(tickStarted));
+    }
+
+    protected void HCMeasuredTick(float deltaTime)
+    {
+        int stepStarted = TickCount(0);
         HCNativeInfectedPack.RetryPendingReleases();
+        HCMeasureStep(m_HCStep_releases, "pending_releases", stepStarted);
+        stepStarted = TickCount(0);
         HCEcologyMigration.Tick();
+        HCMeasureStep(m_HCStep_migration, "ecology_migration", stepStarted);
         if (!m_Healthy || !GetGame().IsServer())
             return;
         int nowUtc = HCInfectedClock.UtcSeconds();
@@ -1301,7 +1344,9 @@ class HCInfectedModule : HCModule
             if (!adoptionDue && m_Packs[p] && p == packTick && packWork.HCTakeFor(HCUnitBudget.HC_WORK_INFECTED, record.Reserved))
             {
                 maintenance += record.Reserved;
+                stepStarted = TickCount(0);
                 bool routeAlive = m_Packs[p].Tick(m_Now);
+                HCMeasureStep(m_HCStep_pack_tick, "native_pack", stepStarted);
                 SnapshotRoute(record, m_Packs[p]);
                 if (!routeAlive)
                 {
@@ -1328,14 +1373,20 @@ class HCInfectedModule : HCModule
         for (int s = m_Investigators.Count() - 1; s >= 0; s--)
         {
             HCInfectedActor investigator = m_Investigators[s];
-            if (!investigator.SearchPack || !investigator.SearchPack.Tick(m_Now))
+            stepStarted = TickCount(0);
+            bool searchAlive = false;
+            if (investigator.SearchPack) { searchAlive = investigator.SearchPack.Tick(m_Now); }
+            HCMeasureStep(m_HCStep_search_tick, "search_pack", stepStarted);
+            if (!searchAlive)
             {
                 investigator.SearchPack = null;
                 m_Investigators.Remove(s);
             }
-            else if (!adoptionDue && m_RoutesRemaining > 0 && investigator.SearchPack.ExtendRoute())
+            else if (!adoptionDue && m_RoutesRemaining > 0)
             {
-                m_RoutesRemaining--;
+                stepStarted = TickCount(0);
+                if (investigator.SearchPack.ExtendRoute()) { m_RoutesRemaining--; }
+                HCMeasureStep(m_HCStep_extend_route, "search_route", stepStarted);
             }
         }
         bool adopted = false;
@@ -1343,7 +1394,9 @@ class HCInfectedModule : HCModule
         {
             // Adoption gets its own bounded tick rather than doubling scan work.
             adopted = true;
+            stepStarted = TickCount(0);
             TryAdopt(nowUtc);
+            HCMeasureStep(m_HCStep_adoption, "adoption_scan", stepStarted);
             m_NextAdopt = m_Now + m_Config.SaveIntervalSeconds;
         }
         else
@@ -1389,7 +1442,9 @@ class HCInfectedModule : HCModule
             HCUnitBudget sharedWork = HCServer.HCTickWork();
             while (work > 0 && m_Cursor < m_Actors.Count() && sharedWork.HCTakeFor(HCUnitBudget.HC_WORK_INFECTED, 1))
             {
+                stepStarted = TickCount(0);
                 SampleActor(m_Actors[m_Cursor]);
+                HCMeasureStep(m_HCStep_actors, "actor_sample", stepStarted);
                 HCReached.Mark("infected.actor_sample");
                 m_Cursor++;
                 work--;
@@ -1406,7 +1461,9 @@ class HCInfectedModule : HCModule
         }
         if (m_SaveJob && !HCSaveScheduler.HCRegistered(m_SaveJob) && (m_SaveJob.HCDirty || m_SaveJob.HCInFlight))
         {
+            stepStarted = TickCount(0);
             m_SaveJob.HCStep();
+            HCMeasureStep(m_HCStep_save, "save_step", stepStarted);
         }
     }
 

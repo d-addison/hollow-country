@@ -134,6 +134,33 @@ modded class HCModuleRegistry
 
 modded class ChernarusPlusData
 {
+    protected ref HCStepTimer m_HCSteps;
+    protected int m_HCStep_seasons;
+    protected int m_HCStep_publish;
+    protected int m_HCStep_snow_limits;
+    protected int m_HCStep_forecast;
+    protected int m_HCStep_volfog;
+
+    protected void HCEnsureSteps()
+    {
+        if (m_HCSteps) { return; }
+        m_HCSteps = new HCStepTimer("WeatherDays");
+        m_HCStep_seasons = m_HCSteps.HCDefine("seasons");
+        m_HCStep_publish = m_HCSteps.HCDefine("publish");
+        m_HCStep_snow_limits = m_HCSteps.HCDefine("snow_limits");
+        m_HCStep_forecast = m_HCSteps.HCDefine("forecast");
+        m_HCStep_volfog = m_HCSteps.HCDefine("volfog");
+    }
+
+    protected void HCMeasureStep(int step, string item, int started)
+    {
+        int ticks = TickCount(started);
+        m_HCSteps.HCAdd(step, ticks);
+        m_HCSteps.HCItem(item, ticks);
+    }
+
+    protected int m_HCForecastNext = -1;
+    protected bool m_HCForecastRestart;
     protected bool m_HCWeatherDaysActive;
     protected bool m_HCWeatherDaysSuspended;
     protected bool m_HCSnowLimitsWritten;
@@ -214,6 +241,7 @@ modded class ChernarusPlusData
         if (m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen()) { return false; }
         if (code == 0)
         {
+            m_HCForecastRestart = true;
             m_HCWeatherAdminDay = -1;
             m_HCWeatherAdminUntil = 0;
             m_HCWeatherCalm = 0;
@@ -242,6 +270,7 @@ modded class ChernarusPlusData
         if (code == 2) { profileName = "calm"; }
         else if (code == 3) { profileName = "fog"; }
         else if (code == 4) { profileName = "bad"; }
+        m_HCForecastRestart = true;
         m_HCWeatherAdminDay = chosen;
         m_HCWeatherAdminUntil = GetGame().GetTickTime() + 1800;
         m_HCWeatherCalm = 0;
@@ -272,6 +301,8 @@ modded class ChernarusPlusData
         if (!m_HCVisualSeasons) { m_HCVisualSeasons = new HCVisualSeasons; }
         m_HCVisualSeasons.HCStart(true);
         HCWinterTerrainAdmission.HCReport(m_HCVisualSeasons); // HC-50: one fail-closed receipt per start
+        m_HCForecastNext = -1;
+        m_HCForecastRestart = true;
         m_HCWeatherDay = -1;
         m_HCWeatherSlot = -1;
         m_HCWeatherPhase = "unavailable";
@@ -343,11 +374,23 @@ modded class ChernarusPlusData
 
     void HCTickWeatherDays()
     {
+        HCEnsureSteps();
+        int tickStarted = TickCount(0);
+        HCMeasuredTick();
+        m_HCSteps.HCEndTick(TickCount(tickStarted));
+    }
+
+    protected void HCMeasuredTick()
+    {
         if (!m_HCWeatherDaysActive || !GetGame() || !GetGame().IsServer()) return;
         // The season clock counts server running time, so it ticks even while a
         // foreign controller holds the sky.
+        int stepStarted = TickCount(0);
         if (m_HCVisualSeasons) { m_HCVisualSeasons.HCTick(); }
+        HCMeasureStep(m_HCStep_seasons, "visual_seasons", stepStarted);
+        stepStarted = TickCount(0);
         HCPublishSeason();
+        HCMeasureStep(m_HCStep_publish, "season_publish", stepStarted);
         if (m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen())
         {
             if (!m_HCWeatherDaysSuspended)
@@ -355,6 +398,8 @@ modded class ChernarusPlusData
                 HCReleaseSnowLimits();
                 Print("[HollowCountry] V2 weather suspended: foreign mission weather/frozen controller");
             }
+            m_HCForecastNext = -1;
+            m_HCForecastRestart = true;
             m_HCWeatherDaysSuspended = true;
             return;
         }
@@ -365,6 +410,7 @@ modded class ChernarusPlusData
             if (GetGame().GetTickTime() < m_HCWeatherAdminUntil) { day = m_HCWeatherAdminDay; }
             else
             {
+                m_HCForecastRestart = true;
                 m_HCWeatherAdminDay = -1;
                 m_HCWeatherCalm = 0;
                 Print("[HollowCountry] V2 weather admin override expired; real day profile resumes");
@@ -396,27 +442,40 @@ modded class ChernarusPlusData
         // lingering native interpolation after wind rises or the morning ends.
         m_Weather.GetFog().SetLimits(0.0, fog);
         int slot = Math.Floor(hour * 4);
-        if (changed || boundary || slot != m_HCWeatherSlot || m_HCWeatherDaysSuspended)
+        if (changed || boundary || slot != m_HCWeatherSlot || m_HCWeatherDaysSuspended || m_HCForecastRestart)
         {
             m_HCWeatherSlot = slot;
             float snowLimit = 0.0;
             if (phase == "winter") { snowLimit = HCSeasonVisualPolicy.WINTER_SNOWFALL; }
+            stepStarted = TickCount(0);
             HCWriteSnowLimits(snowLimit);
+            HCMeasureStep(m_HCStep_snow_limits, "snow_limits", stepStarted);
             m_Weather.GetFog().Set(fog, 30.0, 0.0);
             HCModuleReadiness.HCUse("WeatherDays", "profile_applied");
-            if (changed || boundary || m_HCWeatherDaysSuspended)
-            {
-                HCWeatherDaysForecast(EWeatherPhenomenon.OVERCAST);
-                HCWeatherDaysForecast(EWeatherPhenomenon.RAIN);
-                HCWeatherDaysForecast(EWeatherPhenomenon.WIND_MAGNITUDE);
-                HCWeatherDaysForecast(EWeatherPhenomenon.WIND_DIRECTION);
-                HCWeatherDaysForecast(EWeatherPhenomenon.SNOWFALL);
-            }
+            m_HCForecastNext = 0;
+            m_HCForecastRestart = false;
+        }
+        // Snow limits are committed before the first phenomenon. Restarting a
+        // slot/override discards the old spread; never apply an old remainder.
+        if (m_HCForecastNext >= 0)
+        {
+            stepStarted = TickCount(0);
+            string forecastItem = "overcast";
+            if (m_HCForecastNext == 0) { HCWeatherDaysForecast(EWeatherPhenomenon.OVERCAST); }
+            else if (m_HCForecastNext == 1) { forecastItem = "rain"; HCWeatherDaysForecast(EWeatherPhenomenon.RAIN); }
+            else if (m_HCForecastNext == 2) { forecastItem = "wind_magnitude"; HCWeatherDaysForecast(EWeatherPhenomenon.WIND_MAGNITUDE); }
+            else if (m_HCForecastNext == 3) { forecastItem = "wind_direction"; HCWeatherDaysForecast(EWeatherPhenomenon.WIND_DIRECTION); }
+            else { forecastItem = "snowfall"; HCWeatherDaysForecast(EWeatherPhenomenon.SNOWFALL); }
+            HCMeasureStep(m_HCStep_forecast, forecastItem, stepStarted);
+            m_HCForecastNext++;
+            if (m_HCForecastNext >= 5) { m_HCForecastNext = -1; }
         }
         // Follow the same observed target on this existing bounded server tick.
         // Native weather values already interpolate; do not leave valley haze
         // at its previous quarter-hour sample after wind rises or dawn ends.
+        stepStarted = TickCount(0);
         CalculateVolFog(cloud, m_Weather.GetWindSpeed(), 0.0);
+        HCMeasureStep(m_HCStep_volfog, "volfog", stepStarted);
         m_HCWeatherDaysSuspended = false;
     }
 

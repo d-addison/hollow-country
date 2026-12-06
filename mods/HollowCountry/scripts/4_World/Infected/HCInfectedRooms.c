@@ -183,6 +183,10 @@ class HCInfectedRoomCatalog
     protected static int s_LastBindFilterTicks = 0;
     protected static int s_LastBindAdmissionTicks = 0;
     protected static bool s_ConflictsResolved = false;
+    protected static int s_ConflictCursor;
+    protected static int s_BindingRevision;
+    protected static int s_MergedRevision = -1;
+    protected static ref array<ref HCInfectedRoomBinding> s_MergedBindings = new array<ref HCInfectedRoomBinding>;
     protected static bool s_TemplateLogged = false;
     protected static string s_TemplateReason = "rooms_templates_not_loaded";
     protected static int s_TemplateCovered = 0;
@@ -488,6 +492,10 @@ class HCInfectedRoomCatalog
 
     static void ClearProduction()
     {
+        s_BindingRevision++;
+        s_MergedRevision = -1;
+        s_MergedBindings.Clear();
+        s_ConflictCursor = 0;
         s_ProductionBindings.Clear();
         s_ProductionClasses.Clear();
         s_ProductionAttempted = false;
@@ -817,6 +825,9 @@ class HCInfectedRoomCatalog
             coverage.Insert(ownedClass);
         }
         s_ProductionBindings = staged;
+        s_BindingRevision++;
+        s_ConflictsResolved = false;
+        s_ConflictCursor = 0;
         s_ProductionClasses = coverage;
         s_ProductionReason = "rooms_admitted_measurements_path_audio_doors_pending";
         return true;
@@ -1256,6 +1267,7 @@ class HCInfectedRoomCatalog
                     victim = i;
             }
             s_TemplateBindings.Remove(victim);
+            s_BindingRevision++;
         }
     }
 
@@ -1383,6 +1395,7 @@ class HCInfectedRoomCatalog
             if (s_ProductionBindings[index].HouseObject == house)
             {
                 s_ProductionBindings.Remove(index);
+                s_BindingRevision++;
             }
             else
             {
@@ -1400,6 +1413,7 @@ class HCInfectedRoomCatalog
             if (s_TemplateBindings[index].HouseObject == house)
             {
                 s_TemplateBindings.Remove(index);
+                s_BindingRevision++;
             }
             else
             {
@@ -1417,8 +1431,11 @@ class HCInfectedRoomCatalog
     static void MarkConflict(House house)
     {
         DropTemplate(house);
-        if (s_ConflictHouses.Count() < MAX_PRODUCTION_HOUSES)
+        if (!ConflictKnown(house) && s_ConflictHouses.Count() < MAX_PRODUCTION_HOUSES)
+        {
             s_ConflictHouses.Insert(house);
+            s_BindingRevision++;
+        }
         NoteTemplateRefusal("rooms_conflict", house.GetType());
     }
 
@@ -1471,6 +1488,7 @@ class HCInfectedRoomCatalog
         s_BindStamp++;
         binding.Stamp = s_BindStamp;
         s_TemplateBindings.Insert(binding);
+        s_BindingRevision++;
     }
 
     // The module tick calls this once per tick. Without it the budget is never reset and the cap
@@ -1491,29 +1509,27 @@ class HCInfectedRoomCatalog
             return;
         if (s_ProductionReason != "rooms_admitted_measurements_path_audio_doors_pending")
             return;
-        s_ConflictsResolved = true;
-        ref array<House> claimed = new array<House>;
-        ref map<House, bool> claimedIndex = new map<House, bool>;
-        foreach (HCInfectedRoomBinding legacy : s_ProductionBindings)
+        // Removal swaps the last row into the cursor: inspect it next, and
+        // charge every visited row (including null/duplicate houses).
+        int checks = 0;
+        while (s_ConflictCursor < s_ProductionBindings.Count() && checks < 64)
         {
-            if (!legacy.HouseObject || claimed.Count() >= MAX_PRODUCTION_HOUSES)
-                continue;
-            HCInteriorTemplateClassRow legacyRow = HCInteriorTemplates.ClassRow(legacy.HouseObject.GetType());
-            if (!legacyRow || legacyRow.Rooms != "covered")
-                continue;
-            if (!claimedIndex.Contains(legacy.HouseObject))
+            HCInfectedRoomBinding legacy = s_ProductionBindings[s_ConflictCursor];
+            checks++;
+            HCInteriorTemplateClassRow legacyRow = null;
+            if (legacy.HouseObject) { legacyRow = HCInteriorTemplates.ClassRow(legacy.HouseObject.GetType()); }
+            if (legacyRow && legacyRow.Rooms == "covered")
             {
-                claimedIndex.Insert(legacy.HouseObject, true);
-                claimed.Insert(legacy.HouseObject);
+                House conflicted = legacy.HouseObject;
+                // Drop just the inspected row: duplicate claims consume their
+                // own cursor check rather than an unbounded nested scan.
+                s_ProductionBindings.Remove(s_ConflictCursor);
+                s_BindingRevision++;
+                if (!ConflictKnown(conflicted)) { MarkConflict(conflicted); }
             }
+            else { s_ConflictCursor++; }
         }
-        foreach (House conflicted : claimed)
-        {
-            DropLegacy(conflicted);
-            DropTemplate(conflicted);
-            if (!ConflictKnown(conflicted))
-                MarkConflict(conflicted);
-        }
+        s_ConflictsResolved = s_ConflictCursor >= s_ProductionBindings.Count();
     }
 
     static bool BindPending() { return s_BindPending; }
@@ -1652,21 +1668,27 @@ class HCInfectedRoomCatalog
         }
         ResolveLegacyConflicts();
         BindTemplateHouses(observedClue);
-        ref array<ref HCInfectedRoomBinding> merged = new array<ref HCInfectedRoomBinding>;
-        if (legacyReady)
+        // Until the bounded conflict pass is complete, no unreviewed legacy
+        // claim may authorize a room. Binding changes invalidate this merge
+        // synchronously, including removals, evictions and conflict markers.
+        if (legacyReady && !s_ConflictsResolved) { return; }
+        if (s_MergedRevision != s_BindingRevision)
         {
-            foreach (HCInfectedRoomBinding legacy : s_ProductionBindings)
+            s_MergedBindings.Clear();
+            if (legacyReady)
             {
-                if (!ConflictKnown(legacy.HouseObject))
-                    merged.Insert(legacy);
+                foreach (HCInfectedRoomBinding legacy : s_ProductionBindings)
+                {
+                    if (!ConflictKnown(legacy.HouseObject)) { s_MergedBindings.Insert(legacy); }
+                }
             }
+            foreach (HCInfectedRoomBinding bound : s_TemplateBindings)
+            {
+                if (!ConflictKnown(bound.HouseObject)) { s_MergedBindings.Insert(bound); }
+            }
+            s_MergedRevision = s_BindingRevision;
         }
-        foreach (HCInfectedRoomBinding bound : s_TemplateBindings)
-        {
-            if (!ConflictKnown(bound.HouseObject))
-                merged.Insert(bound);
-        }
-        OrderBindings(observedClue, budget, merged, points);
+        OrderBindings(observedClue, budget, s_MergedBindings, points);
     }
 
     static void OrderBindings(vector observedClue, int budget, array<ref HCInfectedRoomBinding> bindings, out TVectorArray points)

@@ -420,6 +420,25 @@ class HCEscalationState
 
 class HCEscalationClock : HCModule
 {
+    protected ref HCStepTimer m_HCSteps;
+    protected int m_HCStep_clock;
+    protected int m_HCStep_report;
+
+    protected void HCEnsureSteps()
+    {
+        if (m_HCSteps) { return; }
+        m_HCSteps = new HCStepTimer("Escalation");
+        m_HCStep_clock = m_HCSteps.HCDefine("clock");
+        m_HCStep_report = m_HCSteps.HCDefine("report");
+    }
+
+    protected void HCMeasureStep(int step, string item, int started)
+    {
+        int ticks = TickCount(started);
+        m_HCSteps.HCAdd(step, ticks);
+        m_HCSteps.HCItem(item, ticks);
+    }
+
     protected static HCEscalationClock s_Instance;
     protected ref HCV2ThreatStore<HCEscalationState> m_Writer = new HCV2ThreatStore<HCEscalationState>;
     protected ref HCEscalationState m_State;
@@ -562,13 +581,25 @@ class HCEscalationClock : HCModule
 
     override void OnTick(float deltaTime)
     {
+        HCEnsureSteps();
+        int tickStarted = TickCount(0);
+        HCMeasuredTick(deltaTime);
+        m_HCSteps.HCEndTick(TickCount(tickStarted));
+    }
+
+    protected void HCMeasuredTick(float deltaTime)
+    {
         if (!m_Healthy) return;
         if (!HCRecoveryGate.HCReady("escalation")) { Fail(); return; }
+        int stepStarted = TickCount(0);
         int nowUtc = HCGroupClock.Utc();
+        HCMeasureStep(m_HCStep_clock, "clock_read", stepStarted);
         if (nowUtc < m_NowUtc) { Fail(); return; }
         m_NowUtc = nowUtc;
         HCReached.Mark("escalation.clock_step");
+        stepStarted = TickCount(0);
         Report();
+        HCMeasureStep(m_HCStep_report, "state_report", stepStarted);
     }
 
     bool HCFlushRoutine()
@@ -586,7 +617,14 @@ class HCEscalationClock : HCModule
         m_SaveStepTime = now;
         // A day/hour watermark can advance while an older image is in flight.
         // Retain the existing SaveStep revision-refresh contract at commit.
+        HCEnsureSteps();
+        int saveStarted = TickCount(0);
         int result = m_Writer.SaveStep(PATH, m_State, 2048, m_State.SavedUtc);
+        int saveTicks = TickCount(saveStarted);
+        // Scheduler work runs outside OnTick: keep it in deferred spans,
+        // with a named heaviest item, rather than double-counting a tick step.
+        m_HCSteps.HCDeferred(saveTicks);
+        m_HCSteps.HCItem("save_step", saveTicks);
         if (result == HCSaveJob.STEP_FAILED) { Fail(); }
         return result;
     }
