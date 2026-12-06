@@ -125,7 +125,7 @@ class HCInteriorPlacementCursor
                 // #386: one resolve chunk is a heavy item (resolve_tile_slow, R3 218 window 1: 5.7 ms). A refusal
                 // runs nothing: m_Current, m_Resolve, m_Resolved and m_Slot stay as they are, so the same chunk
                 // is retried on a later tick. Yield so the module stops furnishing for this tick.
-                if (!HCWorkBudget.HCHeavyAdmit("interiors_resolve", RESOLVE_HEAVY_MS)) { m_Yield = true; return; }
+                if (!m_Resolve.HCHeavyFallbackPending(m_Current.BuildingClass) && !HCWorkBudget.HCHeavyAdmit("interiors_resolve", RESOLVE_HEAVY_MS)) { m_Yield = true; return; }
                 m_Resolved = m_Resolve.HCStep(m_Current);
                 // A completed candidate loop gets no prop inspection/creation
                 // in the same grant. The resolved house and slot stay pinned.
@@ -166,23 +166,17 @@ class HCInteriorResolvedBuilding
     ref HCInteriorResolveCursor Pending;
 }
 
-// One resolve chunk per admitted HCWorkBudget visit. Cold misses first try up to RAY_ATTEMPTS
-// geometry rays (one native call per grant, see HCRayBuilding), then the existing sphere.
-// Measured-heavy circle fallbacks cover the original 0.75 m circle with four overlapping
-// 0.531 m circles, one per tick.
-// The sphere is one indivisible native call whose cost is the building's proxy count, not the
-// radius (soaks 165-175: 17-29 ms on Land_Tenement_Small, 92-98 ms on Land_House_2B04; sliced 2D
-// tiles cost the same). A class in HCRayHeavy therefore never pays the sphere, the tiled path or
-// the plain query: when every ray misses, the row is refused this boot with `heavy_ray_miss`
-// and the miss is not stored in the binding, so the next boot retries the rays. A class listed in
-// HCQuerySliced, or whose sphere/circle call measured >= HEAVY_MS, takes the four-tile path.
-// Each circle covers a quadrant's 0.75 x 0.75 m bounding square (half diagonal
-// sqrt(2)*0.375). Merge drops overlap and origins outside the original circle;
-// exact 3D/class/ambiguity/tilt checks below still decide placement. Native
-// Game.c:923 documents circle enumeration; origin membership/binding equivalence
-// and the <=16 ms tick target require a native run, especially cold models.
-// Query merging and filtering visit <=8 candidates per tick. No house is
-// claimed and no cache snapshot is published until all query work completes.
+// One native call per admitted grant: nine Geom rays, then up to six View/Fire rays.
+// Every hit uses the same exact class/0.75 m/tilt/uniqueness filter. After all misses,
+// HCRayHeavy classes wait for an admitted sphere, globally at most once per ten minutes;
+// they never take tiles or refuse a row because rays missed. The indivisible heavy
+// sphere is measured and printed, including its final filtered found status.
+// Other classes retain the sphere/circle/tile fallback: measured-heavy circles cover
+// the original 0.75 m circle with four overlapping 0.531 m circles, one per grant.
+// Installed 3_Game/Global/Game.c:923/930: circle/sphere enumeration. Query merging
+// and filtering visit <=8 candidates per tick. No house is claimed and no cache
+// snapshot is published until all native query work completes. Native latency and
+// the alternate types finding cold models still require retail soak evidence.
 class HCInteriorResolveCursor
 {
     static const int CANDIDATES_PER_STEP = 8;
@@ -190,6 +184,8 @@ class HCInteriorResolveCursor
     // origin, 1-2 vertical onto the roof offset by RAY_ROOF_OFFSET_M, 3-4 horizontal at 3 m on X
     // and Z, 5-6 horizontal at 6 m, 7-8 horizontal at 1.5 m.
     static const int RAY_ATTEMPTS = 9;
+    static const int RAY_ALT_ATTEMPTS = 6;
+    static const int HEAVY_FALLBACK_INTERVAL_MS = 600000;
     // Horizontal rays cross every object on a 2 x RAY_REACH_M line, so the scan must outlast them.
     static const int RAY_HITS_SCANNED = 32;
     static const int RAY_DIAG_HITS = 4;
@@ -205,7 +201,11 @@ class HCInteriorResolveCursor
     protected static int s_SphereFrame = -1;
     // Once per class and boot (bounded by HEAVY_CLASS_CAP, never persisted).
     protected static ref array<string> s_RayMissLogged = new array<string>;
-    protected static ref array<string> s_HeavyMissLogged = new array<string>;
+    protected static ref array<string> s_RayAltLogged = new array<string>;
+    // Native scripts-1.30.164423 3_Game/Global/Game.c:1535 GetTime (server ms).
+    protected static bool s_HeavyFallbackUsed;
+    protected static int s_HeavyFallbackAt;
+    protected static ref map<string, float> s_HeavyFallbackCosts = new map<string, float>;
     // Hits of the last ray, kept only for the all-miss diagnostic; no extra native call.
     protected ref array<ref RaycastRVResult> m_RayHits;
     // Classes whose single native resolve call measured >= RESOLVE_HEAVY_MS this boot (bounded, never persisted).
@@ -215,6 +215,8 @@ class HCInteriorResolveCursor
     protected ref HCInteriorResolvedBuilding m_Binding;
     protected int m_RayAttempts;
     protected bool m_TrySphere;
+    protected bool m_HeavyFallback;
+    protected int m_HeavyFallbackTicks;
     protected bool m_Sphere;
     protected bool m_Fresh;
     protected int m_Next;
@@ -230,6 +232,12 @@ class HCInteriorResolveCursor
     protected bool m_StartupDeferred;
     protected int m_FilterMaxTicks;
     protected string m_FilterPhase;
+
+    // The outer 6 ms admission must not consume/reset the heavy request's wait state.
+    bool HCHeavyFallbackPending(string buildingClass)
+    {
+        return !m_Entry && m_RayAttempts >= RAY_ATTEMPTS + RAY_ALT_ATTEMPTS && HCRayHeavy(buildingClass);
+    }
 
     bool HCWaitingForFrame() { return m_FrameWait; }
     Object HCHouse() { return m_Found; }
@@ -280,16 +288,43 @@ class HCInteriorResolveCursor
             if (m_Entry) { m_QueryComplete = true; m_Sphere = m_Entry.Sphere; }
             else
             {
-                if (m_RayAttempts < RAY_ATTEMPTS)
+                if (m_RayAttempts < RAY_ATTEMPTS + RAY_ALT_ATTEMPTS)
                 {
                     if (!HCNativeQueryAdmitted(row, mark)) { return false; }
                     int rayIndex = m_RayAttempts;
                     m_RayAttempts = m_RayAttempts + 1;
                     m_RayHits = null;
-                    Object rayHouse = HCRayBuilding(position, row.BuildingClass, rayIndex);
+                    int shape = rayIndex;
+                    int intersection = ObjIntersectGeom;
+                    string altName;
+                    if (rayIndex >= RAY_ATTEMPTS)
+                    {
+                        int alternate = rayIndex - RAY_ATTEMPTS;
+                        int axis = alternate % 3;
+                        shape = 0;
+                        if (axis > 0) { shape = axis + 2; }
+                        intersection = ObjIntersectView;
+                        altName = "view";
+                        if (alternate >= 3) { intersection = ObjIntersectFire; altName = "fire"; }
+                        if (axis == 1) { altName = altName + "_x"; }
+                        if (axis == 2) { altName = altName + "_z"; }
+                    }
+                    int rayMark = TickCount(0);
+                    Object rayHouse = HCRayBuilding(position, row.BuildingClass, shape, intersection);
+                    int rayTicks = TickCount(rayMark);
                     int raySize = 0;
                     string rayPhase = "ray";
                     if (rayIndex > 0) { rayPhase = "ray" + rayIndex.ToString(); }
+                    if (altName != "")
+                    {
+                        rayPhase = "ray_alt_" + altName;
+                        if (rayHouse) { HCModuleReadiness.HCUse("Interiors", "resolve_ray_alt_" + altName); }
+                        // One summary per class/boot: successful alternate, or final miss.
+                        if (rayHouse || m_RayAttempts == RAY_ATTEMPTS + RAY_ALT_ATTEMPTS)
+                        {
+                            HCRayAltDiagnostic(row.BuildingClass, altName, rayHouse != null, rayTicks);
+                        }
+                    }
                     if (rayHouse)
                     {
                         // Private single-hit entry: never publish it as a complete
@@ -306,7 +341,7 @@ class HCInteriorResolveCursor
                     }
                     else
                     {
-                        if (m_RayAttempts >= RAY_ATTEMPTS)
+                        if (m_RayAttempts == RAY_ATTEMPTS)
                         {
                             HCModuleReadiness.HCUse("Interiors", "resolve_ray_fallback");
                             HCRayMissDiagnostic(position, row.BuildingClass);
@@ -318,12 +353,31 @@ class HCInteriorResolveCursor
                     // each starting on its own grant; never two native queries here.
                     return false;
                 }
-                // Measured-heavy class: the building's proxy count makes any query that
-                // includes it cost 17-98 ms, so no sphere, tile or plain query is ever made.
-                if (HCRayHeavy(row.BuildingClass)) { return HCRefuseHeavy(row, mark); }
-                if (m_TrySphere)
+                bool heavyFallback = HCRayHeavy(row.BuildingClass);
+                if (heavyFallback)
+                {
+                    int fallbackNow = GetGame().GetTime();
+                    if (s_HeavyFallbackUsed && fallbackNow - s_HeavyFallbackAt < HEAVY_FALLBACK_INTERVAL_MS) { m_FrameWait = true; return false; }
+                    float fallbackMs = 100;
+                    // Soak upper bounds: 140.623 ms House_2B04, 29.1 ms Tenement,
+                    // 15.7 ms House_2B01 tiles (the same indivisible model cost).
+                    if (row.BuildingClass == "Land_House_2B04") { fallbackMs = 141; }
+                    if (row.BuildingClass == "Land_Tenement_Small") { fallbackMs = 30; }
+                    if (row.BuildingClass == "Land_House_2B01") { fallbackMs = 16; }
+                    float observedMs;
+                    if (s_HeavyFallbackCosts.Find(row.BuildingClass, observedMs)) { fallbackMs = Math.Max(fallbackMs, observedMs); }
+                    if (!HCWorkBudget.HCHeavyAdmit("interiors_resolve", fallbackMs)) { m_FrameWait = true; return false; }
+                }
+                if (m_TrySphere || heavyFallback)
                 {
                     if (!HCNativeQueryAdmitted(row, mark)) { return false; }
+                    if (heavyFallback)
+                    {
+                        s_HeavyFallbackUsed = true;
+                        s_HeavyFallbackAt = GetGame().GetTime();
+                        m_HeavyFallback = true;
+                        HCModuleReadiness.HCUse("Interiors", "resolve_heavy_fallback");
+                    }
                     m_Entry = new HCInteriorResolveEntry;
                     m_Entry.Position = position;
                     m_Entry.Sphere = true;
@@ -331,13 +385,22 @@ class HCInteriorResolveCursor
                     // origin (<=0.75 m in the unchanged exact filter).
                     int sphereMark = TickCount(0);
                     GetGame().GetObjectsAtPosition3D(position, 0.75, m_Entry.Objects, null);
-                    HCNoteQueryCost(row.BuildingClass, TickCount(sphereMark));
+                    int sphereTicks = TickCount(sphereMark);
+                    if (heavyFallback)
+                    {
+                        m_HeavyFallbackTicks = sphereTicks;
+                        float measuredMs = sphereTicks / HCWorkBudget.HCTicksPerMs();
+                        s_HeavyFallbackCosts.Set(row.BuildingClass, measuredMs);
+                    }
+                    HCNoteQueryCost(row.BuildingClass, sphereTicks);
                     m_Entry.QuerySize = m_Entry.Objects.Count();
                     if (m_Entry.QuerySize > 256) { m_Entry.Objects.Clear(); }
                     HCInteriorTemplatePlacement.HCStoreResolveObjects(m_Entry);
                     m_QueryComplete = true;
                     m_Sphere = true;
-                    HCInteriorTemplatePlacement.HCRecordResolve(row, m_Entry.QuerySize, "query3d", TickCount(mark));
+                    string spherePhase = "query3d";
+                    if (heavyFallback) { spherePhase = "heavy_fallback"; }
+                    HCInteriorTemplatePlacement.HCRecordResolve(row, m_Entry.QuerySize, spherePhase, TickCount(mark));
                     return false;
                 }
                 if (!HCQueryTiled(row.BuildingClass))
@@ -373,7 +436,9 @@ class HCInteriorResolveCursor
         bool done = HCFilter(position, row.BuildingClass, row);
         // HCRecordResolve stores the last label: retain the most expensive sub-item label.
         HCInteriorTemplatePlacement.HCRecordResolve(row, m_Entry.QuerySize, m_FilterPhase, 0);
-        if (done && m_Sphere && (m_Reason == "unresolved" || m_Reason == "query_cap"))
+        // A completed heavy sphere goes straight to the normal final binding/not-found
+        // handling below. Do not repeat its indivisible cost through circle/tiles.
+        if (done && m_Sphere && !m_HeavyFallback && (m_Reason == "unresolved" || m_Reason == "query_cap"))
         {
             // Fallback starts on a separate grant; never hide a second native
             // query in this filter's timing/count. Keep exact class/tilt rules.
@@ -390,6 +455,12 @@ class HCInteriorResolveCursor
         }
         if (done)
         {
+            if (m_HeavyFallback)
+            {
+                int fallbackFound = 0;
+                if (m_Found) { fallbackFound = 1; }
+                Print("[HC Interiors] resolve heavy_fallback class=" + row.BuildingClass + " ticks=" + m_HeavyFallbackTicks.ToString() + " found=" + fallbackFound.ToString());
+            }
             m_Binding.BoundObject = m_Found;
             m_Binding.HadHouse = m_Found != null;
             m_Binding.Reason = m_Reason;
@@ -443,24 +514,13 @@ class HCInteriorResolveCursor
         return buildingClass == "Land_House_2B01";
     }
 
-    // All rays missed for a heavy class: refuse this row for this boot. The binding is NOT marked
-    // complete, so nothing is cached and the next boot retries the rays. No native call here.
-    protected bool HCRefuseHeavy(HCInteriorFurnishRow row, int mark)
+    protected void HCRayAltDiagnostic(string buildingClass, string probeName, bool found, int ticks)
     {
-        m_Entry = new HCInteriorResolveEntry;
-        m_Found = null;
-        m_Reason = "heavy_ray_miss";
-        m_Complete = true;
-        if (m_Binding) { m_Binding.Pending = null; }
-        HCModuleReadiness.HCUse("Interiors", "resolve_heavy_ray_miss");
-        if (s_HeavyMissLogged.Find(row.BuildingClass) < 0 && s_HeavyMissLogged.Count() < HEAVY_CLASS_CAP)
-        {
-            s_HeavyMissLogged.Insert(row.BuildingClass);
-            int rayCount = RAY_ATTEMPTS;
-            Print("[HC Interiors] resolve heavy_ray_miss class=" + row.BuildingClass + " rays=" + rayCount.ToString() + " runtime=PENDING");
-        }
-        HCInteriorTemplatePlacement.HCRecordResolve(row, 0, "heavy_ray_miss", TickCount(mark));
-        return true;
+        if (s_RayAltLogged.Find(buildingClass) >= 0 || s_RayAltLogged.Count() >= HEAVY_CLASS_CAP) { return; }
+        s_RayAltLogged.Insert(buildingClass);
+        int hitValue = 0;
+        if (found) { hitValue = 1; }
+        Print("[HC Interiors] ray_alt class=" + buildingClass + " probe=" + probeName + " hit=" + hitValue.ToString() + " ticks=" + ticks.ToString());
     }
 
     // First RAY_DIAG_HITS entries of the last ray's result array, already held: hit type, parent type
@@ -515,7 +575,11 @@ class HCInteriorResolveCursor
     // several results; the unchanged exact class/0.75 m/tilt filter below decides, only a unique
     // match binds, so a wrong or ambiguous hit never places anything. This bounds requests, not
     // native latency: ray cost needs retail soak evidence.
-    protected Object HCRayBuilding(vector position, string buildingClass, int probe)
+    // Alternates use scripts-1.30.164423 3_Game/Global/DayZPhysics.c:67-73
+    // (View/Fire type), :78-90 (constructor/defaults), :208 (RaycastRVProxy).
+    // Order: View vertical/X/Z, Fire vertical/X/Z, using shapes 0/3/4 above.
+    // Vanilla 4_World/Classes/Hologram.c:1162 also probes with ObjIntersectFire.
+    protected Object HCRayBuilding(vector position, string buildingClass, int probe, int intersection)
     {
         vector rayStart = position + "0 64 0";
         vector rayEnd = position + "0 -2 0";
@@ -544,7 +608,7 @@ class HCInteriorResolveCursor
             }
         }
         RaycastRVParams ray = new RaycastRVParams(rayStart, rayEnd);
-        ray.type = ObjIntersectGeom;
+        ray.type = intersection;
         if (horizontal) { ray.flags = CollisionFlags.ALLOBJECTS; }
         array<ref RaycastRVResult> hits = new array<ref RaycastRVResult>;
         bool rayHit = DayZPhysics.RaycastRVProxy(ray, hits);
