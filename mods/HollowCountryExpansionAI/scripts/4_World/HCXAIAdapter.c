@@ -243,14 +243,18 @@ class HCXAIAdapter extends HCModule
     // the load-order chain is the same as before. Base does nothing.
     protected void HCAdjunctTick() {}
 
-    // Timed like the other steps so the addons' work shows in [HC Step].
+    protected void HCAdjunctItem(string name, int began)
+    {
+        if (m_TickSteps) { m_TickSteps.HCItem(name, TickCount(began)); }
+    }
+
+    // Keep the aggregate step, with individual items attributed by each addon.
     protected void HCRunAdjuncts()
     {
         int began = TickCount(0);
         this.HCAdjunctTick();
         int ticks = TickCount(began);
         m_TickSteps.HCAdd(m_StepAdjuncts, ticks);
-        if (ticks >= 40000) { m_TickSteps.HCItem("adjuncts", ticks); }
         this.HCStageCost("adjuncts", began);
     }
 

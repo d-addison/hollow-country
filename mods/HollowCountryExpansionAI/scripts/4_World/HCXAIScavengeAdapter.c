@@ -69,7 +69,9 @@ modded class HCXAIAdapter
     override void HCAdjunctTick()
     {
         super.HCAdjunctTick();
+        int adjunctBegan = TickCount(0);
         if (HCXAIService.Adapter() == this && m_HCPickerAdapter) { m_HCPickerAdapter.Step(); }
+        this.HCAdjunctItem("scavenge", adjunctBegan);
     }
 
     override void OnStop()

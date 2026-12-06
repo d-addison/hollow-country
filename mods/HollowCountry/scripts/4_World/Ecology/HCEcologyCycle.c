@@ -10,6 +10,17 @@
 // config Names reads. EnConvert.c:153/210/353 Normalize/DistanceSq/angles.
 // CentralEconomy.c:227-746 has no runtime territory-weight setter: CE respawn
 // weighting is untouched. Infected drift below reuses the existing pack owner.
+// Owned by the home: removing a home also drops its partial terrain sample.
+class HCEcologyHerdSurvey
+{
+    vector Anchor;
+    vector Point;
+    int Phase;
+    int Sample;
+    int Stage;
+    bool Shore;
+}
+
 class HCEcologyHerdHome
 {
     AIGroup Group;
@@ -19,6 +30,9 @@ class HCEcologyHerdHome
     bool HasFood;
     bool HasWater;
     int Survey;
+    int SurveyPhase = -1;
+    ref HCEcologyHerdSurvey Cursor;
+    float SurveyTick = -1;
     int Phase = -1;
     int LastSeen;
 }
@@ -217,32 +231,60 @@ class HCEcologyCycle
     protected void Survey(HCEcologyHerdHome home, int utc)
     {
         int phase = (utc - m_State.EpochUtc) / (m_Settings.HerdDriftHours * 3600);
-        if (home.Phase != phase)
+        float tick = GetGame().GetTickTime();
+        if (home.SurveyTick == tick) { return; }
+        home.SurveyTick = tick;
+        int began = TickCount(0);
+        HCEcologyHerdSurvey cursor = home.Cursor;
+        // The orbit point is frozen for this sample. An external anchor/sample
+        // change or a new drift phase invalidates it before any destination write.
+        if (cursor && (cursor.Anchor != home.Anchor || cursor.Phase != phase || cursor.Sample != home.Survey))
         {
-            home.Phase = phase;
-            home.HasFood = false;
-            home.HasWater = false;
-            home.Survey = 0;
+            home.Cursor = null;
+            return;
         }
-        // A slow continuous home bias (240 m orbit over four drift intervals),
-        // not a sudden destination jump. One terrain sample per visited row;
-        // the retained 256-point cursor keeps the same search and destinations.
-        float angle = ((float)(utc - m_State.EpochUtc) / (m_Settings.HerdDriftHours * 3600)) * Math.PI * 0.5;
-        vector center = home.Anchor + Vector(Math.Sin(angle) * 240, 0, (Math.Cos(angle) - 1) * 240);
-        int sample = home.Survey % 256;
-        home.Survey++;
-        // Integer steps first: Enforce refuses '%' inside a float expression.
-        int column = sample % 16;
-        int ring = sample / 16;
-        float bearing = column * Math.PI / 8;
-        float radius = 16 + ring * 16;
-        vector point = center + Vector(Math.Sin(bearing) * radius, 0, Math.Cos(bearing) * radius);
-        if (!InWorld(point) || GetGame().SurfaceIsSea(point[0], point[2]) || GetGame().SurfaceIsPond(point[0], point[2])) { return; }
-        point[1] = GetGame().SurfaceY(point[0], point[2]);
-        // A land point next to classified inland water is a shore candidate;
-        // native navmesh still has to admit its actual approach.
-        bool shore = GetGame().SurfaceIsPond(point[0] + 2, point[2]) || GetGame().SurfaceIsPond(point[0] - 2, point[2]) || GetGame().SurfaceIsPond(point[0], point[2] + 2) || GetGame().SurfaceIsPond(point[0], point[2] - 2);
-        if (shore && !home.HasWater) { home.Water = point; home.HasWater = true; }
+        if (!cursor)
+        {
+            cursor = new HCEcologyHerdSurvey;
+            cursor.Anchor = home.Anchor;
+            cursor.Phase = phase;
+            if (home.SurveyPhase != phase) { home.SurveyPhase = phase; home.Survey = 0; }
+            cursor.Sample = home.Survey;
+            int sample = home.Survey % 256;
+            float angle = ((float)(utc - m_State.EpochUtc) / (m_Settings.HerdDriftHours * 3600)) * Math.PI * 0.5;
+            vector center = home.Anchor + Vector(Math.Sin(angle) * 240, 0, (Math.Cos(angle) - 1) * 240);
+            int column = sample % 16;
+            int ring = sample / 16;
+            float bearing = column * Math.PI / 8;
+            float radius = 16 + ring * 16;
+            cursor.Point = center + Vector(Math.Sin(bearing) * radius, 0, Math.Cos(bearing) * radius);
+            home.Cursor = cursor;
+        }
+        vector point = cursor.Point;
+        if (cursor.Stage == 0)
+        {
+            bool invalid = !InWorld(point) || GetGame().SurfaceIsSea(point[0], point[2]) || GetGame().SurfaceIsPond(point[0], point[2]);
+            if (!invalid) { cursor.Point[1] = GetGame().SurfaceY(point[0], point[2]); cursor.Stage = 1; }
+            HCEcologySteps.Record(2, began, "herd_survey_water");
+            if (invalid)
+            {
+                // Rejected points still advance the search, as before, but
+                // never publish partially surveyed food/water destinations.
+                home.Survey++;
+                home.Cursor = null;
+            }
+            return;
+        }
+        if (cursor.Stage == 1)
+        {
+            if (!home.HasWater || home.Phase != phase)
+            {
+                cursor.Shore = GetGame().SurfaceIsPond(point[0] + 2, point[2]) || GetGame().SurfaceIsPond(point[0] - 2, point[2]) || GetGame().SurfaceIsPond(point[0], point[2] + 2) || GetGame().SurfaceIsPond(point[0], point[2] - 2);
+            }
+            cursor.Stage = 2;
+            HCEcologySteps.Record(2, began, "herd_survey_shore");
+            return;
+        }
         string surface;
         GetGame().SurfaceGetType(point[0], point[2], surface);
         bool field = FieldSurface(surface);
@@ -257,7 +299,13 @@ class HCEcologyCycle
                 field = FieldSurface(edge);
             }
         }
+        // Publish the completed sample together; no partial destination escapes.
+        if (home.Phase != phase) { home.Phase = phase; home.HasFood = false; home.HasWater = false; }
+        if (cursor.Shore && !home.HasWater) { home.Water = point; home.HasWater = true; }
         if (field && !home.HasFood) { home.Food = point; home.HasFood = true; }
+        home.Survey++;
+        home.Cursor = null;
+        HCEcologySteps.Record(2, began, "herd_survey_surface");
     }
 
     protected bool FieldSurface(string surface)
@@ -282,9 +330,7 @@ class HCEcologyCycle
         if (!herbivore || !animal.IsAlive() || !animal.HCEcologyCalm()) { return; }
         HCEcologyHerdHome home = Home(animal, utc);
         if (!home) { return; }
-        int surveyStart = TickCount(0);
         Survey(home, utc);
-        HCEcologySteps.Record(2, surveyStart, "herd_survey");
         int year; int month; int day; int hour; int minute;
         GetGame().GetWorld().GetDate(year, month, day, hour, minute);
         bool water = (hour >= 5 && hour < 8) || (hour >= 17 && hour < 20);

@@ -308,7 +308,9 @@ modded class HCXAIAdapter
     override void HCAdjunctTick()
     {
         super.HCAdjunctTick();
+        int adjunctBegan = TickCount(0);
         if (GetGame() && GetGame().IsServer()) { HCXAIFortification.Tick(); }
+        this.HCAdjunctItem("fortification", adjunctBegan);
     }
     override void OnStop()
     {
