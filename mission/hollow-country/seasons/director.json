@@ -23,5 +23,7 @@
   "HolidayContent": true,
   "HolidayMaxTrees": 6,
   "HolidayGiftsPerTree": 2,
-  "HolidaySleighHours": 4
+  "HolidaySleighHours": 4,
+  "AtmosphereProfiles": true,
+  "AtmosphereHeavyEvents": false
 }

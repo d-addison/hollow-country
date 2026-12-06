@@ -16,7 +16,8 @@
         25,
         14,
         1
-      ]
+      ],
+      "Atmos": "full"
     },
     {
       "WorldName": "enoch",
@@ -33,21 +34,24 @@
         24,
         13,
         0
-      ]
+      ],
+      "Atmos": "full"
     },
     {
       "WorldName": "sakhal",
       "Snow": "observe",
       "Cold": false,
       "MinC": [],
-      "MaxC": []
+      "MaxC": [],
+      "Atmos": "observe"
     },
     {
       "WorldName": "nasdara",
       "Snow": "none",
       "Cold": false,
       "MinC": [],
-      "MaxC": []
+      "MaxC": [],
+      "Atmos": "none"
     }
   ]
 }

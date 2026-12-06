@@ -30,10 +30,10 @@ class HCWeatherDays
         return HCWeatherDays.FogTarget(day, hour, calmHours);
     }
 
-    static float HCSeasonSnow(string phase, string profile, float cloud, float hour)
+    static float HCSeasonSnow(string phase, string profile, float cloud, float hour, int grade = -1, bool nightSnow = false, bool calmSnow = false)
     {
         bool calm = profile == "calm" || profile == "fog";
-        return HCSeasonVisualPolicy.HCSnowfall(phase, cloud, HCAtmospherePolicy.IsNight(hour), calm);
+        return HCSeasonVisualPolicy.HCSnowfall(phase, cloud, HCAtmospherePolicy.IsNight(hour), calm, grade, nightSnow, calmSnow);
     }
 
     // Weather owner calls only on observed owner/phase changes, supplying GetActual snow

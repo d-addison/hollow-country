@@ -4136,5 +4136,21 @@
     "min": 1,
     "max": 24,
     "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.AtmosphereProfiles",
+    "type": "bool",
+    "default": true,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
+  },
+  {
+    "key": "Seasons.AtmosphereHeavyEvents",
+    "type": "bool",
+    "default": false,
+    "min": 0,
+    "max": 1,
+    "owner": "HCSeasonDirectorConfig"
   }
 ]

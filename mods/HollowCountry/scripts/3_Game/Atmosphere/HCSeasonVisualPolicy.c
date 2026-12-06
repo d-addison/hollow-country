@@ -15,8 +15,6 @@ class HCSeasonVisualPolicy
     static float BASELINE_FOG = 0.04;
     static float SUMMER_RAIN_SCALE = 0.5;
     static float AUTUMN_RAIN_MIN = 0.45;
-    static float AUTUMN_FOG_MIN = 0.18;
-    static float WINTER_FOG_MIN = 0.08;
     static float AUTUMN_CLOUD_MIN = 0.75;
     static float WINTER_CLOUD_MIN = 0.80;
     // Same 0.6 lower threshold documented by native Weather.c:309; retain the
@@ -37,8 +35,6 @@ class HCSeasonVisualPolicy
         HCSeasonVisualPolicy.BASELINE_FOG = config.BASELINE_FOG;
         HCSeasonVisualPolicy.SUMMER_RAIN_SCALE = config.SUMMER_RAIN_SCALE;
         HCSeasonVisualPolicy.AUTUMN_RAIN_MIN = config.AUTUMN_RAIN_MIN;
-        HCSeasonVisualPolicy.AUTUMN_FOG_MIN = config.AUTUMN_FOG_MIN;
-        HCSeasonVisualPolicy.WINTER_FOG_MIN = config.WINTER_FOG_MIN;
         HCSeasonVisualPolicy.AUTUMN_CLOUD_MIN = config.AUTUMN_CLOUD_MIN;
         HCSeasonVisualPolicy.WINTER_CLOUD_MIN = config.WINTER_CLOUD_MIN;
         HCSeasonVisualPolicy.SNOW_CLOUD_THRESHOLD = config.SNOW_CLOUD_THRESHOLD;
@@ -88,15 +84,6 @@ class HCSeasonVisualPolicy
         return result;
     }
 
-    static float HCFog(string phase, float baseline, bool night, bool calm)
-    {
-        float result = HCUnit(baseline);
-        if (night || calm) { return result; }
-        if (phase == "autumn" && result < HCc2SeasonTuning.HCGet().AUTUMN_FOG_MIN) { return HCc2SeasonTuning.HCGet().AUTUMN_FOG_MIN; }
-        if (phase == "winter" && result < HCc2SeasonTuning.HCGet().WINTER_FOG_MIN) { return HCc2SeasonTuning.HCGet().WINTER_FOG_MIN; }
-        return result;
-    }
-
     // Fade inside the daylight interval; never add seasonal fog at night.
     static float HCFogDaylight(float hour)
     {
@@ -106,8 +93,17 @@ class HCSeasonVisualPolicy
         return 1.0;
     }
 
-    static float HCSnowfall(string phase, float cloud, bool night, bool calm)
+    static float HCSnowfall(string phase, float cloud, bool night, bool calm, int grade = -1, bool nightSnow = false, bool calmSnow = false)
     {
+        if (grade >= 0)
+        {
+            if (phase != "winter" || grade == 0 || (night && !nightSnow)) { return 0; }
+            if (calm && (!calmSnow || grade != 1)) { return 0; }
+            if (cloud < HCc2SeasonTuning.HCGet().SNOW_CLOUD_THRESHOLD || cloud > 1) { return 0; }
+            if (grade == 1) { return 0.25; }
+            if (grade == 2) { return HCc2SeasonTuning.HCGet().WINTER_SNOWFALL; }
+            return 0.85;
+        }
         if (phase != "winter" || night || calm) { return 0.0; }
         if (!(cloud >= HCc2SeasonTuning.HCGet().SNOW_CLOUD_THRESHOLD) || !(cloud <= 1.0)) { return 0.0; }
         return HCc2SeasonTuning.HCGet().WINTER_SNOWFALL;
