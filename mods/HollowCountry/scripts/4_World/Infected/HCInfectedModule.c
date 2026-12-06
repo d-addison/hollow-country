@@ -1503,6 +1503,7 @@ class HCInfectedModule : HCModule
         m_Packs.Clear();
         m_FailedCohorts.Clear();
         HCInfectedRoomCatalog.Clear();
+        HCNavFilters.HCRelease();
         m_AlertChain = new HCAlertChain;
     }
 }

@@ -46,7 +46,7 @@ class HCEcologyCycle
     protected ref array<ref HCEcologyHerdHome> m_Herds = new array<ref HCEcologyHerdHome>;
     protected ref array<AnimalBase> m_Movers = new array<AnimalBase>;
     protected ref array<vector> m_Towns = new array<vector>;
-    protected ref PGFilter m_Filter = new PGFilter;
+    protected ref PGFilter m_Filter;
     protected ref HCWorkBudget m_Work = new HCWorkBudget;
     protected int m_ActorCursor;
     protected int m_NameCursor;
@@ -88,6 +88,7 @@ class HCEcologyCycle
         m_LastUtc = utc;
         m_Names = "CfgWorlds " + GetGame().GetWorldName() + " Names";
         m_NameCount = Math.Min(GetGame().ConfigGetChildrenCount(m_Names), 512);
+        if (!m_Filter) { m_Filter = new PGFilter; }
         m_Filter.SetFlags(PGPolyFlags.WALK, PGPolyFlags.DISABLED | PGPolyFlags.UNREACHABLE | PGPolyFlags.SWIM | PGPolyFlags.SWIM_SEA | PGPolyFlags.DOOR | PGPolyFlags.INSIDE | PGPolyFlags.SPECIAL, PGPolyFlags.NONE);
         s_Active = this;
         Print("[HC Ecology] cycle=started animals=" + m_Settings.Animals.ToString() + " infected=" + m_Settings.Infected.ToString() + " native_inputs=leased ce_weights=unchanged runtime=PENDING");
@@ -106,6 +107,7 @@ class HCEcologyCycle
         m_PathAnimal = null;
         m_PathHome = null;
         m_PathStage = 0;
+        m_Filter = null;
         if (m_Save)
         {
             HCSaveScheduler.HCFlush(m_Save);

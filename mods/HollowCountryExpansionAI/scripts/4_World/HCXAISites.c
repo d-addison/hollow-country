@@ -590,6 +590,8 @@ class HCXAISiteBase : Managed
             m_CacheSave = null;
         }
         HCXAIDefaults.HCStopLoadouts();
+        m_Filter = null;
+        m_OutdoorFilter = null;
         m_Phase = "stopped";
         m_LocalityStatus = "off";
         if (m_Localities) { Print(this.HCLocalitySummary()); }
