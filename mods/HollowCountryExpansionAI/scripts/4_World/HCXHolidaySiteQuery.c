@@ -3,6 +3,8 @@ modded class HCXAISiteSurvey
 {
     vector HCHolidaySiteAnchor(HCXAISite site)
     {
+        // A route site without waypoints has no anchor; the origin is far from every holiday site.
+        if (site.Kind != "holdout" && (!site.Waypoints || site.Waypoints.Count() < 1)) { return vector.Zero; }
         return this.HCSiteAnchor(site);
     }
 }

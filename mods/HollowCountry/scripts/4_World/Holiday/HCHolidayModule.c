@@ -143,7 +143,9 @@ class HCHolidayModule : HCModule
     {
         int boxIndex = m_BoxIndex;
         m_BoxIndex++;
-        float angle = boxIndex * 6.283185307 / m_Config.HolidayGiftsPerTree;
+        int ringCount = m_Config.HolidayGiftsPerTree;
+        if (ringCount < 1) { ringCount = 1; }
+        float angle = boxIndex * 6.283185307 / ringCount;
         vector point = m_GiftPoint;
         point[0] = point[0] + 1.5 * Math.Cos(angle);
         point[2] = point[2] + 1.5 * Math.Sin(angle);
