@@ -278,6 +278,10 @@ class InputTrace:
                     raw = os.readlink('/proc/self/fd/' + str(raw))
                 except OSError:
                     return
+                # Pipes and sockets read back as 'pipe:[N]'; only real paths are inputs
+                # (2026-12-06: 88 churning 'missing' pipe entries in the receipts).
+                if not os.path.isabs(raw):
+                    return
             if raw is None and event in {'os.listdir', 'os.scandir'}:
                 raw = '.'
             if not isinstance(raw, (str, bytes, os.PathLike)):
