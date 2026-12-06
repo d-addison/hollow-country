@@ -169,6 +169,7 @@ modded class ChernarusPlusData
     protected int m_HCFogWrites;
     protected int m_HCFogSkipped;
     protected bool m_HCOwnVolFog;
+    protected float m_HCObservedFog;
     protected ref HCSeasonAtmosRow m_HCAtmosRow;
     protected ref HCSeasonAtmosEvent m_HCAtmosEvent;
     protected float m_HCAtmosEnvelope;
@@ -197,7 +198,8 @@ modded class ChernarusPlusData
         {
             cap = HCAtmospherePolicy.NightCloudCap();
             HCSeasonWorldProfile world = HCSeasonDirectorConfig.HCWorld();
-            if (m_HCSnowGrade > 0 && HCSeasonPhaseCode() == 3 && world && world.Snow == "full") { cap = 0.65; }
+            HCSeasonDirectorConfig config = HCSeasonDirectorConfig.HCGet();
+            if (config.NightSnow && m_HCSnowGrade > 0 && HCSeasonPhaseCode() == 3 && world && world.Snow == "full") { cap = 0.65; }
         }
         m_HCNightLimited = night;
         if (!force && m_HCNightCapWritten && cap == m_HCNightCap) { return; }
@@ -279,6 +281,14 @@ modded class ChernarusPlusData
         if (m_HCGameplayTick && !m_HCUsedCold) { m_HCUsedCold = HCModuleReadiness.HCUseGuarded("WeatherDays", "cold_applied", this); }
     }
 
+    protected void HCResetFogGating()
+    {
+        for (int setter = 0; setter < 4; setter++)
+        {
+            m_HCFogWritten[setter] = false;
+        }
+    }
+
     protected bool HCFogDue(int setter, float value)
     {
         HCSeasonDirectorConfig config = HCSeasonDirectorConfig.HCGet();
@@ -335,7 +345,8 @@ modded class ChernarusPlusData
         HCSeasonWorldProfile world = HCSeasonDirectorConfig.HCWorld();
         bool enabled = config.Enabled && config.AtmosphereProfiles && phase >= 0 && world && world.Atmos != "none";
         bool phaseChanged = phase != m_HCAtmosPhase;
-        bool wasActive = m_HCAtmosActive;
+        bool previouslyActive = m_HCAtmosActive;
+        bool wasActive = previouslyActive;
         float oldEnvelope = m_HCAtmosEnvelope;
         bool oldPulse = m_HCAtmosPulse;
         bool oldWrite = m_HCAtmosWrite;
@@ -378,7 +389,7 @@ modded class ChernarusPlusData
             HCAtmosLog(state, phase, day, slot);
         }
         bool decisionChanged = phaseChanged || oldWrite != m_HCAtmosWrite || oldEnvelope != m_HCAtmosEnvelope || oldPulse != m_HCAtmosPulse || previous != m_HCAtmosEvent;
-        if (phaseChanged || oldWrite != m_HCAtmosWrite || wasActive != m_HCAtmosActive) { HCAtmosStorm(); }
+        if (phaseChanged || oldWrite != m_HCAtmosWrite || previouslyActive != m_HCAtmosActive || (previouslyActive && previous != m_HCAtmosEvent)) { HCAtmosStorm(); }
         m_HCAtmosPhase = phase;
         m_HCAtmosDay = day;
         m_HCAtmosSlot = slot;
@@ -586,6 +597,7 @@ modded class ChernarusPlusData
         HCConfigureAtmosphereDefaults();
         HCSeasonDirectorConfig seasonConfig = HCSeasonDirectorConfig.HCGet();
         if (seasonConfig.Enabled && seasonConfig.AtmosphereProfiles) { HCSeasonAtmosData.HCLoad(); }
+        HCResetFogGating();
         m_HCColdBaseline = false;
         m_HCAtmosPhase = -2;
         m_HCAtmosDecided = false;
@@ -611,9 +623,6 @@ modded class ChernarusPlusData
         HCApplyNightLimits(true);
         m_Weather.GetRain().SetLimits(0.0, 0.9);
         HCWriteSnowLimits(0.0);
-        // Native Weather.c:321, default overcast range/stopping time :309-311.
-        // Falling snow keeps stock wetness effects; no extra thermal owner.
-        if (HCSnowOwned()) { m_Weather.SetSnowfallThresholds(HCSeasonVisualPolicy.SNOW_CLOUD_THRESHOLD, 1.0, 30.0); }
         m_Weather.GetWindMagnitude().SetLimits(0.0, 16.0);
         m_Weather.GetWindDirection().SetLimits(-3.14159, 3.14159);
         m_Weather.SetWindMaximumSpeed(16.0);
@@ -637,6 +646,9 @@ modded class ChernarusPlusData
     {
         if (!HCSnowOwned()) { return; }
         m_Weather.GetSnowfall().SetLimits(0.0, snowLimit);
+        // Native Weather.c:321. Acquire thresholds with the first owned limits,
+        // including recovery after Begin had no phase; retain stock wetness.
+        if (!m_HCSnowLimitsWritten) { m_Weather.SetSnowfallThresholds(HCSeasonVisualPolicy.SNOW_CLOUD_THRESHOLD, 1.0, 30.0); }
         m_HCSnowLimit = snowLimit;
         m_HCSnowLimitsWritten = true;
     }
@@ -717,6 +729,12 @@ modded class ChernarusPlusData
             m_HCWeatherDaysSuspended = true;
             return;
         }
+        if (m_HCWeatherDaysSuspended) { HCResetFogGating(); }
+        if (m_HCSnowLimitsWritten && HCSeasonPhaseCode() < 0)
+        {
+            HCReleaseSnowLimits();
+            Print("[HC Seasons] snow=released reason=phase_unavailable");
+        }
         int day = HCAtmospherePolicy.FogDay();
         if (day < 0) return;
         if (m_HCWeatherAdminDay >= 0)
@@ -751,7 +769,8 @@ modded class ChernarusPlusData
         bool boundary = HCAtmospherePolicy.IsNight(hour) != m_HCNightLimited;
         HCApplyNightLimits(false);
         // #247: seasonal floors cannot bypass rare mornings or observed weather.
-        float fog = HCObservedMorningFog(day, hour, cloud, m_Weather.GetWindSpeed());
+        m_HCObservedFog = HCObservedMorningFog(day, hour, cloud, m_Weather.GetWindSpeed());
+        float fog = m_HCObservedFog;
         // Native Weather.c:65-74 holds actual inside the cap. This also bounds
         // lingering native interpolation after wind rises or the morning ends.
         int slot = (int)Math.Floor(hour * 4);
@@ -807,7 +826,7 @@ modded class ChernarusPlusData
             m_HCForecastRestart = false;
         }
         // Gate each setter independently; retain actual while a layered target fades out.
-        fog = HCAtmosFog(HCObservedMorningFog(day, hour, cloud, m_Weather.GetWindSpeed()), cloud, m_Weather.GetWindSpeed());
+        fog = HCAtmosFog(m_HCObservedFog, cloud, m_Weather.GetWindSpeed());
         if (m_HCAtmosFading && m_Weather.GetFog().GetActual() <= fog) { m_HCAtmosFading = false; }
         if (m_HCAtmosWrite || m_HCAtmosFading) { fog = Math.Max(fog, m_Weather.GetFog().GetActual()); }
         stepStarted = TickCount(0);
@@ -867,7 +886,7 @@ modded class ChernarusPlusData
                 target = HCAtmospherePolicy.NightCapped(target, hour);
             }
             HCSeasonWorldProfile snowWorld = HCSeasonDirectorConfig.HCWorld();
-            if (m_HCSnowGrade > 0 && phase == "winter" && snowWorld && snowWorld.Snow == "full")
+            if ((!night || config.NightSnow) && m_HCSnowGrade > 0 && phase == "winter" && snowWorld && snowWorld.Snow == "full")
             {
                 target = Math.Max(target, HCSeasonVisualPolicy.SNOW_CLOUD_THRESHOLD + 0.05);
                 if (night) { target = Math.Min(target, 0.65); }
@@ -936,7 +955,8 @@ modded class ChernarusPlusData
         }
         if (m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen() || !m_Weather.IsDynVolFogEnabled()) return;
         float hour = GetGame().GetDayTime();
-        float fog = HCObservedMorningFog(m_HCWeatherDay, hour, lerpValue, windMagnitude);
+        float fog = m_HCObservedFog;
+        if (!m_HCOwnVolFog) { fog = HCObservedMorningFog(m_HCWeatherDay, hour, lerpValue, windMagnitude); }
         float strength = HCAtmospherePolicy.FogStrength(fog);
         float transition = HCAtmospherePolicy.TransitionTime(changeTime);
         // Weather.c:360/:370 density percentages; ChernarusPlus.c:468 couples
@@ -966,7 +986,7 @@ modded class ChernarusPlusData
             }
         }
         HCSeasonDirectorConfig config = HCSeasonDirectorConfig.HCGet();
-        if (config.FogGating || m_HCAtmosWrite || m_HCAtmosFading) { transition = Math.Max(60, transition); }
+        if ((m_HCOwnVolFog && config.FogGating) || m_HCAtmosWrite || m_HCAtmosFading) { transition = Math.Max(60, transition); }
         // Native caller retains the original override contract; gate HC-owned calls only.
         if (!m_HCOwnVolFog || HCFogDue(1, distance)) { m_Weather.SetDynVolFogDistanceDensity(distance, transition); }
         if (!m_HCOwnVolFog || HCFogDue(2, height)) { m_Weather.SetDynVolFogHeightDensity(height, transition); }
