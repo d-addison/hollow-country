@@ -414,6 +414,12 @@ def repo_profile_sources(world=worlds.DEFAULT_WORLD):
                 if (own / mission_rel).is_file():
                     filtered[rel] = own / mission_rel
                 continue
+        if rel == 'HollowCountry/expansion-ai-localities.json':
+            document = json.loads(source.read_bytes())
+            document['Localities'] = [row for row in document.get('Localities', [])
+                                      if row.get('WorldName', document.get('WorldName')) == world]
+            document['WorldName'] = world
+            source = (json.dumps(document, indent=4) + '\n').encode('utf-8')
         filtered[rel] = source
     for path in sorted((own / 'interiors/templates').rglob('*.json')):
         filtered.setdefault('HollowCountry/templates/' + path.relative_to(own / 'interiors/templates').as_posix(), path)

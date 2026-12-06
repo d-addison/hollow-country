@@ -197,5 +197,25 @@ class FriendcycleWorldTest(unittest.TestCase):
             friendcycle.bundle_world_args('enoch', 'usage: --mission')
 
 
+
+
+class AddonLocalityWorldTests(unittest.TestCase):
+    def test_addon_localities_drop_other_world_rows_and_keep_legacy_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            defaults = root / 'mods/HollowCountryExpansionAI/data/defaults'
+            defaults.mkdir(parents=True)
+            path = defaults / 'expansion-ai-localities.json'
+            raw = b'{"WorldName":"chernarusplus","Localities":[{"Id":"legacy"},{"Id":"own","WorldName":"enoch"}]}\n'
+            path.write_bytes(raw)
+            with mock.patch.object(fb.lts, 'ROOT', root), mock.patch.object(fb, 'SOURCE', root / 'mission'):
+                legacy = fb.repo_profile_sources()['HollowCountry/expansion-ai-localities.json']
+                own = fb.repo_profile_sources('enoch')['HollowCountry/expansion-ai-localities.json']
+            self.assertEqual(raw, legacy.read_bytes())
+            document = json.loads(own)
+            self.assertEqual('enoch', document['WorldName'])
+            self.assertEqual([{'Id': 'own', 'WorldName': 'enoch'}], document['Localities'])
+
+
 if __name__ == '__main__':
     unittest.main()

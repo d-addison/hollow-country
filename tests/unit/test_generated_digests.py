@@ -582,5 +582,94 @@ class ListingTests(unittest.TestCase):
             self.assertNotEqual(before, digests.listing_sha(data))
 
 
+
+
+class WorldDigestTests(unittest.TestCase):
+    def test_world_manifest_paths_keep_schema_one_legacy_name(self):
+        self.assertEqual(digests.MANIFEST, digests.manifest_path())
+        self.assertEqual(digests.MANIFEST, digests.manifest_path('chernarusplus'))
+        self.assertEqual(Path('config/generated-digests.enoch.json'), digests.manifest_path('enoch'))
+
+    def test_missing_world_receipt_does_not_read_legacy_inventory(self):
+        with tempfile.TemporaryDirectory(dir=digests.ROOT / '.scratch') as temp, \
+                patch.object(digests, 'ROOT', Path(temp)), patch.object(digests, 'contracts') as inventory, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(1, digests.main(['--check', '--world', 'enoch']))
+        self.assertIn('world_receipts_missing=enoch', output.getvalue())
+        inventory.assert_not_called()
+
+    def test_release_verification_selects_only_requested_world(self):
+        with patch.object(digests.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
+            digests.verify_release(Path('.'), Path('addons'), Path('workshop'))
+            default = run.call_args.args[0]
+            digests.verify_release(Path('.'), Path('addons'), Path('workshop'), world='chernarusplus')
+            self.assertEqual(default, run.call_args.args[0])
+            digests.verify_release(Path('.'), Path('addons'), Path('workshop'), world='enoch')
+            self.assertEqual(default + ['--world', 'enoch'], run.call_args.args[0])
+
+    def test_world_inventory_uses_producer_contract_and_omits_neutral(self):
+        from types import SimpleNamespace
+        bound = digests.Contract('economy', 'tools.package.economy', ())
+        neutral = digests.Contract('firearms', 'tools.package.firearms', ())
+        selected = digests.Contract('economy', 'tools.package.economy', ('worlds/enoch/output.json',))
+        module = SimpleNamespace(receipt_contract=lambda world: selected)
+        with patch.object(digests, '_contracts', return_value=(bound, neutral)), \
+                patch.object(digests.worlds, 'generator_world_args', return_value=['--world', 'enoch']), \
+                patch.object(digests.importlib, 'import_module', return_value=module):
+            self.assertEqual((bound, neutral), digests.contracts())
+            self.assertEqual((selected,), digests.contracts('enoch'))
+
+    def test_encrypted_world_never_opens_manifest_or_installed_inputs(self):
+        for name in ('sakhal', 'nasdara'):
+            with patch.object(Path, 'read_bytes') as read, contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(1, digests.main(['--check', '--world', name]))
+                read.assert_not_called()
+            self.assertIn('world_archive_encrypted=', output.getvalue())
+
+
+class WorldReceiptWriteTests(unittest.TestCase):
+    setUp = DigestTests.setUp
+    record = DigestTests.record
+    manifest = DigestTests.manifest
+
+    def test_enoch_update_preserves_legacy_manifest_bytes(self):
+        self.manifest(self.record())
+        legacy = (self.root / digests.MANIFEST).read_bytes()
+        with patch.object(digests, 'contracts', return_value=(self.contract,)) as inventory, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, digests.main(['--update', '--world', 'enoch']))
+        inventory.assert_called_once_with('enoch')
+        own = json.loads((self.root / digests.manifest_path('enoch')).read_bytes())
+        self.assertEqual(1, own['schema'])
+        self.assertEqual({'fixture'}, set(own['artefacts']))
+        self.assertEqual(legacy, (self.root / digests.MANIFEST).read_bytes())
+
+    def test_release_cli_forwards_world_to_build(self):
+        from tools.release import release
+        with patch.object(release, 'build') as build:
+            release.main(['1', '--world', 'enoch'])
+        self.assertEqual('enoch', build.call_args.args[0].world)
+
+    def test_alternate_update_refuses_foreign_receipts_without_rewriting(self):
+        path = self.root / digests.manifest_path('enoch')
+        path.parent.mkdir(exist_ok=True)
+        raw = b'{"schema":1,"artefacts":{"firearms":{}}}\n'
+        path.write_bytes(raw)
+        with patch.object(digests, 'contracts', return_value=(self.contract,)), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(1, digests.main(['--update', '--world', 'enoch']))
+        self.assertIn('artefact inventory differs', output.getvalue())
+        self.assertEqual(raw, path.read_bytes())
+
+    def test_release_cli_reports_encrypted_archive_before_build(self):
+        from tools.release import release
+        with patch.object(release, 'build') as build, contextlib.redirect_stderr(io.StringIO()) as output:
+            with self.assertRaises(SystemExit) as result:
+                release.main(['1', '--world', 'sakhal'])
+        self.assertEqual(1, result.exception.code)
+        self.assertIn('world_archive_encrypted=', output.getvalue())
+        build.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

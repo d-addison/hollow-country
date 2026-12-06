@@ -227,5 +227,75 @@ class RegenerateAllTests(unittest.TestCase):
         self.assertEqual(2, raised.exception.code)
 
 
+
+
+class WorldRegenerationTests(unittest.TestCase):
+    def invoke(self, world):
+        with patch.object(regen, 'check_generator', return_value=('PASS', 'fixture')) as check, \
+                patch.object(regen, 'check_names_index', return_value=('PASS', 'fixture')) as names, \
+                patch.object(regen.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            code = regen.main(world)
+        return code, output.getvalue(), check, names, run
+
+    def test_explicit_legacy_has_identical_checks_values_and_output(self):
+        default, explicit = self.invoke([]), self.invoke(['--world', 'chernarusplus'])
+        self.assertEqual(default[:2], explicit[:2])
+        self.assertEqual(default[2].call_args_list, explicit[2].call_args_list)
+        self.assertEqual(default[3].call_args_list, explicit[3].call_args_list)
+        default[4].assert_not_called()
+        explicit[4].assert_not_called()
+
+    def test_enoch_selects_world_bound_generators_and_writes_own_receipts(self):
+        code, _, check, names, run = self.invoke(['--world', 'enoch'])
+        self.assertEqual(0, code)
+        self.assertEqual([g.name for g in regen.GENERATORS if g.name not in regen.worlds.WORLD_NEUTRAL],
+                         [call.args[0].name for call in check.call_args_list])
+        for call in check.call_args_list:
+            self.assertEqual('enoch', call.args[1]['world'])
+            self.assertEqual('dayzOffline.enoch', call.args[1]['source'].name)
+        names.assert_not_called()
+        self.assertIn('--update', run.call_args.args[0])
+        self.assertEqual('enoch', run.call_args.args[0][run.call_args.args[0].index('--world') + 1])
+
+    def test_unsupported_refuses_before_input_reads_or_children(self):
+        generator = regen.Generator('old', ('--check',))
+        with tempfile.TemporaryDirectory(dir=regen.ROOT / '.scratch') as temp:
+            root = Path(temp)
+            (root / 'tools/package').mkdir(parents=True)
+            (root / 'tools/package/old.py').write_text('print("do not import")')
+            with patch.object(regen, 'ROOT', root), patch.object(regen, 'missing_inputs') as missing, \
+                    patch.object(regen.subprocess, 'run') as run:
+                with self.assertRaisesRegex(ValueError, 'world_generator_unsupported=old'):
+                    regen.check_generator(generator, {'world': 'enoch'}, 2)
+                missing.assert_not_called()
+                run.assert_not_called()
+
+    def test_supported_child_and_compare_both_receive_world(self):
+        with patch.object(regen.worlds, 'generator_world_args', return_value=['--world', 'enoch']), \
+                patch.object(regen, 'missing_inputs', return_value=None), \
+                patch.object(regen.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
+            regen.check_generator(regen.Generator('fixture', ('--check',)), {'world': 'enoch'}, 2)
+        self.assertEqual(2, run.call_count)
+        for call in run.call_args_list:
+            command = call.args[0]
+            self.assertEqual('enoch', command[command.index('--world') + 1])
+
+    def test_encrypted_world_refuses_before_any_generator(self):
+        for world in ('sakhal', 'nasdara'):
+            code, output, check, names, run = self.invoke(['--world', world])
+            self.assertEqual(1, code)
+            self.assertIn('world_archive_encrypted=', output)
+            check.assert_not_called()
+            names.assert_not_called()
+            run.assert_not_called()
+
+    def test_alternate_skip_refuses_without_writing_receipts(self):
+        with patch.object(regen, 'check_generator', return_value=('SKIP', 'fixture input absent')), \
+                patch.object(regen.subprocess, 'run') as run, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(1, regen.main(['--world', 'enoch']))
+        run.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

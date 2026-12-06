@@ -119,3 +119,39 @@ python3 -B -m tools.validate.enforce_lint_world --write-baseline "<review note>"
 | `overlay_world_mismatch layer=<l> overlay_world=<o> manifest_world=<w>` | an overlay layer authored for another world | printed; the layer is skipped, the install continues |
 | `world lod seeds invalid world=<w>` | `worlds/<w>/infected/lod-seeds.json` fails its checks | friend_bundle exit 2 |
 | `world_baseline_missing` / `world_baseline_invalid detail=<d>` | the world lint baseline is missing, not JSON or misshapen | enforce_lint (and the module alone) exit 1 |
+
+Phase 4.1 generation and receipts use `--world` on `regenerate_all`,
+`generated_digests`, and release verification. The default and explicit
+`chernarusplus` retain the existing child arguments and
+`config/generated-digests.json` (manifest schema 1; individual receipt schema
+unchanged). Other worlds use `config/generated-digests.<world>.json` and their
+stock mission from the world table. Verification never substitutes the legacy
+manifest; an absent world manifest refuses with `world_receipts_missing=<world>`.
+
+The aggregate's world-bound checks are admin_world_catalog, ai_route_precompute,
+military_loot, loot_boost, loot_slack, variety_packs, loot_point_preserve,
+loot_support_audit, snafu_optional, tactical_flava_optional, economy, ai_patrols,
+new_buildings and site_survey. Checks without digest contracts still run their
+own validation. Inventory sizes, GUI icons, modules, names index, firearms,
+animations, smoke-plan validation, pitfall docs and class geometry stay in the
+legacy aggregate only. Other-world receipts contain only world-bound producers.
+
+Before installed inputs are inspected, an alternate-world check must declare
+`add_world_arg(parser)` (or an explicit argparse `--world` argument); otherwise
+it refuses `world_generator_unsupported=<name>`. Receipt producers additionally
+expose `receipt_contract(world)` returning a `generated_digests.Contract`,
+`receipt_installed(world, values)` returning installed input identities, and
+`receipt_regenerate(world, values, scratch)` returning output-path-to-bytes.
+These adapters must validate input world identity and declare exact per-world
+outputs; no generic rewriting of shared config or code paths is permitted.
+Legacy adapters remain unchanged. Until a producer supplies these interfaces,
+alternate-world reproduction refuses instead of calling its legacy adapter.
+The aggregate writes that world's receipts only after all selected checks pass.
+
+All offline world-archive entry points must call `require_plain_archive(world)`
+before reading: sakhal and nasdara refuse `world_archive_encrypted=<archive>`.
+The aggregate and receipt entry points enforce this before importing producers
+or inspecting installed inputs; individual archive readers must also use it.
+Addon AI locality profiles drop rows belonging to another world on non-legacy
+bundles; the document world supplies the default for rows without WorldName.
+Chernarus profile bytes retain their existing representation.

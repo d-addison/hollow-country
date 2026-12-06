@@ -136,5 +136,23 @@ class WaiverConfigTests(unittest.TestCase):
             worlds.load_waivers('chernarusplus', self.root)
 
 
+
+
+class GeneratorCapabilityTests(unittest.TestCase):
+    def test_capability_is_read_without_importing_generator(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module = root / 'tools/package/fixture.py'
+            module.parent.mkdir(parents=True)
+            for declaration in ('worlds.add_world_arg(parser)', "parser.add_argument('--world')"):
+                module.write_text("raise RuntimeError('must not import')\n" + declaration)
+                self.assertEqual(['--world', 'enoch'], worlds.generator_world_args(
+                    'fixture', 'tools.package.fixture', 'enoch', root))
+            module.write_text("parser.add_argument('--source')")
+            with self.assertRaisesRegex(ValueError, 'world_generator_unsupported=fixture'):
+                worlds.generator_world_args('fixture', 'tools.package.fixture', 'enoch', root)
+            self.assertEqual([], worlds.generator_world_args('fixture', 'missing.module', 'chernarusplus', root))
+
+
 if __name__ == '__main__':
     unittest.main()

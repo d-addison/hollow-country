@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.validate import class_index, enforce_lint, native_symbols as ns
+from tools.validate import class_index, dayz_build, enforce_lint, native_symbols as ns
 
-CACHE = Path('~/.cache/hollow-country/native-scripts/scripts-1.30.164289').expanduser()
+CACHE = dayz_build.native_scripts_dir()
 
 # Each marker is a body, comment or literal that must never reach the index.
 SOURCE = '''

@@ -18,7 +18,7 @@ import sys
 import tempfile
 
 from tools.validate import dayz_build
-from tools.package import compat_addon
+from tools.package import compat_addon, world as worlds
 from tools.package.sign_wine import CACHE, sign
 from tools.package.weapon_pack_guards import WORKSHOP
 from tools.release import compile_gate, ship_inputs, wb_compile
@@ -192,6 +192,7 @@ def native_compile_gate(tree, sha, workshop=WORKSHOP, addons=ADDONS):
 
 def build(args):
     from tools.release.dayz_update import build_check
+    worlds.require_plain_archive(getattr(args, 'world', worlds.DEFAULT_WORLD))
     sha = resolve_commit(args.commit, args.allow_unpushed)
     out = (args.out or Path('/mnt/d/HollowCountryLocal/signed-v1-' + args.build)).absolute()
     if out.exists() or out.is_symlink():
@@ -204,8 +205,11 @@ def build(args):
         if status != 'pass':
             raise ValueError('dayz_build: ' + status + ': ' + reason)
         from tools.package.generated_digests import verify_release
-        digests = verify_release(tree, args.addons.absolute(), Path(getattr(args, 'workshop', WORKSHOP)).absolute(),
-                                 waive_unavailable=bool(getattr(args, 'local_test_waivers', False)))
+        digest_options = {'waive_unavailable': bool(getattr(args, 'local_test_waivers', False))}
+        if not worlds.is_legacy(getattr(args, 'world', worlds.DEFAULT_WORLD)):
+            digest_options['world'] = args.world
+        digests = verify_release(tree, args.addons.absolute(),
+                                 Path(getattr(args, 'workshop', WORKSHOP)).absolute(), **digest_options)
         scratch = Path(temp)
         target = tree / 'mods/HollowCountry/data/defaults/templates'
         backup = scratch / 'original-templates'
@@ -362,6 +366,7 @@ def build(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    worlds.add_world_arg(parser)
     parser.add_argument('build', type=build_number)
     parser.add_argument('--commit', default='HEAD')
     parser.add_argument('--allow-unpushed', action='store_true')
@@ -370,6 +375,10 @@ def main(argv=None):
     parser.add_argument('--workshop', type=Path, default=WORKSHOP, help='installed Workshop content root for guard verification')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args(argv)
+    try:
+        worlds.require_plain_archive(args.world)
+    except ValueError as exc:
+        parser.exit(1, str(exc) + '\n')
     try:
         build(args)
     except (OSError, ValueError, subprocess.SubprocessError):
