@@ -699,7 +699,7 @@
     {
       "event": "InfectedCityTier1",
       "from": "ZmbM_ClerkFat_Brown",
-      "to": "HC_ZmbM_Riser_ZmbM_ClerkFat_Brown",
+      "to": "HC_ZmbM_Crawler_ZmbM_ClerkFat_Brown",
       "share": 1,
       "min_delta": 0,
       "max_delta": 0
@@ -707,7 +707,7 @@
     {
       "event": "InfectedCityTier1",
       "from": "ZmbM_CommercialPilotOld_Grey",
-      "to": "HC_ZmbM_Crawler_ZmbM_CommercialPilotOld_Grey",
+      "to": "HC_ZmbM_Riser_ZmbM_CommercialPilotOld_Grey",
       "share": 1,
       "min_delta": 0,
       "max_delta": 0
@@ -1547,7 +1547,7 @@
     {
       "event": "InfectedVillageTier1",
       "from": "ZmbM_FarmerFat_Beige",
-      "to": "HC_ZmbM_Sleeper_ZmbM_FarmerFat_Beige",
+      "to": "HC_ZmbM_Riser_ZmbM_FarmerFat_Beige",
       "share": 1,
       "min_delta": 0,
       "max_delta": 0
@@ -1587,7 +1587,7 @@
     {
       "event": "InfectedVillageTier1",
       "from": "ZmbM_VillagerOld_Green",
-      "to": "HC_ZmbM_Riser_ZmbM_VillagerOld_Green",
+      "to": "HC_ZmbM_Sleeper_ZmbM_VillagerOld_Green",
       "share": 1,
       "min_delta": 0,
       "max_delta": 0
@@ -6516,8 +6516,8 @@
       "HC_ZmbF_Riser_ZmbF_ShortSkirt_Black": "ZmbF_ShortSkirt_black",
       "HC_ZmbF_Crawler_ZmbF_SurvivorNormal_Orange": "ZmbF_SurvivorNormal_Orange",
       "HC_ZmbM_Sitter_ZmbM_CitizenASkinny_Brown": "ZmbM_CitizenASkinny_Brown",
-      "HC_ZmbM_Riser_ZmbM_ClerkFat_Brown": "ZmbM_ClerkFat_Brown",
-      "HC_ZmbM_Crawler_ZmbM_CommercialPilotOld_Grey": "ZmbM_CommercialPilotOld_Grey",
+      "HC_ZmbM_Crawler_ZmbM_ClerkFat_Brown": "ZmbM_ClerkFat_Brown",
+      "HC_ZmbM_Riser_ZmbM_CommercialPilotOld_Grey": "ZmbM_CommercialPilotOld_Grey",
       "HC_ZmbM_Feeder_ZmbM_MotobikerFat_Black": "ZmbM_MotobikerFat_Black",
       "HC_ZmbM_Sleeper_ZmbM_SkaterYoung_Blue": "ZmbM_SkaterYoung_Blue",
       "HC_ZmbM_Crawler_ZmbM_FirefighterNormal": "ZmbM_FirefighterNormal",
@@ -6615,12 +6615,12 @@
       "HC_ZmbF_Sleeper_ZmbF_JoggerSkinny_Red": "ZmbF_JoggerSkinny_Red",
       "HC_ZmbF_Sitter_ZmbF_MilkMaidOld_Green": "ZmbF_MilkMaidOld_Green",
       "HC_ZmbF_Feeder_ZmbF_VillagerOld_Blue": "ZmbF_VillagerOld_Blue",
-      "HC_ZmbM_Sleeper_ZmbM_FarmerFat_Beige": "ZmbM_FarmerFat_Beige",
+      "HC_ZmbM_Riser_ZmbM_FarmerFat_Beige": "ZmbM_FarmerFat_Beige",
       "HC_ZmbM_Riser_ZmbM_Jacket_bluechecks": "ZmbM_Jacket_bluechecks",
       "HC_ZmbM_Crawler_ZmbM_Jacket_magenta": "ZmbM_Jacket_magenta",
       "HC_ZmbM_Feeder_ZmbM_JoggerSkinny_Red": "ZmbM_JoggerSkinny_Red",
       "HC_ZmbM_Sitter_ZmbM_JoggerSkinny_Red": "ZmbM_JoggerSkinny_Red",
-      "HC_ZmbM_Riser_ZmbM_VillagerOld_Green": "ZmbM_VillagerOld_Green"
+      "HC_ZmbM_Sleeper_ZmbM_VillagerOld_Green": "ZmbM_VillagerOld_Green"
     },
     "constraints": "Only stock attachment preset items; no new armour or occurrence increase. Each emitted HC child row uses its stock parent's attachments. Children whose parents have no stock row are omitted. All original positive attachment item choices remain positive."
   },
