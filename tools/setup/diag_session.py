@@ -357,6 +357,7 @@ def main(argv=None):
                              '(arm.flag plus input.json with slice_ms=32, units_per_tick=256)')
     args = parser.parse_args(argv)
     lease = ExitStack()
+    step = 'plan'
     try:
         if args.launch or args.refresh:
             lease.enter_context(host_lock('diag_session'))
@@ -371,10 +372,12 @@ def main(argv=None):
             refresh(plan)
             print('Loose sources refreshed; reload scripts/reopen resources as appropriate.')
         elif args.launch:
+            step = 'staging'
             stage(plan)
             if args.ray_probe:
                 stage_ray_probe(plan)
             # Never retry: a lost response can follow a successful launch.
+            step = 'launch'
             result = winproc.run('powershell', [plan.launch_script()], attempts=1, timeout=240)
             if result.returncode:
                 raise Refused('Windows launch failed; inspect isolated profiles; no automatic retry/cleanup')
@@ -395,9 +398,11 @@ def main(argv=None):
     except Refused as error:
         print('Diag session refused: ' + str(error))
         return 2
-    except (OSError, ValueError, KeyError, TypeError, workshop_sync.SyncError, winproc.InteropError):
+    except (OSError, ValueError, KeyError, TypeError, workshop_sync.SyncError, winproc.InteropError) as error:
         # Never echo exception contents: OS/interop errors may contain account paths or command lines.
-        print('Diag session refused: missing/unsafe input, existing runtime, active DayZ, or unavailable Windows interop. '
+        # The step name is fixed text, never exception content.
+        print('Diag session refused during ' + step + ' (' + type(error).__name__ + '): missing/unsafe input, existing '
+              'runtime, active DayZ, or unavailable Windows interop. '
               'Check prerequisites in docs/tools/DAYZDIAG.md; partial runtimes are preserved.')
         return 2
 
