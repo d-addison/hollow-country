@@ -27,6 +27,7 @@
 class HCWeatherDaysModule : HCModule
 {
     protected ChernarusPlusData m_Data;
+    protected string m_HCBackendReason;
     protected ref HCOperationalStatus m_Status = new HCOperationalStatus;
 
     override HCOperationalStatus HCGetOperationalStatus() { return m_Status; }
@@ -42,6 +43,7 @@ class HCWeatherDaysModule : HCModule
     {
         if (!m_Data) { return; }
         if (!m_Data.HCWeatherDaysAuthority()) { m_Status.HCPublish("refused", "WEATHER_OWNER_NOT_ADMITTED"); }
+        else if (m_HCBackendReason != "") { m_Status.HCPublish("ready", m_HCBackendReason); }
         else if (m_Data.HCSeasonPhaseCode() < 0) { m_Status.HCPublish("off", "HC6_NOT_ADMITTED"); }
         else { m_Status.HCPublish("ready", "season_snapshot_owned_runtime_pending"); }
     }
@@ -49,6 +51,7 @@ class HCWeatherDaysModule : HCModule
     override void RegisterUses()
     {
         super.RegisterUses();
+        HCModuleReadiness.HCRegisterUse("WeatherDays", "backend_detected");
         HCModuleReadiness.HCRegisterUse("WeatherDays", "cold_applied");
         HCModuleReadiness.HCRegisterUse("WeatherDays", "snow_slot");
         HCModuleReadiness.HCRegisterUse("WeatherDays", "season_atmos");
@@ -106,6 +109,7 @@ class HCWeatherDaysModule : HCModule
         }
         m_Data = ChernarusPlusData.Cast(mission.GetWorldData());
         if (m_Data) m_Data.HCBeginWeatherDays();
+        if (HCWeatherBackend.HCId() != "") { m_HCBackendReason = "weather_backend_" + HCWeatherBackend.HCId(); }
         HCUpdateOperationalStatus();
     }
 
@@ -157,6 +161,8 @@ modded class ChernarusPlusData
     protected int m_HCColdPhase = -1;
     protected float m_HCVerifyAt;
     protected static bool m_HCColdReasserted;
+    protected bool m_HCBackendColdRestored;
+    protected bool m_HCUsedBackend;
     protected bool m_HCUsedCold;
     protected bool m_HCUsedSnow;
     protected bool m_HCUsedAtmos;
@@ -191,6 +197,7 @@ modded class ChernarusPlusData
 
     protected override void HCApplyNightLimits(bool force)
     {
+        if (HCWeatherBackend.HCOwnsSky()) { return; }
         if (!m_HCWeatherDaysActive) { super.HCApplyNightLimits(force); return; }
         bool night = HCAtmospherePolicy.IsNight(GetGame().GetDayTime());
         float cap = 1;
@@ -252,6 +259,15 @@ modded class ChernarusPlusData
 
     protected void HCColdStep(int phase, bool verify)
     {
+        if (HCWeatherBackend.HCOwnsTemperature())
+        {
+            if (!m_HCBackendColdRestored)
+            {
+                HCColdRestore("weather_backend");
+                m_HCBackendColdRestored = true;
+            }
+            return;
+        }
         HCSeasonDirectorConfig config = HCSeasonDirectorConfig.HCGet();
         HCSeasonWorldProfile world = HCSeasonDirectorConfig.HCWorld();
         if (!config.Enabled || !config.ColdEnabled || !world || !world.Cold || phase < 0)
@@ -320,6 +336,7 @@ modded class ChernarusPlusData
 
     protected void HCAtmosStorm()
     {
+        if (HCWeatherBackend.HCOwnsSky()) { return; }
         float density = 1.0;
         float threshold = m_WeatherDefaultSettings.m_StormThreshold;
         float timeout = HCWeatherConfig.HCGet().StormDurationSeconds;
@@ -480,8 +497,13 @@ modded class ChernarusPlusData
     // HC-6 visual season clock; this weather owner starts, ticks and stops it.
     protected ref HCVisualSeasons m_HCVisualSeasons;
 
-    // The HC-6 clock can keep running under a foreign controller, but its
-    // phase MUST NOT authorize weather or client grades while authority is lost.
+    // Share the existing foreign-controller sky suspension; season authority
+    // below deliberately excludes optional backend ownership.
+    protected bool HCForeignWeather()
+    {
+        return m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen() || HCWeatherBackend.HCOwnsSky();
+    }
+
     bool HCWeatherDaysAuthority()
     {
         if (!m_HCWeatherDaysActive || !m_Weather || !GetGame() || !GetGame().IsServer()) { return false; }
@@ -537,8 +559,9 @@ modded class ChernarusPlusData
         // A foreign controller (COT, mission weather) owns the sky; the tick is
         // suspended, so an override would report success and change nothing.
         reason = "foreign-weather-controller-active";
+        if (HCWeatherBackend.HCOwnsSky() && m_Weather && !m_Weather.GetMissionWeather() && !m_Weather.GetWeatherUpdateFrozen()) { reason = "weather-backend-active"; return false; }
         if (m_HCWeatherDaysSuspended || !m_Weather) { return false; }
-        if (m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen()) { return false; }
+        if (HCForeignWeather()) { return false; }
         if (code == 0)
         {
             m_HCForecastRestart = true;
@@ -581,6 +604,8 @@ modded class ChernarusPlusData
 
     void HCBeginWeatherDays()
     {
+        if (!GetGame() || !GetGame().IsServer()) { return; }
+        HCWeatherBackend.HCDetect();
         if (m_HCWeatherDaysActive || !m_Weather) return;
         if (HCAtmospherePolicy.FogDay() < 0)
         {
@@ -606,7 +631,8 @@ modded class ChernarusPlusData
         m_HCVerifyAt = GetGame().GetTickTime() + 300;
         m_HCWeatherDaysActive = true;
         m_HCWeatherDaysSuspended = false;
-        m_HCAtmosphereStarted = true;
+        // The v1 super chain must also delegate to native/backend weather.
+        m_HCAtmosphereStarted = !HCWeatherBackend.HCOwnsSky();
         if (!m_HCVisualSeasons) { m_HCVisualSeasons = new HCVisualSeasons; }
         m_HCVisualSeasons.HCStart(true);
         HCWinterTerrainAdmission.HCReport(m_HCVisualSeasons); // HC-50: one fail-closed receipt per start
@@ -620,17 +646,20 @@ modded class ChernarusPlusData
         m_HCWeatherCalm = 0;
         m_HCWeatherWasWet = false;
         m_HCWeatherLastHour = GetGame().GetDayTime();
-        HCApplyNightLimits(true);
-        m_Weather.GetRain().SetLimits(0.0, 0.9);
-        HCWriteSnowLimits(0.0);
-        m_Weather.GetWindMagnitude().SetLimits(0.0, 16.0);
-        m_Weather.GetWindDirection().SetLimits(-3.14159, 3.14159);
-        m_Weather.SetWindMaximumSpeed(16.0);
-        m_HCStormWritten = false;
-        HCAtmosStorm();
-        m_Weather.SetRainThresholds(m_WeatherDefaultSettings.m_RainThreshold, 1.0, HCWeatherConfig.HCGet().RainStopSeconds);
-        // Same bright-night baseline and owner as v1; personal light untouched.
-        CfgGameplayHandler.m_Data.WorldsData.lightingConfig = 0;
+        if (!HCWeatherBackend.HCOwnsSky())
+        {
+            HCApplyNightLimits(true);
+            m_Weather.GetRain().SetLimits(0.0, 0.9);
+            HCWriteSnowLimits(0.0);
+            m_Weather.GetWindMagnitude().SetLimits(0.0, 16.0);
+            m_Weather.GetWindDirection().SetLimits(-3.14159, 3.14159);
+            m_Weather.SetWindMaximumSpeed(16.0);
+            m_HCStormWritten = false;
+            HCAtmosStorm();
+            m_Weather.SetRainThresholds(m_WeatherDefaultSettings.m_RainThreshold, 1.0, HCWeatherConfig.HCGet().RainStopSeconds);
+            // Same bright-night baseline and owner as v1; personal light untouched.
+            CfgGameplayHandler.m_Data.WorldsData.lightingConfig = 0;
+        }
         HCTickWeatherDays(false);
     }
 
@@ -638,13 +667,15 @@ modded class ChernarusPlusData
     // second queue or seed the v1 forecast over the selected V2 profile.
     override bool HCStartAtmosphere()
     {
+        // v1 WeatherOnBeforeChange calls this before its own forecast writer.
+        if (HCWeatherBackend.HCOwnsSky()) { return false; }
         if (m_HCWeatherDaysActive) return true;
         return super.HCStartAtmosphere();
     }
 
     protected void HCWriteSnowLimits(float snowLimit)
     {
-        if (!HCSnowOwned()) { return; }
+        if (HCWeatherBackend.HCOwnsSky() || !HCSnowOwned()) { return; }
         m_Weather.GetSnowfall().SetLimits(0.0, snowLimit);
         // Native Weather.c:321. Acquire thresholds with the first owned limits,
         // including recovery after Begin had no phase; retain stock wetness.
@@ -659,7 +690,7 @@ modded class ChernarusPlusData
         // Relinquish once. A foreign owner may have written before this same
         // tick; compare both native limits before clearing our seasonal cap.
         m_HCSnowLimitsWritten = false;
-        if (!m_Weather) { return; }
+        if (!m_Weather || HCWeatherBackend.HCOwnsSky()) { return; }
         float snowMin;
         float snowMax;
         m_Weather.GetSnowfall().GetLimits(snowMin, snowMax);
@@ -682,7 +713,7 @@ modded class ChernarusPlusData
         m_HCAtmosActive = false;
         m_HCAtmosEvent = null;
         m_HCAtmosRow = null;
-        HCAtmosStorm();
+        if (!HCWeatherBackend.HCOwnsSky()) { HCAtmosStorm(); }
         HCReleaseSnowLimits();
         m_HCWeatherDaysActive = false;
         HCPublishSeason();
@@ -702,6 +733,7 @@ modded class ChernarusPlusData
     protected void HCMeasuredTick()
     {
         if (!m_HCWeatherDaysActive || !GetGame() || !GetGame().IsServer()) return;
+        if (m_HCGameplayTick && !m_HCUsedBackend && HCWeatherBackend.HCId() != "") { m_HCUsedBackend = HCModuleReadiness.HCUseGuarded("WeatherDays", "backend_detected", this); }
         // The season clock counts server running time, so it ticks even while a
         // foreign controller holds the sky.
         int stepStarted = TickCount(0);
@@ -717,12 +749,13 @@ modded class ChernarusPlusData
         stepStarted = TickCount(0);
         HCPublishSeason();
         HCMeasureStep(m_HCStep_publish, "season_publish", stepStarted);
-        if (m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen())
+        if (HCForeignWeather())
         {
             if (!m_HCWeatherDaysSuspended)
             {
                 HCReleaseSnowLimits();
-                Print("[HollowCountry] V2 weather suspended: foreign mission weather/frozen controller");
+                if (m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen()) { Print("[HollowCountry] V2 weather suspended: foreign mission weather/frozen controller"); }
+                else { Print("[HollowCountry] V2 weather suspended: weather backend " + HCWeatherBackend.HCId() + " owns the sky"); }
             }
             m_HCForecastNext = -1;
             m_HCForecastRestart = true;
@@ -867,6 +900,7 @@ modded class ChernarusPlusData
 
     protected bool HCWeatherDaysForecast(EWeatherPhenomenon type)
     {
+        if (HCWeatherBackend.HCOwnsSky()) { return false; }
         float hour = GetGame().GetDayTime();
         float cloud = m_Weather.GetOvercast().GetActual();
         float wind = m_Weather.GetWindSpeed();
@@ -942,7 +976,12 @@ modded class ChernarusPlusData
     override bool WeatherOnBeforeChange(EWeatherPhenomenon type, float actual, float change, float time)
     {
         if (!m_HCWeatherDaysActive) return super.WeatherOnBeforeChange(type, actual, change, time);
-        if (!GetGame().IsServer() || m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen()) return false;
+        if (!GetGame().IsServer()) return false;
+        if (HCForeignWeather())
+        {
+            if (HCWeatherBackend.HCOwnsSky()) { return super.WeatherOnBeforeChange(type, actual, change, time); }
+            return false;
+        }
         return HCWeatherDaysForecast(type);
     }
 
@@ -953,7 +992,12 @@ modded class ChernarusPlusData
             super.CalculateVolFog(lerpValue, windMagnitude, changeTime);
             return;
         }
-        if (m_Weather.GetMissionWeather() || m_Weather.GetWeatherUpdateFrozen() || !m_Weather.IsDynVolFogEnabled()) return;
+        if (HCForeignWeather())
+        {
+            if (HCWeatherBackend.HCOwnsSky()) { super.CalculateVolFog(lerpValue, windMagnitude, changeTime); }
+            return;
+        }
+        if (!m_Weather.IsDynVolFogEnabled()) return;
         float hour = GetGame().GetDayTime();
         float fog = m_HCObservedFog;
         if (!m_HCOwnVolFog) { fog = HCObservedMorningFog(m_HCWeatherDay, hour, lerpValue, windMagnitude); }

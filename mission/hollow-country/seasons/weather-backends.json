@@ -1,0 +1,14 @@
+{
+  "SchemaVersion": 1,
+  "Mode": "auto",
+  "Entries": [
+    {
+      "Id": "mdga",
+      "Workshop": 3847681047,
+      "CfgPatches": [],
+      "Owns": ["sky"],
+      "Verified": false,
+      "Note": "CfgPatches names are unverified (no local copy). The licence allows only an optional Workshop dependency; no repack or derivative."
+    }
+  ]
+}

@@ -153,7 +153,7 @@ MISSION_FILES.add('travel/gapcov-roads/index.json')
 # Named-locality catalogue for clue direction/distance wording (Leads).
 MISSION_FILES.add('leads/localities.json')
 MISSION_FILES.add('admin/world-catalog.json')
-MISSION_FILES.update({'seasons/director.json', 'seasons/world-profiles.json', 'seasons/atmosphere.json',
+MISSION_FILES.update({'seasons/director.json', 'seasons/world-profiles.json', 'seasons/atmosphere.json', 'seasons/weather-backends.json',
                       'holiday/sites.json', 'holiday/gifts.json'})
 MISSION_FILES.add('world/dead-drop-candidates.json')
 MISSION_FILES.update({
