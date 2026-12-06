@@ -70,7 +70,7 @@ BUNDLE_TOOLS = ('snafu_optional.py', 'tactical_flava_optional.py', 'snafu_allowl
                 'military_loot.py', 'military_loot_allowlist.json', 'loot_balance.py', 'loot_families.json', 'pbo.py', 'ce_coverage.py', 'interior_templates.py',
                 'interior_catalog.py', 'search_context.py', 'essential_routes.json', 'interior_prop_boxes.json',
                 'loot_reach_audit.py', 'interior_points_gen.py', 'loot_support_audit.py', 'ce_slot_pressure.py',
-                'loot_slack.py', 'loot_slack.json')
+                'loot_slack.py', 'loot_slack.json', 'world.py')
 # Other repo files the shipped tools import or read at install time (wiring audit W010 bundle closure).
 BUNDLE_EXTRA_FILES = ('tools/validate/dayz_build.py', 'config/dayz-build.json',
                       'tools/audit/interior_points.py', 'tools/audit/odol56.py', 'tools/setup/interior_sampler.py', 'tools/setup/ce_probe.py',
