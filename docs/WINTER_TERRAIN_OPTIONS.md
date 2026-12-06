@@ -18,8 +18,12 @@ cannot make `HCWinterTerrainAdmission` report `supported`.
 The binding owner decision on 2026-11-18 requires roughly four weeks of accumulated
 running-server time, roughly a week per phase, native falling snow in winter,
 and a white-terrain feasibility outcome. Downtime pauses HC-6's clock. Falling
-snow and colour grading do not satisfy white terrain. No seasonal cold,
-temperature/clothing penalty or game-calendar manipulation is authorized.
+snow and colour grading do not satisfy white terrain. Owner decisions on 2026-12-06 supersede the retired
+`no_calendar_manipulation` and `no_seasonal_cold_or_clothing_penalty` policies:
+operator pin > host-date holiday window > config calendar > uptime resolves seasons,
+and moderate cold uses vanilla WorldData min/max tables, tunable by `Seasons.ColdScale`.
+Chernarus winter is -6..1 °C (vanilla January -3..3); clothing and fires retain native
+handling. E1–E12 remain unverified; white ground stays deferred to phase 3 experiments.
 
 Trace: supplied consolidated coverage task **HC-50 / #150**, depending on HC-6,
 HC-60 and the landed Wave 3 interfaces; installer handoff HC-62; canonical
@@ -33,14 +37,14 @@ No canonical spec, plan or task file was changed outside worker ownership.
 ## Inspected capability evidence
 
 Native citations below are relative to the installed read-only root
-`~/.cache/hollow-country/native-scripts/scripts-1.30.164289/`. They establish
+`<native-cache>/scripts-1.30.164289/`. They establish
 declarations and source behavior, not successful game observations.
 
 | Surface inspected | Exact evidence and implication |
 | --- | --- |
 | Native snowfall | `3_Game/Weather.c:192` exposes `GetSnowfall`; `:306-321` describes overcast thresholds for the falling-snow phenomenon. No terrain accumulation/replacement is established by these methods. |
 | Local snowflakes | `3_Game/Weather.c:323-328` explicitly says snowflake scale is unsynchronized; `3_Game/WorldData.c:195-198` updates that local effect. HC-50 adds no weather or client writer. |
-| World/calendar | `3_Game/Global/World.c` includes dates, view distances, lighting, pathgraph, postprocess and grass-flattening surfaces; no live terrain/material replacement setter was found in the class. Calendar changes are disallowed regardless. |
+| World/calendar | `3_Game/Global/World.c` includes dates, view distances, lighting, pathgraph, postprocess and grass-flattening surfaces; no live terrain/material replacement setter was found in the class. Calendar resolution is authorized by the 2026-12-06 owner decision; this provides no terrain setter. |
 | World material access | `3_Game/Global/World.c:137-162` illustrates a postprocess material and camera effect. A material handle is not evidence of world terrain ownership or safe replacement. |
 | Object material/texture | `3_Game/Entities/EntityAI.c:2881-2884` declares setters on entities. No demonstrated mapping from Chernarus terrain/satellite layers, foliage or distant LOD to those entity selections exists. No traversal or texture-swapping controller is authored. |
 | Surface/config inspection | `3_Game/Global/Game.c:449-611` exposes config readers; `:1169-1188` provides surface queries. `3_Game/SurfaceInfo.c:1-79` exposes surface properties/getters. Reading these does not expose a terrain setter; `GetByName` can create a handle even for an invalid name. |
@@ -172,8 +176,7 @@ atomic rename/fsync guarantee is claimed for the engine store.
 
 For a future qualifying dependency, restart the stopped server and the connected client
 with the matched winter set. On exit/rollback, stop and restore the recorded
-baseline set on all participants, then restart. Do not hot-swap materials or
-alter the game date. A restart-required dependency cannot automatically follow
+baseline set on all participants, then restart. Do not hot-swap materials; calendar resolution follows the director policy. A restart-required dependency cannot automatically follow
 every HC-6 boundary mid-session: clock and installed appearance can disagree
 until the qualified operator restart. This remains an explicit feasibility and
 operational gap, not a completed four-season terrain cycle. Do not add a second
@@ -199,7 +202,7 @@ join/reconnect and successive viewpoints. Record any uncovered area; no
 quiet-by-design or uninspected-region exemption. Verify surface footsteps/audio,
 occlusion/visibility, infected/AI navigation, doors, vehicle traction, CE and
 persistent story/stock/custody parity against the exact current Expansion and
-optional dependency stack. Refuse unexpected seasonal cold/clothing changes.
+optional dependency stack. Verify the authorized moderate WorldData cold and native clothing/fire handling.
 Exercise restart **to and from** winter and rollback without data reset, log
 source/PBO/mission/config/dependency hashes, then measure server and single-client cost; target-load budgets remain provisional. Existing
 LOD and budgets remain owned by their original modules; benchmarks are provisional.

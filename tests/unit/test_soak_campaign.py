@@ -239,7 +239,8 @@ class PhaseMapTests(unittest.TestCase):
                     ('vehicle', 4), ('walk_zone', 45), ('scene', 12), ('forest', 8),
                     ('survive', 3), ('mission', 30), ('ai_clear', 25), ('idle', 125)]
         self.assertIsNone(camp.select_targets(PHASES))
-        self.assertEqual([(p['name'], p['minutes']) for p in PHASES['phases']], baseline)
+        self.assertEqual([(p['name'], p['minutes']) for p in PHASES['phases']
+                          if p['name'] in camp.DEFAULT_PHASE_ORDER], baseline)
         self.assertGreaterEqual(camp.idle_plan(PHASES)['idle_minutes'], baseline[-1][1])
         self.assertEqual(camp.idle_plan(PHASES)['idle_minutes'], 130)
 
@@ -426,6 +427,43 @@ class StagerTests(Tmp):
         self.addon = make_addon(self.root)
         self.mission = self.server / 'mpmissions/dayzOffline.chernarusplus'
         self.original = {p: p.read_bytes() for p in self.server.rglob('*') if p.is_file()}
+
+    def test_season_profile_off_leaves_settings_absent(self):
+        self.stager.stage(self.addon, {'steps': []}, log=lambda line: None)
+        for rel in camp.SEASON_PATHS:
+            self.assertFalse((self.server / rel).exists())
+            self.assertFalse((self.server / camp.PROFILE_COPY / Path(rel).relative_to('profiles')).exists())
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_compressed_profile_creates_and_restores_missing_files(self):
+        self.stager.stage(self.addon, {'steps': []}, season_profile='compressed', log=lambda line: None)
+        for rel in camp.SEASON_PATHS:
+            copied = self.server / camp.PROFILE_COPY / Path(rel).relative_to('profiles')
+            self.assertEqual(copied.read_bytes(), (self.server / rel).read_bytes())
+        self.assertEqual(json.loads((self.server / camp.SEASON_PATHS[0]).read_bytes()),
+                         {'Mode': 0, 'HolidayEnabled': 0, 'PinPhase': -1})
+        self.assertEqual(json.loads((self.server / camp.SEASON_PATHS[1]).read_bytes())['PhaseSeconds'], 450)
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), self.original)
+
+    def test_compressed_profile_preserves_other_bytes_and_restores_existing_files(self):
+        raw = b'{"nested":{"PhaseSeconds":8}, "PhaseSeconds" : 604800, "Keep": [1, 2]}\r\n'
+        for rel, data in zip(camp.SEASON_PATHS, [b'{"Mode":1,"Keep":9}\n', raw]):
+            (self.server / rel).write_bytes(data)
+        before = self.snapshot()
+        self.stager.stage(self.addon, {'steps': []}, season_profile='compressed', log=lambda line: None)
+        self.assertEqual((self.server / camp.SEASON_PATHS[1]).read_bytes(), raw.replace(b'604800', b'450'))
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_holiday_target_forces_host_window_without_compressed_profile(self):
+        self.stager.stage(self.addon, {'steps': []}, holiday=True, log=lambda line: None)
+        settings = json.loads((self.server / camp.SEASON_PATHS[0]).read_bytes())
+        self.assertEqual((settings['HolidayStartMMDD'], settings['HolidayEndMMDD'], settings['HolidaySleighHours']),
+                         (101, 1231, 1))
+        self.stager.restore(log=lambda line: None)
+        self.assertEqual(self.snapshot(), self.original)
 
     def snapshot(self):
         return {p: p.read_bytes() for p in self.server.rglob('*') if p.is_file()}

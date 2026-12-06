@@ -74,6 +74,11 @@
    "what": "on foot into a published mission zone from outside (enter zone=mission: in, out and in again until the server's radius receipt arrives)"
   },
   {
+   "name": "holiday",
+   "minutes": 65,
+   "what": "Explicit holiday target: force host-date window open, join a player and wait with HolidaySleighHours=1; compressed profile keeps holiday off."
+  },
+  {
    "name": "ai_clear",
    "minutes": 25,
    "what": "bounded foot route to an authored held guard site or police fallback; live requester-attributed and health clears, 120 s post-clear observation, death and one CampRespawn; infected counters excluded as zone-overrun confounds"
@@ -162,7 +167,8 @@
   "Notes": "scene",
   "NotesCompat": "scene",
   "VehicleRetire": "idle",
-  "SitePatrols": "walk_ai"
+  "SitePatrols": "walk_ai",
+  "Holiday": "holiday"
  },
  "features": {
   "FactionConflict/territory_regrowth": "idle",
@@ -2338,6 +2344,70 @@
    "how": [
     "timer:1m",
     "code:HCServer.c"
+   ]
+  },
+  "WeatherDays/season_resolved": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "timer:1m",
+    "code:HCSeasonDirector.c"
+   ]
+  },
+  "WeatherDays/cover_slot": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "timer:15m",
+    "code:HCSeasonDirector.c"
+   ]
+  },
+  "WeatherDays/cold_applied": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "timer:5m",
+    "code:HCWeatherDaysModule.c"
+   ]
+  },
+  "WeatherDays/snow_slot": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "timer:15m",
+    "code:HCWeatherDaysModule.c"
+   ]
+  },
+  "WeatherDays/season_atmos": {
+   "phase": "join",
+   "how": [
+    "boot",
+    "timer:15m",
+    "code:HCWeatherDaysModule.c"
+   ]
+  },
+  "Holiday/tree_placed": {
+   "phase": "holiday",
+   "how": [
+    "timer:holiday-window-open",
+    "player:join",
+    "code:HCHolidayModule.c"
+   ]
+  },
+  "Holiday/gift_placed": {
+   "phase": "holiday",
+   "how": [
+    "timer:holiday-window-open",
+    "player:join",
+    "code:HCHolidayModule.c"
+   ]
+  },
+  "Holiday/sleigh_crashed": {
+   "phase": "holiday",
+   "how": [
+    "timer:holiday-window-open",
+    "player:join",
+    "code:HCHolidayModule.c"
    ]
   }
  }

@@ -17,6 +17,13 @@ from tools.setup.server_report import _EVENT, _PLAYER_ENABLED
 
 DEFAULT_EXPECTATIONS = Path(__file__).resolve().parents[2] / 'config/activity-expectations.json'
 STATUSES = ('ACTIVE', 'INERT', 'SILENT', 'NO_SIGNAL', 'WAITING', 'NOT_APPLICABLE')
+CONDITIONAL_REASONS = {'upgrade-only': 'upgrade-only: no persisted retirement candidate observed',
+                       'holiday-window': 'holiday-window: window not open during the run'}
+
+def condition_reason(entry):
+    return CONDITIONAL_REASONS.get(entry.get('conditional'))
+
+
 SCOPES = ('runtime', 'transport', 'client', 'diagnostic')
 TOKEN = re.compile(r'[A-Za-z0-9_.-]{1,96}\Z')
 CLOCK = re.compile(r'^\s*(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?\b')
@@ -122,7 +129,9 @@ class UseActivity:
         self.client_smoke = {(entry['module'], entry['feature']) for entry in entries
                              if entry.get('release_smoke')}
         self.required_when = {(entry['module'], entry['feature']): entry['required_when']
-                              for entry in entries if entry.get('conditional') == 'upgrade-only'}
+                              for entry in entries if entry.get('conditional') in CONDITIONAL_REASONS}
+        self.conditions = {(e['module'], e['feature']): e for e in entries}
+        self.seasons_observed = False
         self.observed_conditions = set()
         self.modules = {}
         self.counts = {}
@@ -136,6 +145,8 @@ class UseActivity:
         if not safe:
             return
         if not client:
+            if re.search(r'\[HC Seasons\] (?:state|phase)=', safe):
+                self.seasons_observed = True
             for key, marker in self.required_when.items():
                 if safe.strip().endswith(marker):
                     self.observed_conditions.add(key)
@@ -199,10 +210,13 @@ class UseActivity:
             reason = owner['reason'] if owner else None
             conditional_idle = ((module, feature) in self.required_when
                                 and (module, feature) not in self.observed_conditions)
+            cover_idle = (module, feature) == ('WeatherDays', 'cover_slot') and not self.seasons_observed
+            conditional_idle = conditional_idle or cover_idle
             status = ('OWNER-CHECK' if owner else 'ACTIVE' if count else
                       'NOT_APPLICABLE' if conditional_idle else 'INERT')
             if conditional_idle and not count:
-                reason = 'upgrade-only: no persisted retirement candidate observed'
+                reason = ('seasons: director not enabled during the run' if cover_idle else
+                          condition_reason(self.conditions[(module, feature)]))
             features.append(dict(module=module, feature=feature, count=count,
                                  status=status, reason=reason, owner_decision_date=owner['date'] if owner else None,
                                  active_runs=sorted(self.active_runs.get((module, feature), ())),
@@ -289,11 +303,11 @@ def parse_expectations(text):
         if 'release_smoke' in entry and (entry['release_smoke'] is not True or entry.get('scope') != 'client'):
             raise ValueError('expectations release smoke scope')
         if 'conditional' in entry:
-            if entry['conditional'] != 'upgrade-only':
+            if entry['conditional'] not in tuple(CONDITIONAL_REASONS):
                 raise ValueError('expectations conditional')
             marker = entry.get('required_when')
             if (not isinstance(marker, str) or not marker.startswith('[HC ')
-                    or len(marker) > 128 or not filtered(marker) or '\n' in marker):
+                    or len(marker) > 128 or not filtered(marker) or '\n' in marker or '\r' in marker):
                 raise ValueError('expectations conditional marker')
         elif 'required_when' in entry:
             raise ValueError('expectations conditional marker without condition')
@@ -330,6 +344,7 @@ class Activity:
                 state['pattern'] = re.compile(signal['regex'])
                 self.by_tag.setdefault(signal['tag'], []).append(state)
         self.modules = {}
+        self.seasons_observed = False
         self.previous_clock = None
         self.now = 0.0
         # Companion clients need no server readiness or player-connect markers.
@@ -373,6 +388,8 @@ class Activity:
         if not safe:
             return
         if not self.client:
+            if re.search(r'\[HC Seasons\] (?:state|phase)=', safe):
+                self.seasons_observed = True
             for state in self.states:
                 marker = state['entry'].get('required_when')
                 if marker and safe.strip().endswith(marker):
@@ -444,8 +461,9 @@ class Activity:
             status = 'WAITING'
             if entry['signal'] is None:
                 status = 'NO_SIGNAL'
-            elif (entry.get('conditional') == 'upgrade-only' and not state['condition_observed']
-                  and not state['value']):
+            elif ((entry.get('conditional') in CONDITIONAL_REASONS and not state['condition_observed']
+                   or (entry['module'], entry['feature']) == ('WeatherDays', 'cover_slot')
+                   and not self.seasons_observed) and not state['value']):
                 status = 'NOT_APPLICABLE'
             elif state['value'] is not None and state['value'] >= entry['floor']:
                 status = 'ACTIVE'
@@ -454,7 +472,9 @@ class Activity:
             features.append(dict(module=entry['module'], feature=entry['feature'], status=status,
                                  value=state['value'], samples=state['samples'], floor=entry['floor'],
                                  window_minutes=entry['window_minutes'], elapsed_minutes=round(elapsed / 60, 3),
-                                 needs_player=entry['needs_player'], scope=entry.get('scope', 'runtime')))
+                                 needs_player=entry['needs_player'], scope=entry.get('scope', 'runtime'),
+                                 reason=(condition_reason(entry) or 'seasons: director not enabled during the run')
+                                 if status == 'NOT_APPLICABLE' else None))
         for module, enabled in self.modules.items():
             if enabled and module not in declared:
                 features.append(dict(module=module, feature='undeclared', status='NO_SIGNAL',
@@ -519,7 +539,8 @@ def print_result(result):
         value = 'none' if row['value'] is None else f"{row['value']:g}"
         print(f"{row['module']}/{row['feature']} {row['status']} value={value} samples={row['samples']} "
               f"floor={row['floor']} elapsed_minutes={row['elapsed_minutes']} window_minutes={row['window_minutes']} "
-              f"needs_player={str(row['needs_player']).lower()} scope={row['scope']}")
+              f"needs_player={str(row['needs_player']).lower()} scope={row['scope']}"
+              + (f" reason={row['reason']}" if row.get('reason') else ''))
     print('totals ' + ' '.join(f'{s}={result["totals"][s]}' for s in STATUSES))
     print(summary_line(result))
 
