@@ -79,7 +79,7 @@ class HCSeasonDirectorStore
         if (FileExist(destination)) { Print("[HC Seasons] season_director_aside_kept"); return true; }
         if (CopyFile(source, destination)) { return true; }
         m_SaveAllowed = false;
-        Print("[HC Seasons] season_director_copy_failed");
+        Print("[HC Seasons] director_store_copy_failed");
         return false;
     }
 
@@ -91,20 +91,23 @@ class HCSeasonDirectorStore
         string aside = "$profile:HollowCountry/season-director.invalid.json";
         HCSeasonDirectorState loaded;
         bool valid;
-        if (!FileExist("$profile:HollowCountry") && !MakeDirectory("$profile:HollowCountry"))
+        bool profileAdmitted = HCWorldProfile.ProfileAdmitted();
+        if (!profileAdmitted)
+        {
+            m_SaveAllowed = false;
+            Print("[HC Seasons] season_director_read_refused reason=profile_not_admitted");
+        }
+        if (profileAdmitted && !FileExist("$profile:HollowCountry") && !MakeDirectory("$profile:HollowCountry"))
         {
             m_SaveAllowed = false;
             Print("[HC Seasons] season_director_dir_failed");
         }
-        if (FileExist(PATH))
+        if (profileAdmitted && FileExist(PATH))
         {
-            bool admitted = HCGroupIO.Read(PATH, 2048, image);
-            if (!admitted)
-            {
-                m_SaveAllowed = false;
-                Print("[HC Seasons] season_director_read_refused");
-            }
-            valid = admitted && JsonFileLoader<HCSeasonDirectorState>.LoadData(image, loaded, error);
+            bool read = HCGroupIO.Read(PATH, 2048, image);
+            bool whole;
+            if (read) { whole = HCGroupIO.HCLooksWholeObject(PATH, 2048); }
+            valid = whole && JsonFileLoader<HCSeasonDirectorState>.LoadData(image, loaded, error);
             if (valid) { valid = HCValid(loaded, image); }
             if (loaded && loaded.Version > 1)
             {
@@ -118,10 +121,11 @@ class HCSeasonDirectorStore
                 Print("[HC Seasons] world_data_mismatch");
                 valid = false;
             }
-            else if (admitted && !valid) { Print("[HC Seasons] season_director_state_invalid"); }
+            else if (!valid) { Print("[HC Seasons] director_store_invalid"); }
             if (valid) { m_State = loaded; m_LoadState = "loaded"; }
-            else if (admitted) { HCCopyAside(PATH, aside); m_LoadState = "recovered"; }
+            else { HCCopyAside(PATH, aside); m_LoadState = "recovered"; }
         }
+        else if (profileAdmitted) { Print("[HC Seasons] director_store=fresh"); }
         // Primary wins: a director decision is re-derived, never replayed from a torn intent.
         string temporary = PATH + ".tmp";
         if (m_SaveAllowed && FileExist(temporary))
@@ -129,7 +133,7 @@ class HCSeasonDirectorStore
             string interrupted = "$profile:HollowCountry/season-director.interrupted.json";
             if (HCCopyAside(temporary, interrupted))
             {
-                if (!DeleteFile(temporary)) { m_SaveAllowed = false; Print("[HC Seasons] season_director_copy_failed"); }
+                if (!DeleteFile(temporary)) { m_SaveAllowed = false; Print("[HC Seasons] director_store_copy_failed"); }
             }
         }
         if (!m_State)
