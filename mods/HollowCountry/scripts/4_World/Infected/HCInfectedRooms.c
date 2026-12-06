@@ -1395,6 +1395,8 @@ class HCInfectedRoomCatalog
             if (s_ProductionBindings[index].HouseObject == house)
             {
                 s_ProductionBindings.Remove(index);
+                // The swapped-in row may land behind an unfinished pass.
+                if (!s_ConflictsResolved) { s_ConflictCursor = 0; }
                 s_BindingRevision++;
             }
             else
