@@ -67,8 +67,17 @@ server Steam DLLs and appid 223350.
 The session receipt records them under `without`. Retail boots (checkstart) still
 load every dependency.
 
-The fixed destination is `D:\HollowCountryLocal\diag-edit-001`. Choose a new tag
-for each launch; an existing destination, including a failed partial stage, is
+Every launch uses the fixed executable
+`D:\HollowCountryLocal\diag-engine\DayZDiag_x64.exe` and the engine root as its
+working directory. Windows Firewall should ask once for this program path; accept
+that first prompt. A DayZ update can change the binary and ask once more. The
+helper is not elevated and creates no firewall rules. The lead must verify a
+single `diag-engine` program path in the firewall rules and no new prompt on a
+second launch with another tag.
+
+Each tag gets a fresh destination such as `D:\HollowCountryLocal\diag-edit-001`.
+Choose a new tag for each launch (`engine`, case-insensitively, is reserved); an
+existing destination, including a failed partial stage, is
 never reused. Tags cannot contain paths. There is no runtime-directory override.
 The helper never writes `E:\HollowCountryLocal\friend-local-1`, bundle directories,
 installed engine files or Workshop files. It never stops any process. On failure,
@@ -100,17 +109,26 @@ starts the server first and waits up to 180 seconds for its isolated RPT to say
 `Player connect enabled`. Only then does it request one client. Timeout/server
 exit leaves the client unstarted and preserves the server/profile for inspection.
 There are no launch retries, even if Windows interop loses the response.
-`maxPlayers=1`, `BattlEye=0`, `verifySignatures=0` and `allowFilePatching=1` are
+`maxPlayers=6`, `BattlEye=0`, `verifySignatures=0` and `allowFilePatching=1` are
 written only to this disposable server configuration. The executable is started
 directly, without the BattlEye launcher. This is not suitable for public hosting.
 
 ## What is staged
 
-The helper copies the diagnostic executable, its root DLLs and `steam_appid.txt`
-into the new runtime. Engine asset directories (`Addons`, `dta`, and installed
+The shared `diag-engine` folder holds the diagnostic executable, its installed
+root DLLs, `steam_appid.txt` and `dayz.gproj`. Each file is copied only when
+missing or its SHA-256 differs from the installed file; identical files are never
+rewritten. The engine root itself is never deleted or recreated. Engine asset
+directories (`Addons`, `dta`, and installed
 terrain/main-menu directories) are Windows junctions back to the installation;
-the helper performs no writes through those links. Stock mission configuration
-is copied, excluding persistence and logs. The server profile starts with the
+the launch script creates missing junctions and keeps existing junctions only
+when they point to the expected installed asset directory. Anything else at an
+asset path is refused without replacement. Junctions are children of the engine
+root; both the engine and per-tag roots and their ancestors must be plain paths.
+Stock mission configuration is copied into the per-tag folder, excluding
+persistence and logs. The server receives an absolute `-mission=` pointing there;
+`template=` remains in `serverDZ.cfg`. `--hc-mission` data also stays per-tag.
+The server profile starts with the
 repository defaults selected by `friend_bundle.repo_profile_sources()`; the
 client profile starts empty. No existing server profile is read.
 
@@ -125,27 +143,42 @@ the same ordered client-mod list.
 The layout is:
 
 ```text
+D:\HollowCountryLocal\diag-engine\
+  DayZDiag_x64.exe                 fixed executable for both processes, all tags
+  steam_appid.txt, dayz.gproj, *.dll
+  Addons\, dta\, ...               persistent junctions to installed engine assets
+  HollowCountry\                  shared loose repo runtime sources
+  HollowCountryExpansionAI\       shared loose repo runtime sources
+  mirror-owner.json                tag and per-prefix loose-file inventories
 D:\HollowCountryLocal\diag-edit-001\
-  DayZDiag_x64.exe                 copied; both processes use this executable
-  Addons\, dta\, ...               junctions to installed engine assets
   @HollowCountry\addons\hollowcountry.pbo
   @HollowCountryExpansionAI\addons\hollowcountryexpansionai.pbo
-  HollowCountry\                  loose repo runtime sources
-  HollowCountryExpansionAI\       loose repo runtime sources
   mpmissions\dayzOffline.chernarusplus\
   profiles\server\, profiles\client\
   serverDZ.cfg
-  diag-session.json               config hashes and owned loose-file inventory
+  diag-session.json                config hashes and session loose-file inventory
 ```
 
 The bootstrap PBOs contain **only `config.cpp`**, using the existing stored-PBO
 writer and exact addon prefixes. Scripts, layouts, XML, JSON and lighting text inputs stay
 unpacked. Source directories are mirrors, not links into the Linux checkout;
-refresh them after editing:
+one tag at a time owns the shared mirror. Under the host lock, launch first
+requires a successful idle process guard, then removes the previous owner's
+listed source files, writes the new sources and records the launching tag in
+`mirror-owner.json`. Missing/corrupt ownership triggers a rebuild of only the
+manifest's own addon prefix trees under `diag-engine`. Asset junctions and old
+tag folders are never part of that cleanup. Partial per-tag runtimes remain for
+inspection. Refresh them after editing:
 
 ```sh
 python3 -B -m tools.setup.diag_session --refresh --tag edit-001
 ```
+
+`--refresh --tag edit-001` refuses with
+`source mirror belongs to another session; relaunch` if another tag owns the
+mirror, before any writes. A missing or unreadable owner also refuses refresh;
+use a fresh launch tag to rebuild. Refresh syncs sources in `diag-engine`, while
+its receipt and bootstrap PBOs remain in the owning tag's folder.
 
 Refresh never launches, repacks, changes mission/profile defaults or touches
 Workshop. It copies added/changed runtime inputs and removes formerly staged
@@ -178,7 +211,7 @@ The [server configuration reference](https://community.bohemia.net/wiki/DayZ:Ser
 documents `allowFilePatching=1` for patching clients. Its launch-parameter table
 currently describes `-filePatching` backwards relative to the Modding Basics
 example; this tooling follows the tutorial, with native resolution explicitly
-unverified. The isolated copied executable, loose-only script-directory discovery,
+unverified. The shared copied executable, loose-only script-directory discovery,
 `-server`/loopback behaviour and config-only bootstrap must all be proved by the
 lead. No DayZ `-help` probe was run because **any game process was forbidden**.
 
@@ -204,7 +237,7 @@ After the lead launches the pair, open Workbench from Windows PowerShell:
 & 'D:\SteamLibrary\steamapps\common\DayZ Tools\Bin\Workbench\WorkbenchApp.exe' `
   '-gproj=D:\SteamLibrary\steamapps\common\DayZ Tools\Bin\Workbench\dayz.gproj' `
   '-filePatching' `
-  '-mod=D:\HollowCountryLocal\diag-edit-001\HollowCountry;D:\HollowCountryLocal\diag-edit-001\HollowCountryExpansionAI'
+  '-mod=D:\HollowCountryLocal\diag-engine\HollowCountry;D:\HollowCountryLocal\diag-engine\HollowCountryExpansionAI'
 ```
 
 Open Script Editor and the staged `.c` file, not a stale copy in another worktree.

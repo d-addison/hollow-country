@@ -67,7 +67,7 @@ class DiagSessionTests(unittest.TestCase):
         with patch.object(diag, 'guard_idle') as idle, patch(
                 'tools.setup.friend_bundle.repo_profile_sources', return_value={'HollowCountry/settings.json': b'{}'}):
             diag.stage(plan)
-        idle.assert_called_once_with(plan.runtime)
+        idle.assert_called_once_with(plan.runtime, plan.engine, plan.prefixes)
 
     def test_default_plan_writes_nothing_and_never_calls_interop(self):
         plan = self.plan()
@@ -77,6 +77,9 @@ class DiagSessionTests(unittest.TestCase):
                 self.assertEqual(diag.main([]), 0)
             run.assert_not_called()
         self.assertFalse(plan.runtime.exists())
+        self.assertFalse(plan.engine.exists())
+        self.assertIn('Shared engine root', output.getvalue())
+        self.assertIn('Windows Firewall may ask once', output.getvalue())
         self.assertIn('PLAN ONLY', output.getvalue())
 
     def test_manifest_order_sides_and_single_pair(self):
@@ -144,7 +147,7 @@ class DiagSessionTests(unittest.TestCase):
         self.stage(plan)
         for prefix, files in plan.sources.items():
             for rel, source in files.items():
-                self.assertEqual((plan.runtime / prefix / rel).read_bytes(), source.read_bytes())
+                self.assertEqual((plan.engine / prefix / rel).read_bytes(), source.read_bytes())
             bootstrap = plan.runtime / ('@' + prefix) / 'addons' / (prefix.lower() + '.pbo')
             parsed = pbo.parse(bootstrap.read_bytes(), prefixes=(prefix,))
             self.assertEqual(parsed, (prefix, {'config.cpp': files['config.cpp'].read_bytes()}))
@@ -169,11 +172,13 @@ class DiagSessionTests(unittest.TestCase):
                 with self.assertRaises((diag.Refused, InteropError)):
                     diag.stage(plan)
             self.assertFalse(plan.runtime.exists())
+            self.assertFalse(plan.engine.exists())
 
-    def test_idle_query_is_exact_and_not_retried(self):
+    def test_idle_query_is_exact_and_read_only_retries_allowed(self):
         with patch.object(diag.winproc, 'run', return_value=Result(0, 'HC_DIAG_IDLE\n', '', 1)) as run:
-            diag.guard_idle(self.plan().runtime)
-        self.assertEqual(run.call_args.kwargs['attempts'], 1)
+            plan = self.plan()
+            diag.guard_idle(plan.runtime, plan.engine, plan.prefixes)
+        self.assertEqual(run.call_args.kwargs['attempts'], 3)
         self.assertIn('ReparsePoint', run.call_args.args[1][0])
 
     def test_refresh_updates_adds_removes_sources_without_repacking_or_profiles(self):
@@ -190,8 +195,10 @@ class DiagSessionTests(unittest.TestCase):
         with patch.object(diag.winproc, 'run', return_value=Result(0, 'HC_DIAG_PATHS_OK', '', 1)), \
                 patch.object(diag.pbo, 'pack', side_effect=AssertionError('refresh must not pack')):
             diag.refresh(plan)
-        self.assertFalse((plan.runtime / prefix / 'scripts/4_World/example.c').exists())
-        self.assertEqual((plan.runtime / prefix / 'scripts/4_World/new.c').read_bytes(), b'class New {};')
+        self.assertFalse((plan.engine / prefix / 'scripts/4_World/example.c').exists())
+        self.assertEqual((plan.engine / prefix / 'scripts/4_World/new.c').read_bytes(), b'class New {};')
+        owner = json.loads((plan.engine / diag.MIRROR_OWNER).read_text())
+        self.assertEqual(owner['files'][prefix], sorted(plan.sources[prefix]))
         self.assertEqual(before, bootstrap.read_bytes())
         self.assertEqual((plan.runtime / 'profiles/server/HollowCountry/settings.json').read_bytes(), b'{}')
 
@@ -202,7 +209,120 @@ class DiagSessionTests(unittest.TestCase):
         self.put(self.repo / 'mods' / prefix / 'config.cpp', b'class Changed {};')
         with self.assertRaisesRegex(diag.Refused, 'config.cpp changed'):
             diag.refresh(self.plan())
-        self.assertNotEqual((plan.runtime / prefix / 'config.cpp').read_bytes(), b'class Changed {};')
+        self.assertNotEqual((plan.engine / prefix / 'config.cpp').read_bytes(), b'class Changed {};')
+
+    def test_fixed_executable_and_isolated_mission_for_every_tag(self):
+        for tag in ('first', 'second'):
+            plan = self.plan(tag)
+            script = plan.launch_script()
+            executable = diag.quote(diag.windows(self.parent / 'diag-engine/DayZDiag_x64.exe'))
+            self.assertEqual(script.count('-FilePath ' + executable), 2)
+            self.assertEqual(script.count('-WorkingDirectory $root'), 2)
+            self.assertIn('-mission=' + diag.windows(plan.runtime / 'mpmissions' / diag.MISSION),
+                          plan.arguments(True))
+            self.assertNotIn('-mission=', ' '.join(plan.arguments(False)))
+            self.assertIn("($runtime+'\\profiles\\server')", script)
+            self.assertIn(diag.path_guard(plan.runtime), script)
+            self.assertIn(diag.path_guard(plan.engine), script)
+            self.assertIn("$item.LinkType -ne 'Junction'", script)
+            self.assertIn('engine asset path is not the expected junction', script)
+        for tag in ('engine', 'Engine', 'ENGINE'):
+            with self.assertRaisesRegex(diag.Refused, 'reserved'):
+                self.plan(tag)
+
+    def test_hc_mission_overlay_stays_per_tag(self):
+        plan = self.plan()
+        self.stage(plan)
+        with patch('tools.setup.wine_compile_probe.hc_mission_inputs',
+                   return_value={'test.json': b'{}'}), contextlib.redirect_stdout(io.StringIO()):
+            diag.stage_hc_mission(plan)
+        self.assertEqual((plan.runtime / 'mpmissions' / diag.MISSION /
+                          'hollow-country/test.json').read_bytes(), b'{}')
+        self.assertFalse((plan.engine / 'mpmissions').exists())
+
+    def test_engine_files_only_copied_when_different(self):
+        first = self.plan('first')
+        self.stage(first)
+        names = ('DayZDiag_x64.exe', 'steam_appid.txt', 'dayz.gproj', 'engine.dll')
+        times = {name: (first.engine / name).stat().st_mtime_ns for name in names}
+        with patch.object(diag.shutil, 'copyfile', wraps=diag.shutil.copyfile) as copy:
+            self.stage(self.plan('second'))
+            copy.assert_not_called()
+        self.assertEqual(times, {name: (first.engine / name).stat().st_mtime_ns for name in names})
+        self.put(self.client / 'DayZDiag_x64.exe', b'updated engine')
+        with patch.object(diag.shutil, 'copyfile', wraps=diag.shutil.copyfile) as copy, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.stage(self.plan('third'))
+        copy.assert_called_once_with(self.client / 'DayZDiag_x64.exe', first.engine / 'DayZDiag_x64.exe')
+        self.assertIn('engine executable refreshed (installed build changed)', output.getvalue())
+        self.assertEqual((first.engine / 'DayZDiag_x64.exe').read_bytes(), b'updated engine')
+
+    def test_relaunch_replaces_mirror_and_preserves_previous_tag(self):
+        first = self.plan('first')
+        self.stage(first)
+        before = {path.relative_to(first.runtime): path.read_bytes()
+                  for path in first.runtime.rglob('*') if path.is_file()}
+        prefix = next(iter(first.sources))
+        (self.repo / 'mods' / prefix / 'scripts/4_World/example.c').unlink()
+        self.put(self.repo / 'mods' / prefix / 'scripts/4_World/next.c', b'class Next {};')
+        second = self.plan('second', core_only=True)
+        self.stage(second)
+        expected = {Path(prefix) / rel: source.read_bytes()
+                    for prefix, files in second.sources.items() for rel, source in files.items()}
+        actual = {path.relative_to(second.engine): path.read_bytes()
+                  for prefix in second.prefixes for path in (second.engine / prefix).rglob('*') if path.is_file()}
+        self.assertEqual(expected, actual)
+        self.assertEqual(json.loads((second.engine / diag.MIRROR_OWNER).read_text())['tag'], 'second')
+        self.assertEqual(before, {path.relative_to(first.runtime): path.read_bytes()
+                                for path in first.runtime.rglob('*') if path.is_file()})
+        self.assertFalse((second.engine / 'mpmissions').exists())
+        with self.assertRaises(FileExistsError):
+            self.stage(first)
+
+    def test_refresh_refuses_another_owner_before_any_write(self):
+        first = self.plan('first')
+        self.stage(first)
+        self.stage(self.plan('second'))
+        before = {path.relative_to(first.engine): path.read_bytes()
+                  for path in first.engine.rglob('*') if path.is_file()}
+        with patch.object(diag.winproc, 'run') as run:
+            with self.assertRaisesRegex(diag.Refused, 'source mirror belongs to another session; relaunch'):
+                diag.refresh(first)
+            run.assert_not_called()
+        self.assertEqual(before, {path.relative_to(first.engine): path.read_bytes()
+                                for path in first.engine.rglob('*') if path.is_file()})
+
+    def test_missing_or_corrupt_owner_rebuilds_only_repo_prefixes(self):
+        for record in (None, b'not json', b'[]', b'{"schema":1,"tag":"old","files":{"../outside":[]}}',
+                       b'{"schema":1,"tag":"old","files":{"HollowCountry":["../../outside.c"]}}'):
+            plan = self.plan('repair' + str(len(list(self.parent.glob('diag-repair*')))))
+            self.put(plan.engine / 'HollowCountry/obsolete.c', b'obsolete')
+            self.put(plan.engine / 'unrelated/keep.txt', b'keep')
+            marker = plan.engine / diag.MIRROR_OWNER
+            if record is None:
+                marker.unlink(missing_ok=True)
+            else:
+                self.put(marker, record)
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.stage(plan)
+            self.assertIn('mirror owner record unreadable; rebuilding mirror', output.getvalue())
+            self.assertFalse((plan.engine / 'HollowCountry/obsolete.c').exists())
+            self.assertEqual((plan.engine / 'unrelated/keep.txt').read_bytes(), b'keep')
+
+    def test_linked_engine_or_mirror_refused_before_staging(self):
+        plan = self.plan()
+        self.parent.mkdir()
+        plan.engine.symlink_to(self.client, target_is_directory=True)
+        with patch.object(diag, 'guard_idle'), self.assertRaisesRegex(diag.Refused, 'linked/reparse'):
+            diag.stage(plan)
+        self.assertFalse(plan.runtime.exists())
+        plan.engine.unlink()
+        self.put(plan.engine / 'HollowCountry/keep.c', b'keep')
+        (plan.engine / 'HollowCountry/redirect.c').symlink_to(self.client / 'engine.dll')
+        with patch.object(diag, 'guard_idle'), self.assertRaisesRegex(diag.Refused, 'linked/reparse'):
+            diag.stage(plan)
+        self.assertFalse(plan.runtime.exists())
+        self.assertFalse((plan.engine / 'DayZDiag_x64.exe').exists())
 
     def test_log_filter_reuses_privacy_policy_and_bounds_lines(self):
         log = self.root / 'diag.RPT'
@@ -258,7 +378,7 @@ class DiagSessionTests(unittest.TestCase):
         with self.assertRaisesRegex(diag.Refused, 'receipt'):
             diag.refresh(plan)
         marker.write_text(original)
-        target = plan.runtime / prefix / 'config.cpp'
+        target = plan.engine / prefix / 'config.cpp'
         (plan.runtime / 'outside-hardlink').hardlink_to(target)
         with patch.object(diag.winproc, 'run', return_value=Result(0, 'HC_DIAG_PATHS_OK', '', 1)):
             with self.assertRaisesRegex(diag.Refused, 'hard-linked'):

@@ -27,6 +27,7 @@ IMAGES = ('DayZ_x64.exe', 'DayZDiag_x64.exe', 'DayZServer_x64.exe',
           'DayZ_BE.exe', 'DayZServer.exe')
 MISSION = 'dayzOffline.chernarusplus'
 MARKER = 'diag-session.json'
+MIRROR_OWNER = 'mirror-owner.json'
 ASSET_DIRS = ('Addons', 'dta', 'bliss', 'enoch', 'sakhal', 'nasdara',
               'MainMenu.ChernarusPlus', 'MainMenu.Enoch')
 # Optional weapon packs that the retail compiler accepts but DayZDiag refuses
@@ -93,6 +94,8 @@ def source_files(source):
 @dataclass
 class Plan:
     runtime: Path
+    engine: Path
+    prefixes: tuple
     repo: Path
     client: Path
     stock_mission: Path
@@ -112,7 +115,8 @@ class Plan:
         profile = self.runtime / 'profiles' / ('server' if server else 'client')
         args = shared + ['-profiles=' + windows(profile), '-port=' + str(self.port)]
         if server:
-            args += ['-server', '-ip=127.0.0.1', '-config=' + windows(self.runtime / 'serverDZ.cfg')]
+            args += ['-server', '-ip=127.0.0.1', '-config=' + windows(self.runtime / 'serverDZ.cfg'),
+                     '-mission=' + windows(self.runtime / 'mpmissions' / MISSION)]
             if self.mods('server'):
                 args += ['-serverMod=' + ';'.join(self.mods('server'))]
         else:
@@ -121,25 +125,31 @@ class Plan:
 
     def launch_script(self):
         """One shot: never retry a process launch after an ambiguous interop result."""
-        exe = windows(self.runtime / 'DayZDiag_x64.exe')
+        exe = windows(self.engine / 'DayZDiag_x64.exe')
         script = ["$ErrorActionPreference='Stop'",
                   "$mutex=New-Object System.Threading.Mutex($false,'Local\\HC_DayZDiag_Launch'); "
                   "if (!$mutex.WaitOne(0)) { throw 'another diag launch is in progress' }; try {",
                   process_guard(),
-                  "$root=" + quote(windows(self.runtime)),
-                  # DrvFs does not reliably expose junction attributes to Python.
-                  "$p=$root; while ($p) { if ((Get-Item -LiteralPath $p).Attributes -band "
-                  "[IO.FileAttributes]::ReparsePoint) { throw 'runtime reparse point refused' }; "
-                  "$p=Split-Path -Parent $p }"]
+                  "$root=" + quote(windows(self.engine)),
+                  "$runtime=" + quote(windows(self.runtime)),
+                  path_guard(self.engine), path_guard(self.runtime)]
         for name in self.assets:
-            script += ["New-Item -ItemType Junction -Path " + quote(windows(self.runtime / name)) +
-                       ' -Target ' + quote(windows(self.client / name)) + ' | Out-Null']
+            script += ["$asset=" + quote(windows(self.engine / name)),
+                       "$target=" + quote(windows(self.client / name)),
+                       "if (Test-Path -LiteralPath $asset) { $item=Get-Item -LiteralPath $asset -Force; "
+                       "if ($item.LinkType -ne 'Junction' -or @($item.Target).Count -ne 1 -or "
+                       "[IO.Path]::GetFullPath([string]$item.Target[0]).TrimEnd('\\') -ine "
+                       "[IO.Path]::GetFullPath($target).TrimEnd('\\')) "
+                       "{ throw 'engine asset path is not the expected junction' } "
+                       "} elseif (Get-Item -LiteralPath $asset -Force -ErrorAction SilentlyContinue) { "
+                       "throw 'engine asset path is not the expected junction' "
+                       "} else { New-Item -ItemType Junction -Path $asset -Target $target | Out-Null }"]
         for server in (True, False):
             if not server:
                 script += [
                     '$deadline=(Get-Date).AddSeconds(180)',
                     "do { if ($server.HasExited) { throw 'diag server exited before connect enabled' }; "
-                    "$ready=@(Get-ChildItem -LiteralPath ($root+'\\profiles\\server') -Filter '*.RPT' | "
+                    "$ready=@(Get-ChildItem -LiteralPath ($runtime+'\\profiles\\server') -Filter '*.RPT' | "
                     "Select-String -SimpleMatch 'Player connect enabled' -Quiet); "
                     "if ($ready -contains $true) { break }; Start-Sleep -Milliseconds 500 "
                     "} while ((Get-Date) -lt $deadline)",
@@ -167,9 +177,12 @@ def make_plan(tag, *, repo=REPO, client=CLIENT, server=SERVER, workshop=WORKSHOP
     if not 1024 <= port <= 65531:
         raise Refused('port must be 1024..65531')
     runtime = plain(parent / ('diag-' + tag))
+    engine = plain(parent / 'diag-engine')
+    if runtime.name.casefold() == engine.name.casefold():
+        raise Refused('engine is a reserved session tag')
     client, server, workshop, repo = map(Path, (client, server, workshop, repo))
     # Validate printed command paths even in plan mode.
-    for path in (runtime, client, server, workshop):
+    for path in (runtime, engine, client, server, workshop):
         windows(path)
     if not plain(client / 'DayZDiag_x64.exe').is_file():
         raise Refused('installed DayZDiag executable missing')
@@ -181,6 +194,11 @@ def make_plan(tag, *, repo=REPO, client=CLIENT, server=SERVER, workshop=WORKSHOP
         if folder not in DIAG_OPTIONAL:
             raise Refused('only optional weapon packs may be left out: ' + ', '.join(sorted(DIAG_OPTIONAL)))
     manifest = workshop_sync.load_manifest()
+    prefixes = tuple(row['folder'][1:] for row in manifest['mods'] if row['publish'])
+    for prefix in prefixes:
+        if (not re.fullmatch(r'[A-Za-z0-9_-]+', prefix)
+                or prefix.casefold() in {name.casefold() for name in ASSET_DIRS}):
+            raise Refused('invalid source prefix')
     items, sources = [], {}
     for row in manifest['mods']:
         item = dict(row)
@@ -204,14 +222,17 @@ def make_plan(tag, *, repo=REPO, client=CLIENT, server=SERVER, workshop=WORKSHOP
         if [item['folder'] for item in items] != [CORE_FOLDER]:
             raise Refused('core-only session needs the published base addon in the manifest')
         without = tuple(sorted(row['folder'] for row in manifest['mods'] if row['folder'] != CORE_FOLDER))
-    return Plan(runtime, repo, client, stock, items, sources, assets, dlls, port, without)
+    return Plan(runtime, engine, prefixes, repo, client, stock, items, sources, assets, dlls, port, without)
 
 
-def guard_idle(runtime):
+def guard_idle(runtime, engine=None, prefixes=()):
+    # Keep the single-root precheck API used by interior_resolve_probe.
+    engine = engine if engine is not None else runtime.parent / 'diag-engine'
     # Read-only observation: retrying a dropped vsock reply is safe (12-06: two
     # launches refused before staging by a single accept4 timeout).
     result = winproc.run('powershell', ["$ErrorActionPreference='Stop'; " + process_guard() +
-                                      '; ' + path_guard(runtime) +
+                                      '; ' + path_guard(runtime) + '; ' + path_guard(engine) +
+                                      '; ' + mirror_guard(engine, prefixes) +
                                       "; Write-Output 'HC_DIAG_IDLE'"], attempts=3)
     if result.returncode or result.stdout.strip() != 'HC_DIAG_IDLE':
         raise Refused('DayZ already running or process observation unavailable')
@@ -224,6 +245,97 @@ def path_guard(runtime):
             "{ throw 'runtime reparse point refused' }; $p=Split-Path -Parent $p }")
 
 
+def mirror_guard(engine, prefixes):
+    """Windows also checks descendants: DrvFs may hide junction attributes."""
+    return '; '.join(path_guard(engine / prefix) +
+                     '; if ((Test-Path -LiteralPath ' + quote(windows(engine / prefix)) +
+                     ') -and (Get-ChildItem -LiteralPath ' + quote(windows(engine / prefix)) +
+                     ' -Recurse -Force | Where-Object { $_.Attributes -band '
+                     '[IO.FileAttributes]::ReparsePoint })) '
+                     "{ throw 'linked source mirror refused' }" for prefix in prefixes)
+
+
+def managed_file(path):
+    path = plain(path)
+    if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
+        raise Refused('hard-linked or nonregular runtime file refused')
+    return path
+
+
+def owner_record(plan):
+    """Validate all paths before allowing a record to authorize any deletion."""
+    path = managed_file(plan.engine / MIRROR_OWNER)
+    record = json.loads(path.read_text())
+    if (not isinstance(record, dict) or record.get('schema') != 1 or not isinstance(record.get('tag'), str)
+            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,39}', record['tag'])
+            or not isinstance(record.get('files'), dict)
+            or not set(record['files']) <= set(plan.prefixes)):
+        raise ValueError('invalid mirror owner')
+    for files in record['files'].values():
+        if not isinstance(files, list):
+            raise ValueError('invalid mirror inventory')
+        for rel in files:
+            if not isinstance(rel, str):
+                raise ValueError('invalid mirror path')
+            pbo.safe_name(rel)
+            if Path(rel).is_absolute() or '..' in Path(rel).parts or '\\' in rel:
+                raise ValueError('invalid mirror path')
+            windows(plan.engine / rel)
+    return record
+
+
+def write_owner(plan, files):
+    record = {'schema': 1, 'tag': plan.runtime.name.removeprefix('diag-'), 'files': files}
+    managed_file(plan.engine / MIRROR_OWNER).write_text(json.dumps(record, indent=2) + '\n')
+
+
+def replace_mirror(plan):
+    try:
+        previous = owner_record(plan)
+    except Refused:
+        raise
+    except (OSError, ValueError, KeyError, TypeError):
+        print('mirror owner record unreadable; rebuilding mirror')
+        # Only manifest-owned prefix trees may be removed, never assets or tag data.
+        for prefix in plan.prefixes:
+            root = plain(plan.engine / prefix)
+            if root.exists():
+                for path in root.rglob('*'):
+                    plain(path)
+                shutil.rmtree(root)
+    else:
+        targets = [managed_file(plan.engine / prefix / rel)
+                   for prefix, files in previous['files'].items() for rel in files]
+        # A partial replacement must trigger a full prefix rebuild next time.
+        managed_file(plan.engine / MIRROR_OWNER).unlink()
+        for target in targets:
+            target.unlink(missing_ok=True)
+    for prefix, files in plan.sources.items():
+        for rel, path in files.items():
+            target = managed_file(plan.engine / prefix / rel)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(plain(path).read_bytes())
+    write_owner(plan, {prefix: sorted(files) for prefix, files in plan.sources.items()})
+
+
+def refresh_engine(plan):
+    # Never recreate the root; identical installed files keep their timestamps.
+    plain(plan.engine).mkdir(parents=True, exist_ok=True)
+    for source in [plan.client / name for name in
+                   ('DayZDiag_x64.exe', 'steam_appid.txt', 'dayz.gproj')] + plan.dlls:
+        source = plain(source)
+        if not source.is_file():
+            raise Refused('required installed engine file missing')
+        target = managed_file(plan.engine / source.name)
+        if (target.exists() and hashlib.sha256(target.read_bytes()).digest()
+                == hashlib.sha256(source.read_bytes()).digest()):
+            continue
+        changed_exe = target.exists() and source.name == 'DayZDiag_x64.exe'
+        shutil.copyfile(source, target)
+        if changed_exe:
+            print('engine executable refreshed (installed build changed)')
+
+
 def write_new(path, data):
     plain(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -232,18 +344,23 @@ def write_new(path, data):
 
 
 def stage(plan):
-    """Fresh output only. Partial failures remain for inspection, never overwritten."""
-    guard_idle(plan.runtime)
+    """Fresh tag, persistent engine. Partial tag folders remain for inspection."""
+    guard_idle(plan.runtime, plan.engine, plan.prefixes)
     plain(plan.runtime)
+    plain(plan.engine)
+    # Preflight every managed existing path before even creating the tag folder.
+    for name in ('DayZDiag_x64.exe', 'steam_appid.txt', 'dayz.gproj', MIRROR_OWNER):
+        managed_file(plan.engine / name)
+    for source in plan.dlls:
+        managed_file(plan.engine / source.name)
+    for prefix in plan.prefixes:
+        root = plain(plan.engine / prefix)
+        if root.exists():
+            for path in root.rglob('*'):
+                plain(path)
     plan.runtime.mkdir(parents=True, exist_ok=False)
-    # dayz.gproj is the engine project file; without it Enfusion refuses to start (observed 2026-11-21).
-    for name in ('DayZDiag_x64.exe', 'steam_appid.txt', 'dayz.gproj'):
-        path = plain(plan.client / name)
-        if not path.is_file():
-            raise Refused('required installed engine file missing')
-        shutil.copyfile(path, plan.runtime / name)
-    for path in plan.dlls:
-        shutil.copyfile(path, plan.runtime / path.name)
+    refresh_engine(plan)
+    replace_mirror(plan)
     # Never copy stock persistence, profiles, logs, keys or existing install snapshots.
     for path in sorted(plan.stock_mission.rglob('*')):
         rel = path.relative_to(plan.stock_mission)
@@ -270,8 +387,6 @@ def stage(plan):
     receipt = {'schema': 1, 'tag': plan.runtime.name, 'configs': {}, 'files': {},
                'without': list(plan.without)}
     for prefix, files in plan.sources.items():
-        for rel, path in files.items():
-            write_new(plan.runtime / prefix / rel, path.read_bytes())
         data = files['config.cpp'].read_bytes()
         receipt['configs'][prefix] = hashlib.sha256(data).hexdigest()
         receipt['files'][prefix] = sorted(files)
@@ -304,6 +419,9 @@ def stage_ray_probe(plan):
 def refresh(plan):
     """Synchronize loose runtime files; config changes require a fresh session tag."""
     root = plain(plan.runtime)
+    owner = owner_record(plan)
+    if owner['tag'] != plan.runtime.name.removeprefix('diag-'):
+        raise Refused('source mirror belongs to another session; relaunch')
     marker = plain(root / MARKER)
     if marker.stat().st_nlink != 1:
         raise Refused('hard-linked session receipt refused')
@@ -320,26 +438,23 @@ def refresh(plan):
             if Path(rel).is_absolute() or '..' in Path(rel).parts or '\\' in rel:
                 raise Refused('invalid session receipt')
     check = winproc.run('powershell', ["$ErrorActionPreference='Stop'; " +
-                        '; '.join(path_guard(root / prefix) +
-                                  '; if (Get-ChildItem -LiteralPath ' + quote(windows(root / prefix)) +
-                                  ' -Recurse -Force | Where-Object { $_.Attributes -band '
-                                  '[IO.FileAttributes]::ReparsePoint }) '
-                                  "{ throw 'linked source mirror refused' }"
-                                  for prefix in plan.sources) +
+                        path_guard(root) + '; ' + path_guard(plan.engine) + '; ' +
+                        mirror_guard(plan.engine, plan.prefixes) +
                         "; Write-Output 'HC_DIAG_PATHS_OK'"], attempts=1)
     if check.returncode or check.stdout.strip() != 'HC_DIAG_PATHS_OK':
         raise Refused('runtime path observation unavailable')
+    if set(owner['files']) != set(plan.sources):
+        raise Refused('addon set changed; use a fresh tag')
     # Config validation completes before any source writes. No mission/profile synchronization.
     for prefix, files in plan.sources.items():
-        for rel in set(receipt['files'][prefix]) - set(files):
-            plain(root / prefix / rel).unlink(missing_ok=True)
+        for rel in set(owner['files'][prefix]) - set(files):
+            managed_file(plan.engine / prefix / rel).unlink(missing_ok=True)
         for rel, path in files.items():
-            target = plain(root / prefix / rel)
+            target = managed_file(plan.engine / prefix / rel)
             target.parent.mkdir(parents=True, exist_ok=True)
-            if target.exists() and target.stat().st_nlink != 1:
-                raise Refused('hard-linked runtime file refused')
             target.write_bytes(path.read_bytes())
         receipt['files'][prefix] = sorted(files)
+    write_owner(plan, {prefix: sorted(files) for prefix, files in plan.sources.items()})
     plain(root / MARKER).write_text(json.dumps(receipt, indent=2) + '\n')
 
 
@@ -404,7 +519,9 @@ def main(argv=None):
             if plan.runtime.exists():
                 raise Refused('session tag already exists; choose a fresh tag (or --refresh)')
             print('PLAN ONLY: fresh runtime ' + windows(plan.runtime))
-            print('Copy installed Diag executable/DLLs; junction engine assets; Workshop dependencies read-only.')
+            print('Shared engine root ' + windows(plan.engine))
+            print('Refresh differing engine files only; keep matching asset junctions; Workshop dependencies read-only.')
+            print('Windows Firewall may ask once for this fixed executable path, and once more after a DayZ update.')
             print('Stage stock mission + repo profile defaults; mirror repo addon sources at PBO prefixes.')
             print('Create config-only bootstrap PBOs; source scripts/layout/data remain unpacked.')
             print('Native source resolution, boot and debugger attachment remain UNVERIFIED.')
