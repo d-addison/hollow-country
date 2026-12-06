@@ -145,12 +145,16 @@ class HCDeadDrops : HCModule
         return Count() >= 6;
     }
 
-    protected void HCSiteRefused(HCDeadDropRow row, int index, string reason)
+    protected void HCSiteRefused(HCDeadDropRow row, int index, string reason, int queryCount = -1)
     {
         m_TickPhase = 0;
-        if (row.Cache.Phase != 0 || row.Deposits != 0 || row.Quarantined || row.SurvivorDeposits.Count() != 0) { return; }
-        if (row.SiteRefusals < 3) { row.SiteRefusals++; m_Dirty = true; }
-        if (row.SiteRefusals < 3 || !s_Pool) { return; }
+        bool replaceable = row.Cache.Phase == 0 && row.Deposits == 0 && !row.Quarantined && row.SurvivorDeposits.Count() == 0;
+        if (replaceable && row.SiteRefusals < 3) { row.SiteRefusals++; m_Dirty = true; }
+        string refusalLine = "[HC DeadDrops] site_refused id=" + row.Id + " reason=" + reason;
+        refusalLine += " refusals=" + row.SiteRefusals.ToString() + "/3";
+        if (queryCount >= 0) { refusalLine += " count=" + queryCount.ToString(); }
+        Print(refusalLine + " runtime=PENDING");
+        if (!replaceable || row.SiteRefusals < 3 || !s_Pool) { return; }
         int examined = 0;
         while (m_State.Replacements < 16 && m_State.DrawCursor < m_DrawOrder.Count() && examined < 16)
         {
@@ -207,9 +211,9 @@ class HCDeadDrops : HCModule
     protected int m_RetryDelay = 60;
     protected bool m_RetryExhausted;
 
-    protected void HCSaveFailed()
+    protected void HCSaveFailed(string reason = "dead_drop_save_failed")
     {
-        m_Fault = "dead_drop_save_failed";
+        m_Fault = reason;
         m_Ready = false;
         m_Dirty = true;
         m_Retrying = false;
@@ -273,6 +277,8 @@ class HCDeadDrops : HCModule
         m_RetryElapsed = 0;
         m_RetryDelay = 60;
         if (m_RetryAttempts >= 5) { m_RetryDelay = 300; }
+        // Release the old writer before recovery can delete its pending image.
+        m_Store = null;
         if (!HCPrepareRetry())
         {
             HCRetryLine("pending_intent");
@@ -355,6 +361,10 @@ class HCDeadDrops : HCModule
             m_Retrying = false;
             m_Ready = true;
             Print("[HC Save] job=DeadDrops state=recovered attempt=" + m_RetryAttempts.ToString() + " runtime=PENDING");
+            m_RetryAttempts = 0;
+            m_RetryDelay = 60;
+            m_RetryElapsed = 0;
+            m_RetryExhausted = false;
         }
         return result;
     }
@@ -415,18 +425,24 @@ class HCDeadDrops : HCModule
     // Any cargo removal revokes provenance before a player can put it back.
     static void CargoRemoved(EntityAI container, EntityAI item)
     {
-        HCDeadDrops module = Get();
-        if (!module || !GetGame().IsServer() || !item) return;
+        HCDeadDrops module = s_Instance;
+        if (!module || !module.m_State || !GetGame().IsServer() || !container || !item) return;
         string itemId = HCSearchSupplyRegistry.PersistentId(item);
         for (int removalIndex = 0; removalIndex < module.Count(); removalIndex++)
         {
+            if (removalIndex >= module.m_Caches.Count())
+            {
+                Print("[HC DeadDrops] provenance_revoked reason=index_invalid");
+                return;
+            }
             HCDeadDropRow removed = module.m_State.Rows[removalIndex];
             if (module.m_Caches[removalIndex].Handle != container && (removed.Cache.EntityRef == "" || removed.Cache.EntityRef != HCSearchSupplyRegistry.PersistentId(container))) continue;
             int recordedIndex = module.m_State.Rows[removalIndex].SurvivorDeposits.Find(itemId);
             if (recordedIndex < 0) return;
             module.m_State.Rows[removalIndex].SurvivorDeposits.Remove(recordedIndex);
             module.m_Dirty = true;
-            module.SaveChanged();
+            if (module.m_Ready) { module.SaveChanged(); }
+            else { Print("[HC DeadDrops] provenance_revoked reason=store_faulted persist=pending"); }
             return;
         }
     }
@@ -564,6 +580,13 @@ class HCDeadDrops : HCModule
 
     override void OnTick(float deltaTime)
     {
+        // Scheduler aborts do not call the owner; poll before either wait path.
+        if (m_SaveJob && m_SaveJob.HCFaulted && (m_Fault == "" || m_Retrying))
+        {
+            Print("[HC Save] job=DeadDrops state=failed reason=job_faulted_external");
+            m_Store = null;
+            HCSaveFailed("dead_drop_save_aborted");
+        }
         if (m_Fault != "") { HCRetrySave(deltaTime); return; }
         if (!m_Ready || !HCWorldModule.Get()) return;
         m_Elapsed += deltaTime;
@@ -606,16 +629,23 @@ class HCDeadDrops : HCModule
                 if (!HCWorkBudget.HCHeavyAdmit("deaddrops_create", 6)) { return; }
                 if (!m_Caches[index].Clear(placement, null)) { HCSiteRefused(row, index, "collision"); return; }
                 if (!HCBuildingClaim.HCAIFortificationAllowed(spot)) { HCSiteRefused(row, index, "base_claim"); return; }
-                // Native 3_Game/Global/Game.c:930 query, :1197 pond, :1333 box.
-                // One admitted query per row round; only the first 256 results are inspected.
-                array<Object> objects = new array<Object>;
-                array<CargoBase> cargos = new array<CargoBase>;
-                GetGame().GetObjectsAtPosition3D(spot, 30, objects, cargos);
-                for (int objectIndex = 0; objectIndex < objects.Count() && objectIndex < 256; objectIndex++)
+                // Native 1.30.164423 DayZPlayerUtils.c:75: dynamic entities only;
+                // full terrain-height box excludes static woodland from the cap.
+                array<EntityAI> entities = new array<EntityAI>;
+                vector baseMin = Vector(spot[0] - 30, -1000, spot[2] - 30);
+                vector baseMax = Vector(spot[0] + 30, 10000, spot[2] + 30);
+                DayZPlayerUtils.SceneGetEntitiesInBox(baseMin, baseMax, entities, QueryFlags.DYNAMIC);
+                if (entities.Count() > 256) { HCSiteRefused(row, index, "base_query_cap", entities.Count()); return; }
+                for (int objectIndex = 0; objectIndex < entities.Count() && objectIndex < 256; objectIndex++)
                 {
-                    if (objects[objectIndex] && (objects[objectIndex].IsInherited(BaseBuildingBase) || objects[objectIndex].IsInherited(TentBase))) { HCSiteRefused(row, index, "base_object"); return; }
+                    EntityAI nearby = entities[objectIndex];
+                    if (!nearby) { continue; }
+                    vector nearbyPosition = nearby.GetPosition();
+                    float baseDx = nearbyPosition[0] - spot[0];
+                    float baseDz = nearbyPosition[2] - spot[2];
+                    if (baseDx * baseDx + baseDz * baseDz > 900) { continue; }
+                    if (nearby.IsInherited(BaseBuildingBase) || nearby.IsInherited(TentBase)) { HCSiteRefused(row, index, "base_object"); return; }
                 }
-                if (objects.Count() > 256) { HCSiteRefused(row, index, "base_query_cap"); return; }
                 row.Cache.Position = spot;
                 row.Cache.Phase = 1;
                 m_HCIntentThisBoot.Set(index, true);
@@ -659,7 +689,7 @@ class HCDeadDrops : HCModule
     {
         // Ready shutdown retains its provenance barrier; faulted shutdown gets one fresh writer.
         if (m_Ready && m_State) SaveChanged();
-        else if (m_Fault != "" && m_State)
+        if (m_Fault != "" && m_State)
         {
             HCSaveScheduler.HCUnregister(m_SaveJob);
             if (m_SaveJob) { m_SaveJob.Owner = null; }
@@ -669,10 +699,19 @@ class HCDeadDrops : HCModule
             // A retry may be mid-stage at stop; release its handles before recovery.
             m_Store = null;
             bool finalOk = HCPrepareRetry();
-            if (finalOk) { finalOk = m_Store.Save(m_State); }
-            string finalResult = "failed";
-            if (finalOk) { finalResult = "ok"; }
-            Print("[HC Save] job=DeadDrops state=final_attempt result=" + finalResult + " runtime=PENDING");
+            if (!finalOk)
+            {
+                int dirty = 0;
+                if (m_Dirty) { dirty = 1; }
+                Print("[HC Save] job=DeadDrops state=final_attempt result=skipped reason=pending_tmp_unresolved dirty=" + dirty.ToString() + " action=boot_recovery");
+            }
+            else
+            {
+                finalOk = m_Store.Save(m_State);
+                string finalResult = "failed";
+                if (finalOk) { finalResult = "ok"; }
+                Print("[HC Save] job=DeadDrops state=final_attempt result=" + finalResult + " runtime=PENDING");
+            }
         }
         HCSaveScheduler.HCUnregister(m_SaveJob);
         if (m_SaveJob) { m_SaveJob.Owner = null; }
