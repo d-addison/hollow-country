@@ -420,13 +420,17 @@ def stage_hc_mission(plan):
     print('HC mission data staged: files=' + str(len(files)) + ' bytes=' + str(sum(map(len, files.values()))))
 
 
-def stage_ray_probe(plan, cold=False):
+def stage_ray_probe(plan, cold=False, cells=None, pa_offset=None):
     """Arm HCInteriorRayProbe before boot; registration reads the flag at RegisterModules.
 
     cold casts the nine production cells at each row before the truth sphere touches it."""
     probe = plan.runtime / 'profiles/server/HollowCountry/rayprobe'
     write_new(probe / 'arm.flag', b'armed\n')
     extra = ',"cold_first":1' if cold else ''
+    if cells is not None:
+        extra += ',"cells":"' + cells + '"'
+    if pa_offset is not None:
+        extra += ',"pa_offset":' + str(pa_offset)
     write_new(probe / 'input.json', ('{"rows":[],"slice_ms":32,"units_per_tick":256%s}\n' % extra).encode())
     print('Ray probe armed in the server profile (slice_ms=32, units_per_tick=256%s).'
           % (', cold_first=1' if cold else ''))
@@ -504,7 +508,24 @@ def main(argv=None):
                              '(arm.flag plus input.json with slice_ms=32, units_per_tick=256)')
     parser.add_argument('--ray-probe-cold', action='store_true',
                         help='with --ray-probe: cast the production cells before the truth sphere touches a row')
+    parser.add_argument('--ray-probe-cells', metavar='A,B,C,D,E,F',
+                        help='with --ray-probe: select cold-geometry measurement cells')
+    parser.add_argument('--ray-probe-pa-offset', type=int, metavar='N',
+                        help='with --ray-probe-cells A: rotate P-A variant assignment across boots')
     args = parser.parse_args(argv)
+    if args.ray_probe_cells is not None:
+        letters = args.ray_probe_cells.split(',')
+        if not letters or any(letter not in 'ABCDEF' or len(letter) != 1 for letter in letters):
+            parser.error('--ray-probe-cells must be a comma list of A,B,C,D,E,F')
+        if len(set(letters)) != len(letters):
+            parser.error('--ray-probe-cells must not repeat letters')
+        if not args.ray_probe:
+            parser.error('--ray-probe-cells needs --ray-probe')
+    if args.ray_probe_pa_offset is not None:
+        if not -(2 ** 31) <= args.ray_probe_pa_offset < 2 ** 31:
+            parser.error('--ray-probe-pa-offset must fit an Enforce signed 32-bit int')
+        if not args.ray_probe or args.ray_probe_cells is None or 'A' not in args.ray_probe_cells.split(','):
+            parser.error('--ray-probe-pa-offset needs --ray-probe and --ray-probe-cells containing A')
     if args.ray_probe_cold and not args.ray_probe:
         parser.error('--ray-probe-cold needs --ray-probe')
     lease = ExitStack()
@@ -528,7 +549,8 @@ def main(argv=None):
             if args.hc_mission:
                 stage_hc_mission(plan)
             if args.ray_probe:
-                stage_ray_probe(plan, cold=args.ray_probe_cold)
+                stage_ray_probe(plan, cold=args.ray_probe_cold, cells=args.ray_probe_cells,
+                                pa_offset=args.ray_probe_pa_offset)
             # Never retry: a lost response can follow a successful launch.
             step = 'launch'
             result = winproc.run('powershell', [plan.launch_script()], attempts=1, timeout=240)

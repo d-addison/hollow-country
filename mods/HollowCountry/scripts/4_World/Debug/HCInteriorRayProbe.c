@@ -6,13 +6,26 @@
 // 3_Game/Global/DayZPhysics.c:49-92 params/defaults/types, :98-116 result, :208 RaycastRVProxy.
 // 1_Core/proto/EnDebug.c:140-149 CollisionFlags (enum values, NOT documented bit masks;
 // ALLOBJECTS|FIRSTCONTACT is deliberately experimental, recorded alongside ALLOBJECTS).
-// 1_Core/proto/EnSystem.c:106 TickCount, :128 GetCLIParam, :397 FileExist,
+// 1_Core/proto/EnSystem.c:106 TickCount, :397 FileExist,
 // :417 OpenFile, :443 CloseFile, :462 FPrint, :525 MakeDirectory, :531 CopyFile.
 // 3_Game/tools/JsonFileLoader.c:69 LoadData, :85 MakeData.
 // 1_Core/proto/EnDebug.c:96 Print; EnString.c:113 Substring, :156 Replace, :199 Length, :319 TrimInPlace.
 // 1_Core/proto/EnScript.c:380 Count, :394 Find, :407 Insert, :385 Clear;
 // EnScript.c:866 map.Get, :902 Set, :917 Contains; EnConvert.c:30/115 int/float.ToString, :210 vector.DistanceSq.
 // EnMath.c:331 Sin, :343 Cos, :413 Round, :540 Clamp, :553 Min, :566 Max.
+// Additional cell APIs, scripts-1.30.164423:
+// 3_Game/Global/Game.c:914 GetTickTime (seconds), :923 GetObjectsAtPosition,
+// :945 GetPlayers, :1333 IsBoxColliding, :1366 IsBoxCollidingGeometry, :1535 GetTime (ms).
+// 3_Game/Global/DayZPhysics.c:6 BUILDING layer, :56 radius, :211 RayCastBullet.
+// 1_Core/proto/EnString.c:286 Contains; EnMath.c:225 AbsFloat; EnConvert.c:169 vector.Length.
+// Cells run B,E,F,A,C before the legacy matrix, one measured native per frame.
+// Cold/touched_before means this probe has not called at that catalog row; other
+// modules, neighboring queries, and engine streaming can still warm its geometry.
+// P-C pauses all probe geometry work between intervals; D clocks are seconds.
+// cells.samples: cell/row/phase join paired calls; ticks=-1 denotes a skipped
+// sample (reason), hit is the production class/position/tilt match, contact is
+// the raw ray/box return. E uses InspectProp's r=0.75/null-cargos at row origin.
+// Legacy matrix runs only after the experiments, including all C intervals.
 // Object references are weak and revalidated before every cast. No mutation natives.
 // Input: {"rows":[{"class":"Land_...","x":1,"y":2,"z":3}],"slice_ms":8,"units_per_tick":32}
 // A bare row array is also accepted. class is remapped only for the Enforce JSON DTO.
@@ -32,6 +45,45 @@ class HCRayProbeInput
     int units_per_tick;
     // 1: cast the nine production cells before any sphere touches the row.
     int cold_first;
+    string cells;
+    int pa_offset;
+}
+// Deliberately separate DTOs: legacy header/rows/classes retain their JSON shape.
+class HCRayProbeSample
+{
+    string cell;
+    string variant;
+    string assignment;
+    int phase;
+    int row = -1;
+    string building_class;
+    string matched_class;
+    vector position;
+    bool touched_before;
+    int ticks = -1;
+    int ticks_per_ms = 10000;
+    bool host_clock;
+    float host_before;
+    float host_after;
+    bool contact;
+    bool hit;
+    int hit_count;
+    float surface_y;
+    string reason;
+    int anchor_row = -1;
+    float ring_m;
+    float distance_m;
+    int interval_ms;
+    int time_ms;
+    int since_touch_ms;
+}
+class HCRayProbeCells
+{
+    string selected;
+    int pa_offset;
+    string order = "B,E,F,A,C";
+    string cold_scope = "probe_row_only_not_engine_residency";
+    ref array<ref HCRayProbeSample> samples = new array<ref HCRayProbeSample>;
 }
 class HCRayProbeContact
 {
@@ -106,8 +158,7 @@ class HCRayProbeGate
     static bool HCArmed()
     {
         if (!GetGame() || !GetGame().IsServer()) { return false; }
-        string value;
-        return GetCLIParam("hcRayProbe", value) || FileExist("$profile:HollowCountry/rayprobe/arm.flag");
+        return FileExist("$profile:HollowCountry/rayprobe/arm.flag");
     }
 }
 class HCInteriorRayProbeModule : HCModule
@@ -149,6 +200,31 @@ class HCInteriorRayProbeModule : HCModule
     protected int m_SummaryClass;
     protected int m_SummaryCell = -1;
 
+    protected string m_Selected;
+    protected int m_PAOffset;
+    protected ref HCRayProbeCells m_CellResults;
+    protected ref map<int, bool> m_Touched;
+    protected ref map<string, int> m_CellCounts;
+    protected ref array<int> m_PersistentRows;
+    protected ref map<int, int> m_FirstTouch;
+    protected ref array<Man> m_Players;
+    protected ref array<Object> m_Excluded;
+    protected int m_Experiment;
+    protected int m_ExperimentRow;
+    protected int m_ExperimentPhase;
+    protected int m_Target = -1;
+    protected int m_Anchor = -1;
+    protected int m_Ring;
+    protected float m_RingError;
+    protected float m_RingDistance;
+    protected int m_RayWarmRows;
+    protected int m_CheaperRows;
+    protected bool m_PersistenceSeeded;
+    protected int m_PlayerCursor;
+    protected int m_Interval;
+    protected int m_NextWake;
+    protected int m_LegacyTruthPhase;
+
     override string GetName() { return "InteriorRayProbe"; }
     override HCOperationalStatus HCGetOperationalStatus()
     {
@@ -170,6 +246,11 @@ class HCInteriorRayProbeModule : HCModule
         m_Elapsed += deltaTime;
         if (m_Elapsed < 30) { return; }
         if (!m_Begun) { HCBegin(); m_Begun = true; }
+        if (m_NextWake > 0)
+        {
+            if (GetGame().GetTime() < m_NextWake) { return; }
+            m_NextWake = 0;
+        }
         m_Progress += deltaTime;
         if (m_Progress >= 60)
         {
@@ -181,8 +262,15 @@ class HCInteriorRayProbeModule : HCModule
         {
             if (m_WriteStage > 0) { HCWriteStep(); }
             else if (m_Source < 4) { HCSourceStep(); }
+            else if (m_Selected != "" && m_Experiment < 5)
+            {
+                HCExperimentStep(); return;
+            }
             else if (m_Header.done < m_Rows.Count()) { HCProbeStep(); }
             else { HCSummaryStep(); }
+            // Legacy cold/truth/matrix work is also limited to one step per frame
+            // in cells mode; the no-cells path retains its original scheduling.
+            if (m_Selected != "" && m_Source >= 4) { return; }
         }
     }
     protected void HCBegin()
@@ -208,6 +296,15 @@ class HCInteriorRayProbeModule : HCModule
             if (m_Input.slice_ms > 0) { m_Slice = Math.Clamp(m_Input.slice_ms, 1, 32); }
             if (m_Input.units_per_tick > 0) { m_Units = Math.Clamp(m_Input.units_per_tick, 1, 256); }
             if (m_Input.cold_first > 0) { m_Header.cold_first = 1; }
+            m_Selected = m_Input.cells; m_PAOffset = m_Input.pa_offset % 11;
+            if (m_Selected != "")
+            {
+                m_CellResults = new HCRayProbeCells;
+                m_CellResults.selected = m_Selected; m_CellResults.pa_offset = m_Input.pa_offset;
+                m_Touched = new map<int, bool>; m_CellCounts = new map<string, int>;
+                m_PersistentRows = new array<int>; m_FirstTouch = new map<int, int>;
+                m_Players = new array<Man>; m_Excluded = new array<Object>;
+            }
         }
         m_Header.slice_ms = m_Slice; m_Header.units_per_tick = m_Units;
         array<string> segments = {"p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "v0", "v+", "v-", "x1.5", "z1.5", "x3", "z3"};
@@ -320,6 +417,362 @@ class HCInteriorRayProbeModule : HCModule
         m_Input = null;
         if (m_Rows.Count() == 0) { HCWriteBegin(); }
     }
+    protected bool HCHasCell(string letter)
+    {
+        return m_Selected.Contains(letter);
+    }
+    protected void HCCellDone(string letter)
+    {
+        if (!HCHasCell(letter)) { return; }
+        int samples = m_CellCounts.Get(letter);
+        Print("[HC RayProbe] cell=" + letter + " done samples=" + samples.ToString());
+    }
+    protected void HCAdvanceExperiment(string letter)
+    {
+        HCCellDone(letter);
+        if (HCHasCell(letter)) { HCWriteBegin(); }
+        m_Experiment++; m_ExperimentRow = 0; m_ExperimentPhase = 0; m_Target = -1;
+    }
+    protected HCRayProbeSample HCSample(string letter, string variant, int rowIndex)
+    {
+        HCRayProbeSample sample = new HCRayProbeSample;
+        sample.cell = letter; sample.variant = variant; sample.row = rowIndex;
+        if (rowIndex >= 0)
+        {
+            sample.building_class = m_Rows[rowIndex].building_class;
+            sample.position = m_Rows[rowIndex].position;
+            sample.touched_before = m_Touched.Contains(rowIndex);
+        }
+        m_CellResults.samples.Insert(sample);
+        return sample;
+    }
+    // Only this method executes experiment natives. Every branch brackets ONE call;
+    // output inspection and row bookkeeping happen after both clocks have stopped.
+    protected void HCMeasure(string letter, string variant, int rowIndex)
+    {
+        HCRayProbeSample sample = HCSample(letter, variant, rowIndex);
+        HCRayProbeRow row = m_Rows[rowIndex];
+        vector start; vector end;
+        int segment;
+        if (variant == "p4") { segment = 4; }
+        HCSegment(segment, row, start, end);
+        RaycastRVParams ray = new RaycastRVParams(start, end);
+        ray.type = ObjIntersectGeom;
+        if (segment == 4) { ray.flags = CollisionFlags.ALLOBJECTS; }
+        if (variant == "p0_r0.1") { ray.radius = 0.1; }
+        if (variant == "p0_r0.5") { ray.radius = 0.5; }
+        m_Objects.Clear(); m_Cargos.Clear(); m_Hits.Clear();
+        CGame game = GetGame();
+        bool dualClock = HCHasCell("D");
+        int started;
+        bool contact;
+        Object bulletObject;
+        vector bulletPosition; vector bulletNormal;
+        float bulletFraction;
+        float surface;
+        if (variant == "sphere_0.75")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            game.GetObjectsAtPosition3D(row.position, 0.75, m_Objects, m_Cargos);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "sphere_0.05")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            game.GetObjectsAtPosition3D(row.position, 0.05, m_Objects, m_Cargos);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "sphere_3")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            game.GetObjectsAtPosition3D(row.position, 3, m_Objects, m_Cargos);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "circle_0.05")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            game.GetObjectsAtPosition(row.position, 0.05, m_Objects, m_Cargos);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "circle_0.531")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            game.GetObjectsAtPosition(row.position, 0.531, m_Objects, m_Cargos);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "box_geom_0.1")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            contact = game.IsBoxCollidingGeometry(row.position, "0 0 0", "0.1 0.1 0.1", ObjIntersectGeom, ObjIntersectNone, m_Excluded, m_Objects, CollisionFlags.ONLYSTATIC);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "box_0.1")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            contact = game.IsBoxColliding(row.position, "0 0 0", "0.1 0.1 0.1", m_Excluded, m_Objects);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "bullet_BUILDING")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            contact = DayZPhysics.RayCastBullet(start, end, PhxInteractionLayers.BUILDING, null, bulletObject, bulletPosition, bulletNormal, bulletFraction);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "SurfaceY")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            surface = game.SurfaceY(row.position[0], row.position[2]);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else if (variant == "inspect_0.75_no_cargos")
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            game.GetObjectsAtPosition3D(row.position, 0.75, m_Objects, null);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        else
+        {
+            if (dualClock) { sample.host_before = game.GetTickTime(); }
+            started = TickCount(0);
+            contact = DayZPhysics.RaycastRVProxy(ray, m_Hits);
+            sample.ticks = TickCount(started);
+            if (dualClock) { sample.host_after = game.GetTickTime(); }
+        }
+        sample.host_clock = dualClock;
+        sample.contact = contact;
+        sample.hit_count = m_Hits.Count() + m_Objects.Count();
+        if (HCMatches(bulletObject, row)) { sample.hit = true; }
+        int stop = Math.Min(32, m_Hits.Count());
+        for (int h = 0; h < stop; h++)
+        {
+            RaycastRVResult result = m_Hits[h];
+            if (result && (HCMatches(result.obj, row) || HCMatches(result.parent, row))) { sample.hit = true; }
+        }
+        int objectStop = Math.Min(32, m_Objects.Count());
+        for (int o = 0; o < objectStop; o++)
+        {
+            if (HCMatches(m_Objects[o], row)) { sample.hit = true; }
+        }
+        sample.surface_y = surface;
+        sample.ticks_per_ms = 10000;
+        m_Touched.Set(rowIndex, true);
+        int measuredAt = game.GetTime();
+        sample.time_ms = measuredAt;
+        if (m_FirstTouch.Contains(rowIndex))
+        {
+            sample.since_touch_ms = measuredAt - m_FirstTouch.Get(rowIndex);
+        }
+        // The first sphere touch is the persistence epoch; later calls never reset it.
+        if (variant == "sphere_0.75" && HCHasCell("C") && m_PersistentRows.Count() < 8 && !m_FirstTouch.Contains(rowIndex))
+        {
+            m_PersistentRows.Insert(rowIndex); m_FirstTouch.Set(rowIndex, measuredAt);
+        }
+        m_CellCounts.Set(letter, m_CellCounts.Get(letter) + 1);
+        if (dualClock) { m_CellCounts.Set("D", m_CellCounts.Get("D") + 1); }
+        m_Objects.Clear(); m_Cargos.Clear(); m_Hits.Clear();
+    }
+    // Planning examines one candidate per unit; execution returns to OnTick after
+    // each unit, so even units_per_tick=256 cannot place two measured calls in a frame.
+    // B,E,F reserve cold rows first; A rotates over ALL remaining untouched rows.
+    protected void HCExperimentStep()
+    {
+        if (m_Experiment == 0) { HCRadiusStep(); return; }
+        if (m_Experiment == 1) { HCInspectStep(); return; }
+        if (m_Experiment == 2) { HCRayWarmStep(); return; }
+        if (m_Experiment == 3) { HCCheaperStep(); return; }
+        if (m_Experiment == 4) { HCPersistenceStep(); return; }
+    }
+    protected void HCRadiusStep()
+    {
+        if (!HCHasCell("B")) { HCAdvanceExperiment("B"); return; }
+        if (m_Anchor < 0)
+        {
+            if (m_Rows.Count() == 0) { HCAdvanceExperiment("B"); return; }
+            m_Anchor = 0; HCMeasure("B", "sphere_0.75", m_Anchor); return;
+        }
+        if (m_Ring >= 5) { HCAdvanceExperiment("B"); return; }
+        array<float> rings = {25, 50, 100, 200, 400};
+        float ring = rings[m_Ring];
+        if (m_ExperimentRow < m_Rows.Count())
+        {
+            int index = m_ExperimentRow; m_ExperimentRow++;
+            if (m_Touched.Contains(index)) { return; }
+            vector offset = m_Rows[index].position - m_Rows[m_Anchor].position;
+            offset[1] = 0;
+            float distance = offset.Length();
+            float error = Math.AbsFloat(distance - ring);
+            if (error <= ring * 0.2 && (m_Target < 0 || error < m_RingError))
+            {
+                m_Target = index; m_RingError = error; m_RingDistance = distance;
+            }
+            return;
+        }
+        HCRayProbeSample sample;
+        if (m_Target >= 0)
+        {
+            HCMeasure("B", "p0", m_Target);
+            sample = m_CellResults.samples[m_CellResults.samples.Count() - 1];
+            sample.distance_m = m_RingDistance;
+        }
+        else
+        {
+            sample = HCSample("B", "p0", -1); sample.reason = "ring_missing";
+        }
+        sample.ring_m = ring; sample.anchor_row = m_Anchor;
+        m_Ring++; m_ExperimentRow = 0; m_Target = -1;
+    }
+    protected string HCInspectMatch(string buildingClass)
+    {
+        if (buildingClass.Contains("Office2")) { return "Office2"; }
+        if (buildingClass.Contains("Mil_AircraftShelter")) { return "Mil_AircraftShelter"; }
+        if (buildingClass.Contains("Tenement")) { return "Tenement"; }
+        return "";
+    }
+    protected void HCInspectStep()
+    {
+        if (!HCHasCell("E")) { HCAdvanceExperiment("E"); return; }
+        if (m_Target < 0)
+        {
+            if (m_ExperimentRow >= m_Rows.Count()) { HCAdvanceExperiment("E"); return; }
+            int index = m_ExperimentRow; m_ExperimentRow++;
+            if (!m_Touched.Contains(index) && HCInspectMatch(m_Rows[index].building_class) != "") { m_Target = index; }
+            return;
+        }
+        string variant = "sphere_0.75";
+        if (m_ExperimentPhase == 1) { variant = "inspect_0.75_no_cargos"; }
+        // HCInteriorModule.c InspectProp uses r=0.75 with null proxy cargo output.
+        // This is the native-cost control at the catalog origin, not a furnished slot.
+        HCMeasure("E", variant, m_Target);
+        HCRayProbeSample sample = m_CellResults.samples[m_CellResults.samples.Count() - 1];
+        sample.matched_class = HCInspectMatch(m_Rows[m_Target].building_class);
+        m_ExperimentPhase++;
+        if (m_ExperimentPhase == 2) { m_Target = -1; m_ExperimentPhase = 0; }
+    }
+    protected void HCRayWarmStep()
+    {
+        if (!HCHasCell("F") || m_RayWarmRows >= 8 || (m_Target < 0 && m_ExperimentRow >= m_Rows.Count()))
+        {
+            HCAdvanceExperiment("F"); return;
+        }
+        if (m_Target < 0)
+        {
+            int index = m_ExperimentRow; m_ExperimentRow++;
+            if (!m_Touched.Contains(index)) { m_Target = index; }
+            return;
+        }
+        string variant = "p0";
+        if (m_ExperimentPhase == 0 && m_RayWarmRows % 2 == 1) { variant = "p4"; }
+        HCMeasure("F", variant, m_Target);
+        HCRayProbeSample sample = m_CellResults.samples[m_CellResults.samples.Count() - 1];
+        sample.phase = m_ExperimentPhase;
+        m_ExperimentPhase++;
+        if (m_ExperimentPhase == 2) { m_RayWarmRows++; m_ExperimentPhase = 0; m_Target = -1; }
+    }
+    protected void HCCheaperStep()
+    {
+        if (!HCHasCell("A")) { HCAdvanceExperiment("A"); return; }
+        if (m_Target < 0)
+        {
+            if (m_ExperimentRow >= m_Rows.Count()) { HCAdvanceExperiment("A"); return; }
+            int index = m_ExperimentRow; m_ExperimentRow++;
+            if (!m_Touched.Contains(index)) { m_Target = index; }
+            return;
+        }
+        array<string> variants = {"sphere_0.75", "sphere_0.05", "sphere_3", "circle_0.05", "circle_0.531", "box_geom_0.1", "box_0.1", "p0_r0.1", "p0_r0.5", "bullet_BUILDING", "SurfaceY"};
+        int assignment = (m_CheaperRows + m_PAOffset) % 11;
+        if (assignment < 0) { assignment += 11; }
+        string variant = variants[assignment];
+        if (m_ExperimentPhase == 1) { variant = "p0"; }
+        if (m_ExperimentPhase == 2) { variant = "sphere_0.75"; }
+        HCMeasure("A", variant, m_Target);
+        HCRayProbeSample sample = m_CellResults.samples[m_CellResults.samples.Count() - 1];
+        sample.phase = m_ExperimentPhase; sample.assignment = variants[assignment];
+        m_ExperimentPhase++;
+        if (m_ExperimentPhase == 3) { m_CheaperRows++; m_ExperimentPhase = 0; m_Target = -1; }
+    }
+    protected void HCPersistenceStep()
+    {
+        if (!HCHasCell("C")) { HCFinishExperiments(); return; }
+        // C alone still needs initial sphere touches. Never borrow legacy matrix work:
+        // running that matrix between intervals would refresh the geometry under test.
+        if (!m_PersistenceSeeded)
+        {
+            if (m_PersistentRows.Count() < 8 && m_ExperimentRow < m_Rows.Count())
+            {
+                int index = m_ExperimentRow; m_ExperimentRow++;
+                if (!m_Touched.Contains(index)) { HCMeasure("C", "sphere_0.75", index); }
+                return;
+            }
+            m_PersistenceSeeded = true; m_ExperimentRow = 0;
+        }
+        if (m_Interval >= 3 || m_PersistentRows.Count() == 0)
+        {
+            HCCellDone("C"); HCFinishExperiments(); return;
+        }
+        array<int> delays = {300000, 900000, 1800000};
+        int rowIndex = m_PersistentRows[m_ExperimentRow];
+        int due = m_FirstTouch.Get(rowIndex) + delays[m_Interval];
+        if (GetGame().GetTime() < due) { m_NextWake = due; return; }
+        if (m_ExperimentPhase == 0)
+        {
+            m_Players.Clear(); GetGame().GetPlayers(m_Players);
+            m_PlayerCursor = 0; m_ExperimentPhase = 1; return;
+        }
+        if (m_ExperimentPhase == 1)
+        {
+            if (m_PlayerCursor < m_Players.Count())
+            {
+                Man player = m_Players[m_PlayerCursor]; m_PlayerCursor++;
+                if (player && vector.DistanceSq(player.GetPosition(), m_Rows[rowIndex].position) <= 90000)
+                {
+                    HCRayProbeSample skipped = HCSample("C", "p0+sphere_0.75", rowIndex);
+                    skipped.reason = "skipped_player_near"; skipped.interval_ms = delays[m_Interval];
+                    HCPersistenceNext();
+                }
+                return;
+            }
+            m_ExperimentPhase = 2; return;
+        }
+        string variant = "p0";
+        if (m_ExperimentPhase == 3) { variant = "sphere_0.75"; }
+        HCMeasure("C", variant, rowIndex);
+        HCRayProbeSample sample = m_CellResults.samples[m_CellResults.samples.Count() - 1];
+        sample.interval_ms = delays[m_Interval];
+        if (m_ExperimentPhase == 3) { HCPersistenceNext(); }
+        else { m_ExperimentPhase = 3; }
+    }
+    protected void HCPersistenceNext()
+    {
+        m_ExperimentPhase = 0; m_ExperimentRow++; m_Players.Clear();
+        if (m_ExperimentRow >= m_PersistentRows.Count())
+        {
+            m_ExperimentRow = 0; m_Interval++; HCWriteBegin();
+        }
+    }
+    protected void HCFinishExperiments()
+    {
+        m_Experiment = 5; HCCellDone("D"); HCWriteBegin();
+    }
     protected bool HCMatches(Object candidate, HCRayProbeRow row)
     {
         if (!candidate || candidate.GetType() != row.building_class) { return false; }
@@ -344,7 +797,7 @@ class HCInteriorRayProbeModule : HCModule
             if (matched && matched != candidate) { ambiguous = true; }
             matched = candidate;
         }
-        if (m_Header.cold_first > 0 && row.truth_queries == 1)
+        if (m_Selected == "" && m_Header.cold_first > 0 && row.truth_queries == 1)
         {
             m_Objects.Clear(); m_Cargos.Clear();
             int secondStarted = TickCount(0);
@@ -419,7 +872,18 @@ class HCInteriorRayProbeModule : HCModule
         {
             m_Class = m_ClassIndex.Get(row.building_class);
             if (m_Header.cold_first > 0 && m_ColdCell < 9) { HCColdCast(row); return; }
-            HCTruth(row); m_Cell = 0; return;
+            if (m_Selected != "" && m_LegacyTruthPhase == 1)
+            {
+                m_Objects.Clear(); m_Cargos.Clear();
+                int secondStarted = TickCount(0);
+                GetGame().GetObjectsAtPosition3D(row.position, 0.75, m_Objects, m_Cargos);
+                row.sphere_ticks_second = TickCount(secondStarted);
+                m_Objects.Clear(); m_Cargos.Clear(); m_LegacyTruthPhase = 0; m_Cell = 0; return;
+            }
+            HCTruth(row);
+            if (m_Selected != "" && m_Header.cold_first > 0) { m_LegacyTruthPhase = 1; }
+            else { m_Cell = 0; }
+            return;
         }
         if (row.truth == "1" && !HCMatches(m_Truth, row))
         {
@@ -584,7 +1048,23 @@ class HCInteriorRayProbeModule : HCModule
                 if (m_WriteRow > 0) { m_Text = "," + m_Text; }
                 m_WriteRow++; return;
             }
+            if (m_Selected != "")
+            {
+                m_Text = "],\"cells\":{\"selected\":\"" + m_Selected + "\",\"pa_offset\":";
+                m_Text += m_CellResults.pa_offset.ToString() + ",\"order\":\"B,E,F,A,C\",\"cold_scope\":\"probe_row_only_not_engine_residency\",\"samples\":[";
+                m_WriteRow = 0; m_WriteStage = 5; return;
+            }
             m_Text = "]}"; m_WriteStage = 4; return;
+        }
+        if (m_WriteStage == 5)
+        {
+            if (m_WriteRow < m_CellResults.samples.Count())
+            {
+                if (!JsonFileLoader<HCRayProbeSample>.MakeData(m_CellResults.samples[m_WriteRow], m_Text, error, false)) { HCWriteFailed(); return; }
+                if (m_WriteRow > 0) { m_Text = "," + m_Text; }
+                m_WriteRow++; return;
+            }
+            m_Text = "]}}"; m_WriteStage = 4; return;
         }
         CloseFile(m_File); m_File = null; m_WriteStage = 0;
         // CopyFile is the same publication primitive as SiteSurvey (not atomic rename).
@@ -597,7 +1077,7 @@ class HCInteriorRayProbeModule : HCModule
         HCRayProbeClass stats = m_Classes[m_SummaryClass];
         if (m_SummaryCell < 0)
         {
-            Print("[HC RayProbe] summary class=" + stats.building_class + " rows=" + stats.rows.ToString() + " current_misses=" + stats.current_misses.ToString() + " rescued=" + stats.rescued.ToString());
+            Print("[HC RayProbe] summary class=" + stats.building_class + " rows=" + stats.rows.ToString() + " current_misses=" + stats.current_misses.ToString() + " rescued=" + stats.rescued.ToString() + " cells=" + m_Selected);
         }
         else
         {

@@ -69,6 +69,61 @@ class DiagSessionTests(unittest.TestCase):
             diag.stage(plan)
         idle.assert_called_once_with(plan.runtime, plan.engine, plan.prefixes)
 
+    def test_ray_probe_default_and_cold_bytes_unchanged(self):
+        for cold, suffix in ((False, ''), (True, ',"cold_first":1')):
+            plan = self.plan('cold' if cold else 'default')
+            with contextlib.redirect_stdout(io.StringIO()):
+                diag.stage_ray_probe(plan, cold=cold)
+            probe = plan.runtime / 'profiles/server/HollowCountry/rayprobe'
+            self.assertEqual((probe / 'arm.flag').read_bytes(), b'armed\n')
+            self.assertEqual((probe / 'input.json').read_bytes(),
+                             ('{"rows":[],"slice_ms":32,"units_per_tick":256' + suffix + '}\n').encode())
+
+    def test_ray_probe_cells_and_offset_staged_by_launch(self):
+        plan = self.plan()
+        with patch.object(diag, 'make_plan', return_value=plan), patch.object(diag, 'stage'), \
+                patch.object(diag.winproc, 'run', return_value=Result(0, 'done', '', 1)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(diag.main(['--launch', '--ray-probe', '--ray-probe-cold',
+                                       '--ray-probe-cells', 'A,B,C,D,E,F',
+                                       '--ray-probe-pa-offset', '-3']), 0)
+        data = json.loads((plan.runtime / 'profiles/server/HollowCountry/rayprobe/input.json').read_bytes())
+        self.assertEqual(data, dict(rows=[], slice_ms=32, units_per_tick=256,
+                                   cold_first=1, cells='A,B,C,D,E,F', pa_offset=-3))
+
+    def test_ray_probe_cells_without_offset_omits_offset(self):
+        plan = self.plan()
+        with contextlib.redirect_stdout(io.StringIO()):
+            diag.stage_ray_probe(plan, cells='F,D')
+        data = json.loads((plan.runtime / 'profiles/server/HollowCountry/rayprobe/input.json').read_bytes())
+        self.assertEqual(data['cells'], 'F,D')
+        self.assertNotIn('pa_offset', data)
+
+    def test_ray_probe_bad_cell_options_refused_before_staging(self):
+        cases = [
+            ['--ray-probe-cells', 'A'],
+            ['--ray-probe', '--ray-probe-cells', 'A,G'],
+            ['--ray-probe', '--ray-probe-cells', ''],
+            ['--ray-probe', '--ray-probe-cells', 'A,'],
+            ['--ray-probe', '--ray-probe-cells', 'AA'],
+            ['--ray-probe', '--ray-probe-cells', 'a'],
+            ['--ray-probe', '--ray-probe-cells', 'A,A'],
+            ['--ray-probe-pa-offset', '1'],
+            ['--ray-probe', '--ray-probe-pa-offset', '1'],
+            ['--ray-probe', '--ray-probe-cells', 'F', '--ray-probe-pa-offset', '1'],
+            ['--ray-probe', '--ray-probe-cells', 'A', '--ray-probe-pa-offset', 'bad'],
+            ['--ray-probe', '--ray-probe-cells', 'A', '--ray-probe-pa-offset', str(2 ** 31)],
+        ]
+        for args in cases:
+            with self.subTest(args=args), patch.object(diag, 'make_plan') as plan, \
+                    patch.object(diag, 'stage') as stage, patch.object(diag.winproc, 'run') as run, \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                diag.main(['--launch'] + args)
+            self.assertEqual(error.exception.code, 2)
+            plan.assert_not_called()
+            stage.assert_not_called()
+            run.assert_not_called()
+
     def test_default_plan_writes_nothing_and_never_calls_interop(self):
         plan = self.plan()
         with patch.object(diag, 'make_plan', return_value=plan), patch.object(diag.winproc, 'run') as run:
