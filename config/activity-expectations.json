@@ -1564,6 +1564,44 @@
       "note": "An opened native inventory layout."
     },
     {
+      "module": "ClientUI",
+      "feature": "season_snapshot_v2",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "module=ClientUI feature=season_snapshot_v2 count=(?P<count>\\d+)\\s*$",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "max",
+      "floor": 1,
+      "window_minutes": 60,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/5_Mission/Operations/HCClientPresentation.c",
+      "scope": "client",
+      "release_smoke": true,
+      "note": "The live client accepted a v2 season snapshot (RPC 4853917)."
+    },
+    {
+      "module": "ClientUI",
+      "feature": "snow_look_applied",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "module=ClientUI feature=snow_look_applied count=(?P<count>\\d+)\\s*$",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "max",
+      "floor": 1,
+      "window_minutes": 60,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/5_Mission/Operations/HCClientPresentation.c",
+      "scope": "client",
+      "release_smoke": true,
+      "note": "Needs winter snowfall (Seasons.PinPhase=3 on the smoke boot), a live client and the snow-look preference on."
+    },
+    {
       "module": "Groups",
       "feature": "menu_open",
       "signal": {
@@ -1996,6 +2034,26 @@
       "source": "mods/HollowCountry/scripts/4_World/Weather/HCSeasonDirector.c",
       "scope": "runtime",
       "note": "Required when the enabled director emits its state/phase receipt; otherwise NOT_APPLICABLE."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "backend_detected",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=WeatherDays feature=backend_detected count=(?P<count>[1-9]\\d*)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "present",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": false,
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "scope": "runtime",
+      "conditional": "optional-dependency",
+      "required_when": "[HC Seasons] weather_backend_detected",
+      "note": "The shipped weather-backends.json CfgPatches list is empty and never matches until the MDGA CfgPatches names are verified."
     },
     {
       "module": "WeatherDays",
