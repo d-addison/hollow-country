@@ -18,6 +18,8 @@ import re
 import struct
 import xml.etree.ElementTree as ET
 
+from tools.package import world as worlds
+
 SCHEMA = 1
 DATA = Path(__file__).with_name('datamined_items.json')
 SUPPLY_DATA = Path(__file__).resolve().parents[2] / 'config/loot-dispositions.json'
@@ -682,14 +684,18 @@ def load_catalog(addons_dir):
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description='Validate the datamined item rows against an install')
+    worlds.add_world_arg(parser)
     parser.add_argument('--addons', required=True, help='installed server addons directory')
     parser.add_argument('--missions', required=True, help='directory holding dayzOffline.<map> missions')
     args = parser.parse_args(argv)
+    if not worlds.is_legacy(args.world):
+        # The reviewed item permissions and equivalents are Chernarus stock pins.
+        parser.exit(2, 'world_stock_pin_missing=' + args.world + '\n')
     missions = Path(args.missions)
-    stock = read_types(missions / 'dayzOffline.chernarusplus/db/types.xml')
+    stock = read_types(missions / worlds.mission(args.world) / 'db/types.xml')
     other = {m: {n: int(e.findtext('nominal') or 0)
                  for n, e in read_types(missions / f'dayzOffline.{m}/db/types.xml').items()} for m in HINT_MAPS}
-    limits = ET.parse(missions / 'dayzOffline.chernarusplus/cfglimitsdefinition.xml').getroot()
+    limits = ET.parse(missions / worlds.mission(args.world) / 'cfglimitsdefinition.xml').getroot()
     vocabulary = {u.get('name') for u in limits.findall('./usageflags/usage')}
     rows = load_rows()
     validate_rows(rows, load_catalog(args.addons), stock=stock, vocabulary=vocabulary, other_maps=other,

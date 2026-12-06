@@ -40,6 +40,8 @@ from tools.setup import interior_measurement_probe as probe
 from tools.setup.infected_death_probe import _read, _decode_json, _native_bool
 from tools.setup.fuel_siphon_probe import _safe
 
+from tools.package import world as worlds
+
 MAX_PLACEMENTS = 100000
 MAX_PROTOTYPES = 10000
 MAX_NATIVE_ROWS = 16384
@@ -136,7 +138,7 @@ def optional_vec(text, limit):
     except (ValueError,TypeError,OverflowError):
         return None
 
-def native_metadata(rows, admission, budget):
+def native_metadata(rows, admission, budget, world_name=worlds.DEFAULT_WORLD):
     require(type(rows) is list and len(rows) <= MAX_NATIVE_ROWS, "native-row-budget")
     rows = budget.copy(rows)
     admission = budget.copy(admission)
@@ -145,7 +147,7 @@ def native_metadata(rows, admission, budget):
     require(complete == (admission["status"] == "complete"), "native-status")
     require(admission.get("manifest_pin_checked") is True and
             admission.get("FullCoverage") is False, "native-pin-and-scope")
-    require(admission.get("ActualWorld") == "chernarusplus" and
+    require(admission.get("ActualWorld") == world_name and
             admission.get("ActualBuild") == dayz_build.pinned() + ".70", "native-build-world")
     total = integer(admission.get("AdvertisedChildren"),0,MAX_NATIVE_ROWS)
     visited = integer(admission.get("VisitedChildren"),0,total)
@@ -211,7 +213,7 @@ def prototype_record(group, index):
             tags=[dict(x.attrib) for x in c.findall("tag")]) for c in containers],
         unresolved_scope=["effective-CE-dispatch-not-expanded"] if group.findall("dispatch") else [])
 
-def build_inventory(stock_bytes, native_rows, native_admission):
+def build_inventory(stock_bytes, native_rows, native_admission, world_name=worlds.DEFAULT_WORLD):
     budget = Budget()
     require(type(stock_bytes) is dict and set(stock_bytes) == set(probe.STOCK_NAMES), "stock-input-denominator")
     for name, raw in stock_bytes.items():
@@ -221,7 +223,7 @@ def build_inventory(stock_bytes, native_rows, native_admission):
     pos = list(xml(stock_bytes["mapgrouppos.xml"],"map"))
     proto = list(xml(stock_bytes["mapgroupproto.xml"],"prototype"))
     require(len(pos) <= MAX_PLACEMENTS and len(proto) <= MAX_PROTOTYPES, "stock-row-budget")
-    native_rows, native_admission = native_metadata(native_rows,native_admission,budget)
+    native_rows, native_admission = native_metadata(native_rows,native_admission,budget,world_name)
     config = defaultdict(list)
     for i, row in enumerate(native_rows):
         budget.take()
@@ -553,15 +555,21 @@ def main(argv=None):
     merge.add_argument("--inventory",type=Path,required=True)
     merge.add_argument("--plan",type=Path,required=True)
     merge.add_argument("--evidence-index",type=Path,required=True)
+    worlds.add_world_arg(parser)
+    for entry in sub.choices.values():
+        worlds.add_world_arg(entry, default=argparse.SUPPRESS)
     args=parser.parse_args(argv)
     def record(path):
-        return _decode_json(_read(_safe(path),MAX_JSON_BYTES))
+        value = _decode_json(_read(_safe(path),MAX_JSON_BYTES))
+        if 'world_name' in value and value['world_name'] != args.world:
+            raise ValueError('world_data_mismatch=' + args.world)
+        return value
     try:
         if args.command=="inventory":
             stock_dir=_safe(args.stock_dir)
             sources={n:_read(stock_dir/n,65536 if n=="init.c" else 16<<20) for n in probe.STOCK_NAMES}
             rows,admission=load_native(args.native_manifest,args.expect_native_sha256)
-            result=build_inventory(sources,rows,admission)
+            result=build_inventory(sources,rows,admission,args.world)
         elif args.command=="plan":
             result=plan_survey(record(args.inventory),record(args.review))
         else:

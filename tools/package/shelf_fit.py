@@ -17,6 +17,8 @@ from tools.package import loot_boost as loot, loot_floor_policy as floor, variet
 from tools.package.regenerate_all import WORKSHOP
 from tools.release.ship_inputs import ADDONS
 
+from tools.package import world as worlds
+
 ROOT = loot.REPO_ROOT
 THRESHOLD = 0.30
 # Geometry LOD resolution 1e13 (stored as float32, 9999999827968.0).
@@ -159,7 +161,9 @@ def decide(longest, source, ranges, long_gun):
     return entry, entry['reason']
 
 
-def generate(source, addons, workshop, repo=ROOT):
+def generate(source, addons, workshop, repo=ROOT, world_name=worlds.DEFAULT_WORLD):
+    if not worlds.is_legacy(world_name):
+        raise ValueError('world_stock_pin_missing=' + world_name)
     policy_raw = floor.shipped_policy(repo)
     policy = floor.parse_policy(policy_raw)
     inputs = {}
@@ -253,17 +257,20 @@ def generate(source, addons, workshop, repo=ROOT):
     return encode(doc), report
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    worlds.add_world_arg(parser)
     parser.add_argument('mode', choices=('generate', 'check'))
     parser.add_argument('--addons', type=Path, default=ADDONS)
     parser.add_argument('--workshop', type=Path, default=WORKSHOP)
     parser.add_argument('--source', type=Path, help='pristine mission; defaults to sibling of Addons, as regenerate_all')
     parser.add_argument('--repo', type=Path, default=ROOT)
-    args = parser.parse_args()
-    source = args.source or args.addons.parent / 'mpmissions/dayzOffline.chernarusplus'
-    raw, report = generate(source, args.addons, args.workshop, args.repo)
-    output = args.repo / floor.SHELF_FIT
+    args = parser.parse_args(argv)
+    if not worlds.is_legacy(args.world):
+        raise SystemExit('world_stock_pin_missing=' + args.world)
+    source = args.source or args.addons.parent / 'mpmissions' / worlds.mission(args.world)
+    raw, report = generate(source, args.addons, args.workshop, args.repo, args.world)
+    output = args.repo / 'mission/hollow-country' / worlds.world(args.world)['data_root'] / Path(floor.SHELF_FIT).relative_to('mission/hollow-country')
     print(json.dumps(report, sort_keys=True))
     if args.mode == 'check':
         if not output.is_file() or output.read_bytes() != raw:

@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
+from tools.package import world as worlds
+
 try:
     from .economy import xml
     from .pbo import safe_name
@@ -80,11 +82,11 @@ def budget(node):
     return int(value)
 
 
-def prepare(stock, exported, evidence, artifacts):
+def prepare(stock, exported, evidence, artifacts, world_name=worlds.DEFAULT_WORLD):
     required = {'schema', 'world', 'build', 'source_sha256', 'export_sha256', 'groups', 'observations'}
     if (not isinstance(evidence, dict) or set(evidence) != required
             or type(evidence['schema']) is not int or evidence['schema'] != 1
-            or evidence['world'] != 'chernarusplus'
+            or evidence['world'] != world_name
             or not isinstance(evidence['build'], str)
             or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', evidence['build'])
             or evidence['source_sha256'] != digest(stock)
@@ -162,14 +164,15 @@ def prepare(stock, exported, evidence, artifacts):
                        'candidate_sha256': digest(candidate)}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    worlds.add_world_arg(parser)
     parser.add_argument('--stock', required=True, type=Path)
     parser.add_argument('--export', dest='exported', required=True, type=Path)
     parser.add_argument('--evidence', required=True, type=Path)
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--out', required=True, type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         e = json.loads(args.evidence.read_text())
         artifacts = {}
@@ -182,7 +185,7 @@ def main():
             if path.stat().st_size > 16 * 1024 * 1024:
                 raise ValueError('observation too large')
             artifacts[name] = path.read_bytes()
-        candidate, report = prepare(args.stock.read_bytes(), args.exported.read_bytes(), e, artifacts)
+        candidate, report = prepare(args.stock.read_bytes(), args.exported.read_bytes(), e, artifacts, args.world)
         # A fresh review directory only. Never writes the stock input or installs.
         if any(p.is_symlink() for p in (args.out, *args.out.absolute().parents)):
             raise ValueError('symlink output forbidden')

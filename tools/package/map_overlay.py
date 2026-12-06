@@ -33,6 +33,7 @@ import zlib
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.package import economy
+from tools.package import world as worlds
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'config/map-overlays'
@@ -60,7 +61,7 @@ CLASS_NAME = re.compile(r'[A-Za-z0-9_]{1,80}')
 HEX64 = re.compile(r'[0-9a-f]{64}')
 MAX_XML = 64 * 1024 * 1024
 Y_RANGE = (-50.0, 800.0)
-DEFAULT_LIMITS = {'map_size': 15360, 'max_objects_total': 200, 'max_objects_per_layer': 48,
+DEFAULT_LIMITS = {'map_size': worlds.world(worlds.DEFAULT_WORLD)['size'], 'max_objects_total': 200, 'max_objects_per_layer': 48,
                   'min_spacing_m': 6.0, 'vanilla_clearance_m': 8.0,
                   # composition sites: pieces of one site may stand close (sandbags, barriers); every piece keeps
                   # its own clearance from vanilla groups and needs flat vanilla height support around it.
@@ -126,18 +127,38 @@ def fmt(value):
 def limits_of(profile):
     merged = dict(DEFAULT_LIMITS)
     merged.update(profile.get('limits') or {})
+    merged['map_size'] = worlds.world(profile.get('world', worlds.DEFAULT_WORLD))['size']
     return merged
 
 
-def load_source(directory=SOURCE):
-    directory = Path(directory)
+def load_source(directory=None, world_name=worlds.DEFAULT_WORLD):
+    directory = Path(directory) if directory is not None else SOURCE / ('' if worlds.is_legacy(world_name) else world_name)
+    if not (directory / 'profile.json').is_file():
+        raise ValueError('world_overlay_profile_missing=' + world_name)
 
     def read(path):
         return json.loads(path.read_bytes())
     layers = [read(path) for path in sorted((directory / 'layers').glob('*.json'))]
     compositions = read(directory / 'compositions.json') if (directory / 'compositions.json').is_file() else None
     ground = read(directory / GROUND_FILE) if (directory / GROUND_FILE).is_file() else None
-    return Source(read(directory / 'profile.json'), read(directory / 'classes.json'), layers, compositions, ground)
+    profile = read(directory / 'profile.json')
+    if profile.get('world', worlds.DEFAULT_WORLD) != world_name:
+        raise ValueError('world_data_mismatch=' + world_name)
+    pin = worlds.world(world_name).get('stock_pos_sha256')
+    if not worlds.is_legacy(world_name) and not pin:
+        raise ValueError('world_stock_pin_missing=' + world_name)
+    for layer in layers:
+        if not worlds.is_legacy(world_name) and layer.get('basis', {}).get('inventory', {}).get('mapgrouppos_sha256') != pin:
+            raise ValueError('world_stock_pin_mismatch=' + world_name)
+        if layer.get('world', worlds.DEFAULT_WORLD) != world_name:
+            raise ValueError('world_data_mismatch=' + world_name)
+    shared = directory if worlds.is_legacy(world_name) else SOURCE
+    if compositions is None and (shared / 'compositions.json').is_file():
+        compositions = read(shared / 'compositions.json')
+    classes_path = directory / 'classes.json'
+    if not classes_path.is_file():
+        classes_path = shared / 'classes.json'
+    return Source(profile, read(classes_path), layers, compositions, ground)
 
 
 # ---- ground contact ------------------------------------------------------------------------------------------
@@ -252,6 +273,14 @@ def _validate_profile(source, errors):
     if not isinstance(profile, dict) or profile.get('kind') != PROFILE_KIND:
         errors.append('profile: kind must be %s' % PROFILE_KIND)
         return False
+    world_name = profile.get('world', worlds.DEFAULT_WORLD)
+    if world_name not in worlds.WORLDS:
+        errors.append('world_data_mismatch=' + str(world_name))
+        return False
+    if not worlds.is_legacy(world_name) and not worlds.world(world_name).get('stock_pos_sha256'):
+        errors.append('world_stock_pin_missing=' + world_name)
+    if (profile.get('limits') or {}).get('map_size', worlds.world(world_name)['size']) != worlds.world(world_name)['size']:
+        errors.append('world_bounds_mismatch=' + world_name)
     if not isinstance(profile.get('enabled'), list) or not all(isinstance(i, str) for i in profile['enabled']):
         errors.append('profile: enabled must be a list of layer ids')
     elif len(set(profile['enabled'])) != len(profile['enabled']):
@@ -473,6 +502,9 @@ def validate(source, vanilla=None, proto_names=None):
         if not isinstance(layer, dict):
             errors.append('layer: must be a mapping')
             continue
+        world_name = source.profile.get('world', worlds.DEFAULT_WORLD)
+        if layer.get('world', worlds.DEFAULT_WORLD) != world_name:
+            errors.append('world_data_mismatch=' + world_name)
         layer_id = layer.get('id')
         name = layer_id if isinstance(layer_id, str) else '?'
         if layer.get('kind') != LAYER_KIND:
@@ -1933,7 +1965,18 @@ def _swap(managed, name, target, data):
     os.replace(staged, target)
 
 
+def require_stock_mission(source, mission):
+    world_name = source.profile.get('world', worlds.DEFAULT_WORLD)
+    if not worlds.is_legacy(world_name):
+        pin = worlds.world(world_name).get('stock_pos_sha256')
+        if not pin:
+            raise ValueError('world_stock_pin_missing=' + world_name)
+        if sha(economy.read_plain(mission, POS)) != pin:
+            raise ValueError('world_stock_pin_mismatch=' + world_name)
+
+
 def install(source, target):
+    require_stock_mission(source, target)
     target = economy._target(target)
     managed = economy.child(target, MANAGED)
     if os.path.lexists(managed):
@@ -2035,7 +2078,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=('validate', 'compose', 'install', 'rollback', 'suggest', 'plan', 'report',
                                             'map', 'expand-plan', 'refresh-plan', 'zones', 'ground'))
-    parser.add_argument('--source', type=Path, default=SOURCE)
+    worlds.add_world_arg(parser)
+    parser.add_argument('--source', type=Path)
     parser.add_argument('--mission', type=Path, help='mission copy to read mapgrouppos.xml / mapgroupproto.xml from')
     parser.add_argument('--target', type=Path)
     parser.add_argument('--out', type=Path)
@@ -2058,6 +2102,8 @@ def main(argv=None):
     if args.zones_out is not None and args.command not in ('expand-plan', 'refresh-plan'):
         parser.error('--zones-out requires expand-plan or refresh-plan')
     try:
+        if args.command in ('rollback', 'suggest') and not worlds.is_legacy(args.world):
+            raise ValueError('world_stock_pin_missing=' + args.world)
         if args.command == 'rollback':
             if args.target is None:
                 parser.error('--target is required')
@@ -2073,7 +2119,9 @@ def main(argv=None):
             print(json.dumps(_layer_from_sites(sites, ' '.join(suggest_sites.__doc__.split('\n\n')[1].split()),
                                                digest, len(rows)), indent=2))
             return 0
-        source = load_source(args.source)
+        source = load_source(args.source, args.world)
+        if args.mission is not None:
+            require_stock_mission(source, args.mission)
         if args.command == 'zones':
             if args.out is None:
                 parser.error('--out is required')

@@ -127,6 +127,8 @@ LEGACY_ROAD_BOUND = ('checkpoint', 'abandoned-checkpoint', 'bandit-roadblock', '
 LEGACY_BLOCKING = ('bandit-roadblock', 'crashed-convoy')
 BAD_YAW_SOURCES = ('sweep', 'first_fit')
 CUSTOM = re.compile(r'^hcsite:([^:]+):(.+)$')
+from tools.package import world as worlds
+
 MISSION_DEFAULT = '~/.cache/hollow-country/wine-server-20261116/mpmissions/dayzOffline.chernarusplus'
 ROAD_CELL = 64.0
 
@@ -469,8 +471,11 @@ def read_stock(mission):
     return rows
 
 
-def stock_mission(explicit=None):
-    for candidate in (explicit, os.environ.get('HC_CE_MISSION'), MISSION_DEFAULT):
+def stock_mission(explicit=None, world_name=worlds.DEFAULT_WORLD):
+    default = MISSION_DEFAULT
+    if default and not worlds.is_legacy(world_name):
+        default = str(Path(default).parent / worlds.mission(world_name))
+    for candidate in (explicit, os.environ.get('HC_CE_MISSION'), default):
         if candidate:
             path = Path(candidate).expanduser()
             if (path / 'mapgrouppos.xml').is_file():
@@ -478,7 +483,10 @@ def stock_mission(explicit=None):
     return None
 
 
-def load_inputs(root=ROOT, mission=None, composed=True, allow_reserve=False):
+def load_inputs(root=ROOT, mission=None, composed=True, allow_reserve=False, world_name=worlds.DEFAULT_WORLD):
+    if not worlds.is_legacy(world_name):
+        # Survey, roads and composed-layer rebuilding share legacy stock pins.
+        raise ValueError('world_stock_pin_missing=' + world_name)
     root = Path(root)
     layers = sorted((root / 'config/map-overlays/layers').glob('composed-*.json')) if composed else []
     roads_path = root / 'mission/hollow-country/ai/road-graph.compact.json'
@@ -1570,6 +1578,7 @@ def gate(root, mission, detail, stream):
 
 def main(argv=None, stream=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    worlds.add_world_arg(parser)
     parser.add_argument('--repo', type=Path, default=ROOT)
     parser.add_argument('--mission', type=Path, default=None, help='pristine mission dir with mapgrouppos.xml')
     parser.add_argument('--report-current', action='store_true', help="run over today's layers; never gates")
@@ -1577,6 +1586,9 @@ def main(argv=None, stream=None):
     parser.add_argument('--detail', type=int, default=3, help='findings printed per site and rule')
     args = parser.parse_args(argv)
     stream = stream or sys.stdout
+    if not worlds.is_legacy(args.world):
+        print('site_rules: world_stock_pin_missing=' + args.world, file=stream)
+        return 2
     if args.report_current:
         return report_current(args.repo, args.mission, args.detail, stream, args.summary)
     return gate(args.repo, args.mission, args.detail, stream)
