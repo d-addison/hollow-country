@@ -16,6 +16,9 @@ LIMITS = {key: (row['min'], row['max']) for key,row in RULES.items()
           if row['type'] == 'int' and '.' not in key
           and key not in {'SchemaVersion', 'ClientPresentationMask', 'MaxFamiliarityRows'}}
 OPTIONAL_LIMITS = {'MaxFamiliarityRows': (RULES['MaxFamiliarityRows']['min'], RULES['MaxFamiliarityRows']['max'])}
+# Optional top-level floats (e.g. GunPileChance); SearchDensityScale keeps its own 0-means-default rule below.
+OPTIONAL_FLOATS = {key: (row['min'], row['max']) for key,row in RULES.items()
+                   if row['type'] == 'float' and '.' not in key and key != 'SearchDensityScale'}
 
 
 def validate_settings(value):
@@ -23,7 +26,7 @@ def validate_settings(value):
         return ['Settings must be a JSON object']
     expected = FLAGS | LIMITS.keys() | {'SchemaVersion'}
     errors = [f'Missing field {key}' for key in sorted(expected - value.keys())]
-    errors += [f'Unknown field {key}' for key in sorted(value.keys() - expected - V2_FLAGS - {'AILimits', 'ClientPresentationMask'} - OPTIONAL_LIMITS.keys() - {'SearchDensityScale', 'PerceptionRing'})]
+    errors += [f'Unknown field {key}' for key in sorted(value.keys() - expected - V2_FLAGS - {'AILimits', 'ClientPresentationMask'} - OPTIONAL_LIMITS.keys() - OPTIONAL_FLOATS.keys() - {'SearchDensityScale', 'PerceptionRing'})]
     if 'ClientPresentationMask' in value:
         mask = value['ClientPresentationMask']
         if type(mask) is not int or not RULES['ClientPresentationMask']['min'] <= mask <= RULES['ClientPresentationMask']['max']:
@@ -62,6 +65,9 @@ def validate_settings(value):
     for key, (low, high) in OPTIONAL_LIMITS.items():
         if key in value and (type(value[key]) is not int or not low <= value[key] <= high):
             errors.append(f'{key} must be an integer within {low}..{high}')
+    for key, (low, high) in OPTIONAL_FLOATS.items():
+        if key in value and (type(value[key]) not in (int, float) or not low <= value[key] <= high):
+            errors.append(f'{key} must be a number within {low}..{high}')
     if 'PerceptionRing' in value:
         ring = value['PerceptionRing']
         if not isinstance(ring, dict):
