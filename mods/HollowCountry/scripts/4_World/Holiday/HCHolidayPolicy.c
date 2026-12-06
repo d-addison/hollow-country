@@ -32,6 +32,14 @@ class HCHolidayGifts
     int SchemaVersion;
     ref array<ref HCHolidayGift> Gifts;
 }
+// Optional addons supply live-site admission without a base dependency.
+class HCHolidaySiteQuery
+{
+    bool HCActiveSiteNear(vector point, float radius)
+    {
+        return false;
+    }
+}
 class HCHolidayPolicy
 {
     static float HCDistanceSq(vector left, vector right)
@@ -166,13 +174,12 @@ class HCHolidayPolicy
         }
         return null;
     }
-    // Event admission only. Active AI-site admission still needs a shared query
-    // from the optional HC AI bridge; its owner is outside this worker scope.
-    static bool HCConflict(HCHolidaySite site)
+    static bool HCConflict(HCHolidaySite site, HCHolidaySiteQuery query)
     {
         HCEventModule events = HCEventModule.Get();
         vector point = site.HCPosition();
-        return events && events.HCHolidayConflict(point);
+        if (events && events.HCHolidayConflict(point)) { return true; }
+        return query && query.HCActiveSiteNear(point, 150);
     }
 }
 // Only live event runs exclude a holiday site; idle anchors are harmless.

@@ -5,6 +5,7 @@ class HCHolidayModule : HCModule
 {
     protected ref HCSeasonDirectorConfig m_Config;
     protected ref HCHolidaySites m_Sites;
+    protected ref HCHolidaySiteQuery m_SiteQuery;
     protected ref HCHolidayGifts m_Gifts;
     protected ref HCHolidayStore m_Store;
     protected ref HCOperationalStatus m_Status = new HCOperationalStatus;
@@ -71,6 +72,7 @@ class HCHolidayModule : HCModule
     override void OnStart(HCSettings settings)
     {
         if (s_StopCleanup) { s_StopCleanup.HCDetachStopCleanup(); }
+        m_SiteQuery = new HCHolidaySiteQuery;
         m_Config = HCSeasonDirectorConfig.HCGet();
         string path = HCWorldProfile.MissionData("holiday/sites.json");
         m_Status.HCPublish("ready", "world_data_missing");
@@ -110,7 +112,7 @@ class HCHolidayModule : HCModule
         if (site.Blocked) { return false; }
         if (now < site.RetryAfter) { return false; }
         if (m_SpawnFailures >= 3 && now < m_FailureWindow) { return false; }
-        if (HCHolidayPolicy.HCConflict(site))
+        if (HCHolidayPolicy.HCConflict(site, m_SiteQuery))
         {
             site.RetryAfter = now + 600;
             HCNote("holiday_site_conflict");
@@ -141,7 +143,9 @@ class HCHolidayModule : HCModule
     {
         int boxIndex = m_BoxIndex;
         m_BoxIndex++;
-        float angle = boxIndex * 2.094395102;
+        int ringCount = m_Config.HolidayGiftsPerTree;
+        if (ringCount < 1) { ringCount = 1; }
+        float angle = boxIndex * 6.283185307 / ringCount;
         vector point = m_GiftPoint;
         point[0] = point[0] + 1.5 * Math.Cos(angle);
         point[2] = point[2] + 1.5 * Math.Sin(angle);

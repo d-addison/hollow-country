@@ -102,6 +102,42 @@
         11667
       ],
       "Source": "mission/hollow-country/leads/localities.json#svyatoy-roman-ski-resort"
+    },
+    {
+      "Id": "sleigh-santa-2",
+      "Position": [
+        12324.93,
+        0,
+        4544.31
+      ],
+      "Source": "official:cfgeventspawns.xml#StaticSantaCrash/2"
+    },
+    {
+      "Id": "sleigh-santa-9",
+      "Position": [
+        11311.6,
+        0,
+        13213.2
+      ],
+      "Source": "official:cfgeventspawns.xml#StaticSantaCrash/9"
+    },
+    {
+      "Id": "sleigh-santa-17",
+      "Position": [
+        1936.85,
+        0,
+        6768.97
+      ],
+      "Source": "official:cfgeventspawns.xml#StaticSantaCrash/17"
+    },
+    {
+      "Id": "sleigh-santa-19",
+      "Position": [
+        8976.05,
+        0,
+        7818.34
+      ],
+      "Source": "official:cfgeventspawns.xml#StaticSantaCrash/19"
     }
   ]
 }
