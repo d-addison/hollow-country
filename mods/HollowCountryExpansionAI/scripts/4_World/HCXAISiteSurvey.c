@@ -15,11 +15,13 @@ class HCXAISiteBindCursor
 modded class HCXAISiteState
 {
     ref HCXAISiteBindCursor HCBindStage;
+    int HCBindUndecided;
 }
 
 // HC site survey: implementation behind the director's virtual seams.
 class HCXAISiteSurvey : HCXAISiteStorage
 {
+    protected static ref map<string, bool> s_HCBindUndecidedLogged = new map<string, bool>;
     // Fixed reason vocabulary (at most 15 buckets), never raw geometry/identity
     // text. Native scripts-1.30.164289: EnString.c:240 IndexOf;
     // EnScript.c:853/867/887/897/902/917 map Count/Get/GetElement/GetKey/Set/Contains;
@@ -580,13 +582,15 @@ class HCXAISiteSurvey : HCXAISiteStorage
     override protected void Bind(HCXAISiteState state)
     {
         if (state.Bound || state.Failed) { state.HCBindStage = null; return; }
+        HCXAISite sourceSite = state.Site;
+        if (state.HCSourceSite) { sourceSite = state.HCSourceSite; }
         HCXAISiteBindCursor cursor = state.HCBindStage;
         if (cursor && !state.Transient)
         {
             // A policy reload must not finish geometry belonging to the old
             // site's index. Leave the survey cursor to acquire a fresh state.
             bool stale = cursor.Policy != m_Policy || cursor.SiteIndex < 0 || cursor.SiteIndex >= m_Policy.Sites.Count();
-            if (!stale) { stale = m_Policy.Sites[cursor.SiteIndex] != cursor.Site || cursor.Site != state.Site; }
+            if (!stale) { stale = m_Policy.Sites[cursor.SiteIndex] != cursor.Site || cursor.Site != sourceSite; }
             if (stale)
             {
                 state.HCBindStage = null;
@@ -602,16 +606,31 @@ class HCXAISiteSurvey : HCXAISiteStorage
         {
             cursor = new HCXAISiteBindCursor;
             cursor.Policy = m_Policy;
-            cursor.Site = state.Site;
+            cursor.Site = sourceSite;
             if (!state.Transient)
             {
-                cursor.SiteIndex = m_Policy.Sites.Find(state.Site);
+                cursor.SiteIndex = m_Policy.Sites.Find(sourceSite);
                 if (cursor.SiteIndex < 0)
                 {
                     if (m_Survey.Get(state.Site.Id) == state) { m_Survey.Remove(state.Site.Id); }
+                    // A valid stage may span many visits. Only attempts unable
+                    // to establish a stage are undecided; stale cleanup above
+                    // keeps its existing drop-and-reacquire handling.
+                    state.HCBindUndecided++;
+                    if (state.HCBindUndecided >= 2)
+                    {
+                        state.Failed = true;
+                        state.Reason = "bind_undecided";
+                        if (!s_HCBindUndecidedLogged.Contains(state.Site.Id))
+                        {
+                            s_HCBindUndecidedLogged.Set(state.Site.Id, true);
+                            Print("[HC Expansion AI] survey bind undecided key=" + state.Site.Id);
+                        }
+                    }
                     return;
                 }
             }
+            state.HCBindUndecided = 0;
             state.HCBindStage = cursor;
         }
         float tick = GetGame().GetTickTime();

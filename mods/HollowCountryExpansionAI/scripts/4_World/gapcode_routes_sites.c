@@ -22,6 +22,12 @@ class HCGapcodeRoutesPage
 // hashing, native FindPath qualification, actor caps, sight and materialisation
 // to HCXAISiteDirector. Source citations live in gapcode_routes_catalog.c and
 // the inherited HCXAISites.c. No actors/items/leases are created here.
+modded class HCXAISiteState
+{
+    // Retain policy identity while Site owns this state's road waypoints.
+    ref HCXAISite HCSourceSite;
+}
+
 class HCStartupRoutes : HCStartupOwner
 {
     HCXAISiteDirector Director;
@@ -100,7 +106,7 @@ modded class HCXAISiteDirector
     override protected void Bind(HCXAISiteState state)
     {
         if (!state || state.Bound || state.Failed) { return; }
-        if (m_GapcodeRoutes && state && !state.Transient && state.Site && state.LocalityId != "")
+        if (m_GapcodeRoutes && !state.HCSourceSite && !state.Transient && state.Site && state.LocalityId != "")
         {
             HCGapcodeRoutesRow route = m_GapcodeRoutes.HCFind(state.LocalityId);
             // Keep curated routes, checkpoints and holdouts intact. Only the
@@ -135,6 +141,7 @@ modded class HCXAISiteDirector
                     candidateSite.Reviewed = sourceSite.Reviewed;
                     array<vector> points = route.Points;
                     foreach (vector roadWaypoint : points) { candidateSite.Waypoints.Insert(roadWaypoint); }
+                    state.HCSourceSite = sourceSite;
                     state.Site = candidateSite;
                     HCModuleReadiness.HCUse("optional-expansion-human-ai", "regional_road_site_binding");
                 }
