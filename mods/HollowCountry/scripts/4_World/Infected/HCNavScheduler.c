@@ -93,6 +93,13 @@ class HCNavFilters
     protected static ref PGFilter s_Outdoor;
     protected static ref PGFilter s_Interior;
 
+    // Drop ownership at module stop; HCFor lazily rebuilds both profiles on reuse.
+    static void HCRelease()
+    {
+        s_Outdoor = null;
+        s_Interior = null;
+    }
+
     protected static void HCBuild()
     {
         if (s_Outdoor && s_Interior) { return; }

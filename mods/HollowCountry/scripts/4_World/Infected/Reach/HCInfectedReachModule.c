@@ -282,6 +282,8 @@ class HCInfectedReachModule : HCModule
         m_Running = false;
         m_States.Clear();
         m_Vehicles.Clear();
+        m_Filter = null;
+        m_RouteFilter = null;
         m_Live = 0;
         m_VaultActive = 0;
         if (s_Instance == this) { s_Instance = null; }
