@@ -668,6 +668,8 @@ modded class ChernarusPlusData
     override bool HCStartAtmosphere()
     {
         // v1 WeatherOnBeforeChange calls this before its own forecast writer.
+        // Detect here too, so no start order can write v1 limits before the probe.
+        HCWeatherBackend.HCDetect();
         if (HCWeatherBackend.HCOwnsSky()) { return false; }
         if (m_HCWeatherDaysActive) return true;
         return super.HCStartAtmosphere();

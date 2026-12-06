@@ -70,11 +70,14 @@ class HCWeatherBackend
             if (!HCValidId(entry.Id)) { return "id"; }
             if (ids.Contains(entry.Id)) { return "duplicate_id"; }
             ids.Insert(entry.Id, true);
-            if (!entry.CfgPatches) { return "patches"; }
-            if (entry.CfgPatches.Count() > 8) { return "patch_cap"; }
-            foreach (string patch : entry.CfgPatches)
+            // An empty JSON list may load as null; treat it as empty (never matches).
+            if (entry.CfgPatches)
             {
-                if (!HCValidPatch(patch)) { return "patch"; }
+                if (entry.CfgPatches.Count() > 8) { return "patch_cap"; }
+                foreach (string patch : entry.CfgPatches)
+                {
+                    if (!HCValidPatch(patch)) { return "patch"; }
+                }
             }
             if (!entry.Owns || entry.Owns.Count() < 1) { return "owns"; }
             foreach (string ownership : entry.Owns)
@@ -119,7 +122,7 @@ class HCWeatherBackend
         {
             foreach (HCWeatherBackendEntry entry : data.Entries)
             {
-                if (entry.CfgPatches.Count() == 0) { continue; }
+                if (!entry.CfgPatches || entry.CfgPatches.Count() == 0) { continue; }
                 bool matches = true;
                 foreach (string patch : entry.CfgPatches)
                 {
