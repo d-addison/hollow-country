@@ -52,6 +52,11 @@ class HCInteriorTemplatePlacement
     // every regional shelter shared slot 0's building and failed bounds).
     protected static ref map<int, ref HCInteriorResolvedBuilding> s_Bindings = new map<int, ref HCInteriorResolvedBuilding>;
 
+    // Read-only refusal summary; callers bound indices by HCRefusedCount.
+    static int HCRefusedCount() { return s_Refused.Count(); }
+    static string HCRefusedKey(int index) { return s_Refused.GetKey(index); }
+    static int HCRefusedValue(int index) { return s_Refused.GetElement(index); }
+
     static HCInteriorResolvedBuilding HCBinding(HCInteriorFurnishRow row)
     {
         string key = row.BuildingClass + "@" + HCInteriorTemplates.AsVector(row.Position).ToString();
