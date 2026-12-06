@@ -14,6 +14,8 @@ import json
 import math
 from pathlib import Path
 
+from tools.package.world import DEFAULT_WORLD, add_world_arg, require_plain_archive, world
+
 
 MISSION = Path('mission/hollow-country')
 # HCXAISiteRules.c:10; fail before authoring a catalog the runtime cannot load.
@@ -31,15 +33,60 @@ INDEX_PAGE_PINS = 12
 CATALOG_INDEX = 'travel/gapcov-roads/index.json'
 
 
-def page_paths(root):
-    localities = root / MISSION / 'ai/localities.json'
+def mission_path(name=DEFAULT_WORLD):
+    return MISSION / world(name)['data_root']
+
+
+def road_config(name=DEFAULT_WORLD):
+    """Optional world fields; legacy pins stay at their original paths and values."""
+    entry = world(name)
+    require_plain_archive(name)
+    legacy = name == DEFAULT_WORLD
+    source_pin = entry.get('roads_pin', 'travel/gapcode_routes_source-pages.json' if legacy else None)
+    header = entry.get('roads_header', (4, 14200, 15500) if legacy else None)
+    if not entry.get('roads') or not source_pin or not header:
+        raise ValueError('world_roads_missing=' + name)
+    return ('DayZExpansion/AI/Scripts/Data/Roads/' + entry['roads'],
+            mission_path(name) / source_pin, tuple(header))
+
+
+def check_world(document, name=DEFAULT_WORLD):
+    # Legacy documents lack identity fields; paths and road pins still isolate
+    # their inputs. Any identity that is present must agree, including aliases.
+    for key in ('WorldName', 'world'):
+        if key in document and document[key] != name:
+            raise ValueError('world_data_mismatch=' + name)
+
+
+def verify_road_pin(root, data, name=DEFAULT_WORLD):
+    path, pins_path, header = road_config(name)
+    if not (root / pins_path).is_file():
+        raise ValueError('world_roads_missing=' + name)
+    pins = json.loads((root / pins_path).read_bytes())
+    check_world(pins, name)
+    rows = [row for row in pins['Files'] if row['Path'] == path]
+    if len(rows) != 1:
+        raise ValueError('world_roads_missing=' + name)
+    row = rows[0]
+    chunk = pins['ChunkBytes']
+    if type(chunk) is not int or chunk <= 0:
+        raise ValueError('invalid source-page byte limits')
+    if (row['Bytes'] != len(data) or row['Sha256'] != hashlib.sha256(data).hexdigest()
+            or row['Pages'] != [hashlib.sha256(data[i:i + chunk]).hexdigest()
+                                for i in range(0, len(data), chunk)]):
+        raise ValueError('route source byte/page digest differs: ' + path)
+    return header
+
+
+def page_paths(root, world_name=DEFAULT_WORLD):
+    localities = root / mission_path(world_name) / 'ai/localities.json'
     count = len(json.loads(localities.read_bytes())['Localities']) if localities.is_file() else 0
     return tuple('travel/gapcov-roads/page-%03d.json' % index
                  for index in range((count + CATALOG_PAGE_ROWS - 1) // CATALOG_PAGE_ROWS))
 
 
-def index_page_paths(root):
-    count = len(page_paths(root))
+def index_page_paths(root, world_name=DEFAULT_WORLD):
+    count = len(page_paths(root, world_name))
     return tuple('travel/gapcov-roads/index-%03d.json' % index
                  for index in range((count + INDEX_PAGE_PINS - 1) // INDEX_PAGE_PINS))
 
@@ -49,7 +96,7 @@ OUTPUTS = tuple(str(MISSION / name) for name in (
     'infected/route-surveys.json', CATALOG_INDEX,
     *page_paths(Path(__file__).resolve().parents[2]),
     *index_page_paths(Path(__file__).resolve().parents[2])))
-ROAD_VIRTUAL_PATH = 'DayZExpansion/AI/Scripts/Data/Roads/ChernarusPlus.roads'
+ROAD_VIRTUAL_PATH = road_config()[0]
 
 
 def pin(path):
@@ -60,8 +107,9 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def load_roads(path, limits):
+def load_roads(path, limits, world_name=DEFAULT_WORLD):
     """Strict bounded reader matching the existing runtime provider's v4 header."""
+    header = road_config(world_name)[2]
     with path.open(encoding='utf-8') as stream:
         def line():
             value = stream.readline(98)
@@ -70,8 +118,8 @@ def load_roads(path, limits):
             return value.strip()
 
         version, width, height, count = (int(line()) for _ in range(4))
-        if (version, width, height) != (4, limits['RoadMapWidth'], limits['RoadMapHeight']):
-            raise ValueError('road header does not match caravan configuration')
+        if (version, width, height) != header:
+            raise ValueError('road header does not match caravan configuration world=' + world_name)
         if not 1 <= count <= limits['MaxRoadNodes']:
             raise ValueError('road node count exceeds configured cap')
         positions, links = [], []
@@ -169,8 +217,16 @@ def locality_anchor(locality, sites):
     return None
 
 
-def build(root, roads):
-    mission = root / MISSION
+def build(root, roads, world_name=DEFAULT_WORLD):
+    road_path, _, _ = road_config(world_name)
+    if not roads.is_file():
+        raise ValueError('world_roads_missing=' + world_name)
+    with roads.open('rb') as stream:
+        data = stream.read(4 * 1024 * 1024 + 1)
+    if not 0 < len(data) <= 4 * 1024 * 1024:
+        raise ValueError('road source exceeds byte cap or is empty')
+    verify_road_pin(root, data, world_name)
+    mission = root / mission_path(world_name)
     caravan_path = mission / 'ai/caravans.json'
     picker_path = mission / 'ai/picker-routes.json'
     infected_path = mission / 'infected/route-surveys.json'
@@ -179,8 +235,12 @@ def build(root, roads):
     caravan = json.loads(caravan_path.read_text())
     picker = json.loads(picker_path.read_text())
     infected = json.loads(infected_path.read_text())
-    localities = json.loads(locality_path.read_text())['Localities']
-    sites = {row['Id']: row for row in json.loads(sites_path.read_text())['Sites']}
+    locality_doc = json.loads(locality_path.read_text())
+    site_doc = json.loads(sites_path.read_text())
+    for document in (caravan, picker, infected, locality_doc, site_doc):
+        check_world(document, world_name)
+    localities = locality_doc['Localities']
+    sites = {row['Id']: row for row in site_doc['Sites']}
     ids = [row['Id'] for row in localities]
     if not 1 <= len(ids) <= MAX_CATALOG_ROWS or len(set(ids)) != len(ids):
         raise ValueError('duplicate locality ID or catalog row cap exceeded')
@@ -192,7 +252,7 @@ def build(root, roads):
         'search_nodes': caravan['MaxRouteNodes'],
         'page_size': picker['MaxRoutes'],
     }
-    positions, links = load_roads(roads, caravan)
+    positions, links = load_roads(roads, caravan, world_name)
     membership, inventory = components(links)
     proposals = []
     for locality in localities:
@@ -230,7 +290,7 @@ def build(root, roads):
     return {
         'schema': 1, 'kind': 'gapcov-road-proposals', 'runtime_acceptance': 'PENDING',
         'enabled_by_default': True, 'operator_opt_out': 'EnableEncounters=false (pickers/caravans), EnableTravel=false (travel), Enabled=false (infected route document), EnableMigration=false (variety)',
-        'sources': {'road_virtual_path': ROAD_VIRTUAL_PATH, 'road_sha256': pin(roads),
+        'sources': {'road_virtual_path': road_path, 'road_sha256': pin(roads),
                     'localities_sha256': pin(locality_path), 'sites_sha256': pin(sites_path)},
         'limits': limits,
         'limit_sources': {'waypoints': 'picker.MaxWaypoints (same existing 2..8 node contract as infected)',
@@ -323,10 +383,10 @@ def receipt_contract():
     }
 
 
-def catalog_outputs(root, catalog):
+def catalog_outputs(root, catalog, world_name=DEFAULT_WORLD):
     """Return complete derived documents without mutating authored inputs."""
     outputs = {}
-    mission = root / MISSION
+    mission = root / mission_path(world_name)
     path = mission / 'travel/route-surveys.json'
     travel = json.loads(path.read_text())
     header = {key: catalog[key] for key in
@@ -337,21 +397,21 @@ def catalog_outputs(root, catalog):
     if any(len(json.dumps(row, separators=(',', ':'), allow_nan=False).encode()) > CATALOG_ROW_BYTES
            for row in catalog['routes']):
         raise ValueError('catalog row exceeds packing bound; revise row paging')
-    for index, relative in enumerate(page_paths(root)):
+    for index, relative in enumerate(page_paths(root, world_name)):
         rows = catalog['routes'][index * CATALOG_PAGE_ROWS:(index + 1) * CATALOG_PAGE_ROWS]
         page = {'schema': 1, 'kind': 'gapcov-road-page', 'routes': rows}
         page['identity_sha256'] = digest(page)
         data = (json.dumps(page, separators=(',', ':'), allow_nan=False) + '\n').encode()
         if not rows or len(data) > CATALOG_PAGE_BYTES:
             raise ValueError('catalog page outside row/byte bounds')
-        outputs[str(MISSION / relative)] = data
-        header['pages'].append({'Path': '$mission:hollow-country/' + relative,
+        outputs[str(mission_path(world_name) / relative)] = data
+        header['pages'].append({'Path': '$mission:hollow-country/' + world(world_name)['data_root'] + relative,
                                 'Bytes': len(data), 'Sha256': hashlib.sha256(data).hexdigest(),
                                 'IdentitySha256': page['identity_sha256'],
                                 'Rows': len(rows)})
     pins = header.pop('pages')
     header['index_pages'] = []
-    for number, relative in enumerate(index_page_paths(root)):
+    for number, relative in enumerate(index_page_paths(root, world_name)):
         start = number * INDEX_PAGE_PINS
         page = {'schema': 1, 'kind': 'gapcov-road-index-page', 'page_start': start,
                 'pages': pins[start:start + INDEX_PAGE_PINS]}
@@ -359,15 +419,15 @@ def catalog_outputs(root, catalog):
         data = (json.dumps(page, separators=(',', ':'), allow_nan=False) + '\n').encode()
         if not page['pages'] or len(data) > CATALOG_INDEX_BYTES:
             raise ValueError('catalog index page outside pin/byte bounds')
-        outputs[str(MISSION / relative)] = data
-        header['index_pages'].append({'Path': '$mission:hollow-country/' + relative,
+        outputs[str(mission_path(world_name) / relative)] = data
+        header['index_pages'].append({'Path': '$mission:hollow-country/' + world(world_name)['data_root'] + relative,
                                       'Bytes': len(data), 'Sha256': hashlib.sha256(data).hexdigest(),
                                       'IdentitySha256': page['identity_sha256']})
     header['identity_sha256'] = digest(header)
     header_data = (json.dumps(header, separators=(',', ':'), allow_nan=False) + '\n').encode()
     if len(header_data) > CATALOG_INDEX_BYTES:
         raise ValueError('catalog header outside byte bounds')
-    outputs[str(MISSION / CATALOG_INDEX)] = header_data
+    outputs[str(mission_path(world_name) / CATALOG_INDEX)] = header_data
     travel['gapcov_routes'] = {'catalog': CATALOG_INDEX, 'locality_candidates': header['row_count']}
     travel['gapcov_survey_receipt_contract'] = receipt_contract()
     outputs[str(path.relative_to(root))] = (json.dumps(travel, indent=2) + '\n').encode()
@@ -390,23 +450,24 @@ def catalog_outputs(root, catalog):
     return outputs
 
 
-def write_catalog(root, catalog):
-    for name, data in catalog_outputs(root, catalog).items():
+def write_catalog(root, catalog, world_name=DEFAULT_WORLD):
+    for name, data in catalog_outputs(root, catalog, world_name).items():
         target = root / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path('.'))
     parser.add_argument('--roads', type=Path, required=True, help='read-only installed Expansion v4 road source')
     parser.add_argument('--write', action='store_true', help='write derived metadata to the four owned mission manifests')
-    args = parser.parse_args()
+    add_world_arg(parser)
+    args = parser.parse_args(argv)
     try:
-        catalog = build(args.root, args.roads)
+        catalog = build(args.root, args.roads, args.world)
         if args.write:
-            write_catalog(args.root, catalog)
+            write_catalog(args.root, catalog, args.world)
             print('gapcov routes authored=%d connected=%d components=%d runtime=PENDING' % (
                 len(catalog['routes']), sum(row['connected_both_directions'] for row in catalog['routes']),
                 len(catalog['graph']['components'])))

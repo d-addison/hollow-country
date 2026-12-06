@@ -1,4 +1,6 @@
 """Synthetic offline generator tests; no engine or translated Enforce execution."""
+import contextlib
+import io
 import copy
 import hashlib
 import json
@@ -19,7 +21,7 @@ class RoutePrecomputeTests(unittest.TestCase):
         self.mission = self.root / 'mission/hollow-country'
         self.nodes = [((1.25, 0, 2), 7, [1, 1]), ((3, 4, 5), 0, []),
                       ((6, 7, 8), -1, [0])]
-        self.limits = dict(RoadMapWidth=100, RoadMapHeight=200,
+        self.limits = dict(RoadMapWidth=14200, RoadMapHeight=15500,
                            MaxRoadNodes=len(self.nodes), MaxRoadDegree=3)
         self.roads = self.root / 'input.roads'
         self.roads.write_bytes(self.road_data())
@@ -48,6 +50,38 @@ class RoutePrecomputeTests(unittest.TestCase):
 
     def plan(self):
         return routes.plan(self.root, roads=self.roads)
+
+    def test_explicit_legacy_is_byte_identical(self):
+        self.assertEqual(self.plan(), routes.plan(self.root, roads=self.roads,
+                                                  world_name='chernarusplus'))
+
+    def test_explicit_legacy_keeps_cli_receipts(self):
+        receipts = []
+        for extra in ([], ['--world', 'chernarusplus']):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(routes.main(['--root', str(self.root), '--roads', str(self.roads)] + extra), 0)
+            receipts.append(output.getvalue())
+        self.assertEqual(receipts[0], receipts[1])
+
+    def test_encrypted_world_refuses_before_source_read(self):
+        with self.assertRaisesRegex(ValueError, 'world_archive_encrypted'):
+            routes.write(self.root, roads=self.root / 'missing', world_name='sakhal')
+        self.assertFalse((self.root / routes.OUTPUTS[0]).exists())
+
+    def test_missing_world_roads_refuses_without_output(self):
+        before = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        with self.assertRaisesRegex(ValueError, 'world_roads_missing=enoch'):
+            routes.write(self.root, roads=self.roads, world_name='enoch')
+        with self.assertRaisesRegex(ValueError, 'world_roads_missing=enoch'):
+            routes.gapcov_routes.build(self.root, self.roads, 'enoch')
+        self.assertEqual(before, {p.relative_to(self.root): p.read_bytes()
+                                 for p in self.root.rglob('*') if p.is_file()})
+
+    def test_pinned_header_cannot_be_overridden_by_caravan_settings(self):
+        self.limits.update(RoadMapWidth=100, RoadMapHeight=200)
+        with self.assertRaisesRegex(ValueError, 'world=chernarusplus'):
+            routes.compact_graph(self.road_data(), self.limits)
 
     def test_flat_arrays_preserve_ids_flags_directed_links_duplicates_and_isolated_nodes(self):
         graph = json.loads(self.plan()[routes.OUTPUTS[1]])

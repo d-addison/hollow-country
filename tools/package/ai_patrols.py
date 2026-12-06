@@ -29,6 +29,8 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.validate import dayz_build
+from tools.package.world import DEFAULT_WORLD, add_world_arg, world
+from tools.audit.gapcov_routes import road_config, check_world, mission_path
 
 MAX_BYTES = 65536
 TOKEN = re.compile(r'[A-Za-z0-9_-]{1,48}\Z')
@@ -361,10 +363,16 @@ def holdout_site(spec, rows, floors):
     return site
 
 
-def generate_sites(pos_text, proto_text, spec=None):
-    spec = SITE_SPEC if spec is None else spec
+def generate_sites(pos_text, proto_text, spec=None, world_name=DEFAULT_WORLD):
+    road_config(world_name)
+    entry = world(world_name)
+    if spec is None:
+        spec = entry.get('ai_site_spec', SITE_SPEC if world_name == DEFAULT_WORLD else None)
+    need(spec is not None, 'world_data_missing=' + world_name)
     rows, floors = stock_positions(pos_text), stock_floors(proto_text)
-    policy = dict(POLICY_DEFAULTS)
+    need(all(0 <= p[0] <= entry['size'] and 0 <= p[2] <= entry['size'] for _, p in rows),
+         'world_position_bounds=' + world_name)
+    policy = dict(POLICY_DEFAULTS, WorldName=world_name)
     validate_policy(policy)
     sites = [patrol_site(s, rows) for s in spec.get('patrols', [])]
     sites += [scavenger_site(s, rows, policy['MaxLegLength']) for s in spec.get('scavengers', [])]
@@ -383,16 +391,30 @@ def read_text(path):
 
 def main_sites(argv):
     parser = argparse.ArgumentParser(description='generate HC sites from stock map data (read-only)')
-    parser.add_argument('--mapgrouppos', required=True, type=Path)
-    parser.add_argument('--mapgroupproto', required=True, type=Path)
-    parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--source', type=Path, help='stock mission directory (defaults to world mission)')
+    parser.add_argument('--mapgrouppos', type=Path)
+    parser.add_argument('--mapgroupproto', type=Path)
+    parser.add_argument('--out', type=Path)
+    add_world_arg(parser)
     args = parser.parse_args(argv)
     try:
-        policy = generate_sites(read_text(args.mapgrouppos), read_text(args.mapgroupproto))
+        road_config(args.world)
+        source = args.source or Path('mpmissions') / world(args.world)['mission']
+        if source.name.startswith('dayzOffline.'):
+            need(source.name == world(args.world)['mission'], 'world_data_mismatch=' + args.world)
+        pos = args.mapgrouppos or source / 'mapgrouppos.xml'
+        proto = args.mapgroupproto or source / 'mapgroupproto.xml'
+        for path in (pos, proto):
+            if path.parent.name.startswith('dayzOffline.'):
+                need(path.parent.name == world(args.world)['mission'],
+                     'world_data_mismatch=' + args.world)
+        policy = generate_sites(read_text(pos), read_text(proto), world_name=args.world)
     except (OSError, ValueError, UnicodeError) as exc:
         print(json.dumps({'generated': False, 'reason': str(exc)}))
         return 2
-    args.out.write_text(json.dumps(policy, indent=2) + '\n')
+    out = args.out or mission_path(args.world) / 'ai/sites.json'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(policy, indent=2) + '\n')
     print(json.dumps({'generated': True, 'sites': [s['Id'] for s in policy['Sites']]}))
     return 0
 
@@ -406,9 +428,14 @@ def main(argv=None):
     parser.add_argument('--patrols', required=True, type=Path)
     parser.add_argument('--sites', required=True, type=Path,
                         help='event JSON object with Sites [{Id, Position, Reviewed, ...}]')
+    add_world_arg(parser)
     args = parser.parse_args(argv)
     try:
-        result = validate(read_json(args.patrols), read_json(args.sites))
+        road_config(args.world)
+        patrols, sites = read_json(args.patrols), read_json(args.sites)
+        check_world(patrols, args.world)
+        check_world(sites, args.world)
+        result = validate(patrols, sites)
     except (OSError, ValueError, TypeError, OverflowError) as exc:
         print(json.dumps({'valid': False, 'qualified': False, 'reason': str(exc)}))
         return 2

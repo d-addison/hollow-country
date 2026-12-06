@@ -15,11 +15,12 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from tools.audit import gapcov_routes
+from tools.package.world import DEFAULT_WORLD, add_world_arg, world
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKSHOP = Path('/mnt/g/SteamLibrary/steamapps/workshop/content/221100')
 PINS = 'mission/hollow-country/travel/gapcode_routes_source-pages.json'
-ROAD_PATH = 'DayZExpansion/AI/Scripts/Data/Roads/ChernarusPlus.roads'
+ROAD_PATH = gapcov_routes.road_config()[0]
 OUTPUTS = ('mission/hollow-country/travel/routes-manifest.json',
            'mission/hollow-country/ai/road-graph.compact.json', *gapcov_routes.OUTPUTS)
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
@@ -56,8 +57,9 @@ def encode(document):
     return (json.dumps(document, separators=(',', ':'), allow_nan=False) + '\n').encode()
 
 
-def road_bytes(root=ROOT, workshop=WORKSHOP, roads=None):
+def road_bytes(root=ROOT, workshop=WORKSHOP, roads=None, world_name=DEFAULT_WORLD):
     """Read only the installed member; never extract or copy dependency code."""
+    road_path, _, _ = gapcov_routes.road_config(world_name)
     if roads is not None:
         with Path(roads).open('rb') as stream:
             data = stream.read(MAX_SOURCE_BYTES + 1)
@@ -72,7 +74,7 @@ def road_bytes(root=ROOT, workshop=WORKSHOP, roads=None):
             raise FileNotFoundError('installed Expansion AI road source unavailable')
         index = pbo_config.read_pbo_index(source)
         prefix = index['prefix'].replace('\\', '/').strip('/')
-        member = ROAD_PATH[len(prefix) + 1:] if ROAD_PATH.lower().startswith(prefix.lower() + '/') else ''
+        member = road_path[len(prefix) + 1:] if road_path.lower().startswith(prefix.lower() + '/') else ''
         data = pbo_config.read_member(source, index, member, max_bytes=MAX_SOURCE_BYTES)
         if data is None:
             raise ValueError('installed Expansion AI road member missing')
@@ -81,7 +83,8 @@ def road_bytes(root=ROOT, workshop=WORKSHOP, roads=None):
     return data
 
 
-def compact_graph(data, limits):
+def compact_graph(data, limits, world_name=DEFAULT_WORLD):
+    road_path, _, header = gapcov_routes.road_config(world_name)
     stream = io.StringIO(data.decode('utf-8'))
 
     def line():
@@ -91,8 +94,8 @@ def compact_graph(data, limits):
         return value.strip()
 
     version, width, height, count = (int(line()) for _ in range(4))
-    if (version, width, height) != (4, limits['RoadMapWidth'], limits['RoadMapHeight']):
-        raise ValueError('road header does not match caravan configuration')
+    if (version, width, height) != header:
+        raise ValueError('road header does not match caravan configuration world=' + world_name)
     if not 1 <= count <= limits['MaxRoadNodes']:
         raise ValueError('road node count exceeds configured cap')
     positions, flags, offsets, edges = [], [], [0], []
@@ -115,46 +118,52 @@ def compact_graph(data, limits):
         offsets.append(len(edges))
     if stream.read().strip():
         raise ValueError('unexpected trailing road data')
-    return {'SchemaVersion': 1, 'SourcePath': ROAD_PATH, 'SourceSha256': sha(data),
+    return {'SchemaVersion': 1, 'SourcePath': road_path, 'SourceSha256': sha(data),
             'RoadVersion': version, 'Width': width, 'Height': height,
             'NodeCount': count, 'EdgeCount': len(edges), 'Positions': positions,
             'Flags': flags, 'Offsets': offsets, 'Edges': edges, 'Runtime': 'PENDING'}
 
 
-def plan(root=ROOT, *, workshop=WORKSHOP, roads=None):
+def plan(root=ROOT, *, workshop=WORKSHOP, roads=None, world_name=DEFAULT_WORLD):
     """Verify pinned dependency bytes; compute fresh mission-source page identities."""
-    pins_data = (root / PINS).read_bytes()
+    road_path, pins_path, _ = gapcov_routes.road_config(world_name)
+    mission = gapcov_routes.mission_path(world_name)
+    virtual = '$mission:hollow-country/' + world(world_name)['data_root']
+    if not (root / pins_path).is_file():
+        raise ValueError('world_roads_missing=' + world_name)
+    pins_data = (root / pins_path).read_bytes()
     pins = json.loads(pins_data)
     if pins['SchemaVersion'] != 1:
         raise ValueError('unsupported source-page schema')
+    gapcov_routes.check_world(pins, world_name)
     chunk, cap = pins['ChunkBytes'], pins['MaxSourceBytes']
     if type(chunk) is not int or type(cap) is not int or not 0 < chunk <= cap <= MAX_SOURCE_BYTES:
         raise ValueError('invalid source-page byte limits')
-    road = road_bytes(root, workshop, roads)
+    road = road_bytes(root, workshop, roads, world_name)
     # Regenerate candidates before pinning their complete document bytes. Minimal
     # graph-only callers need no locality catalog; shipped missions always have it.
     derived = {}
-    if (root / gapcov_routes.OUTPUTS[0]).is_file():
+    if (root / mission / 'travel/route-surveys.json').is_file():
         with tempfile.TemporaryDirectory(prefix='hc-gapcov-roads-') as temporary:
             road_file = Path(temporary) / 'installed.roads'
             road_file.write_bytes(road)
-            derived = gapcov_routes.catalog_outputs(root, gapcov_routes.build(root, road_file))
+            derived = gapcov_routes.catalog_outputs(root, gapcov_routes.build(root, road_file, world_name), world_name)
     files, seen, page_start = [], set(), 0
     for row in pins['Files']:
         path = row['Path']
         if path in seen:
             raise ValueError('duplicate route source')
         seen.add(path)
-        if path == ROAD_PATH:
+        if path == road_path:
             data = road
         else:
-            prefix = '$mission:hollow-country/'
+            prefix = virtual
             rel = path.removeprefix(prefix)
             parts = PurePosixPath(rel)
             if not path.startswith(prefix) or parts.is_absolute() or '..' in parts.parts or '\\' in rel:
                 raise ValueError('unsupported route source path')
-            target = root / 'mission/hollow-country' / parts
-            if not target.resolve().is_relative_to((root / 'mission/hollow-country').resolve()):
+            target = root / mission / parts
+            if not target.resolve().is_relative_to((root / mission).resolve()):
                 raise ValueError('route source escapes mission')
             if target.relative_to(root).as_posix() in derived:
                 data = derived[target.relative_to(root).as_posix()]
@@ -163,24 +172,27 @@ def plan(root=ROOT, *, workshop=WORKSHOP, roads=None):
                     data = stream.read(cap + 1)
         if not 0 < len(data) <= cap:
             raise ValueError('route source outside byte cap')
+        if path != road_path and path.endswith('.json'):
+            gapcov_routes.check_world(json.loads(data), world_name)
         pages = [sha(data[i:i + chunk]) for i in range(0, len(data), chunk)]
-        if path == ROAD_PATH and (row['Bytes'] != len(data) or row['Sha256'] != sha(data) or row['Pages'] != pages):
+        if path == road_path and (row['Bytes'] != len(data) or row['Sha256'] != sha(data) or row['Pages'] != pages):
             raise ValueError('route source byte/page digest differs: ' + path)
         files.append({'Path': path, 'Bytes': len(data), 'Sha256': sha(data),
                       'PageStart': page_start, 'PageCount': len(pages), 'Pages': pages})
         page_start += len(pages)
-    if ROAD_PATH not in seen:
+    if road_path not in seen:
         raise ValueError('road source pin missing')
-    limits = json.loads((root / 'mission/hollow-country/ai/caravans.json').read_bytes())
-    graph = encode(compact_graph(road, limits))
+    limits = json.loads((root / mission / 'ai/caravans.json').read_bytes())
+    gapcov_routes.check_world(limits, world_name)
+    graph = encode(compact_graph(road, limits, world_name))
     manifest = {'SchemaVersion': 1, 'SourcePagesSha256': sha(pins_data),
                 'ChunkBytes': chunk, 'SourceCount': len(files), 'PageCount': page_start,
-                'Files': files, 'RoadGraphPath': '$mission:hollow-country/ai/road-graph.compact.json',
+                'Files': files, 'RoadGraphPath': virtual + 'ai/road-graph.compact.json',
                 'RoadGraphSha256': sha(graph), 'Runtime': 'PENDING'}
     if derived:
-        index_path = str(gapcov_routes.MISSION / gapcov_routes.CATALOG_INDEX)
+        index_path = str(mission / gapcov_routes.CATALOG_INDEX)
         header = json.loads(derived[index_path])
-        manifest['CatalogPath'] = '$mission:hollow-country/' + gapcov_routes.CATALOG_INDEX
+        manifest['CatalogPath'] = virtual + gapcov_routes.CATALOG_INDEX
         manifest['CatalogIdentitySha256'] = header['identity_sha256']
         manifest['CatalogSha256'] = sha(derived[index_path])
         manifest['CatalogPages'] = [pin for identity in header['index_pages']
@@ -203,7 +215,7 @@ def plan(root=ROOT, *, workshop=WORKSHOP, roads=None):
     manifest['HashPages'] = []
     paged = {}
     for index, document in enumerate(documents):
-        name = 'mission/hollow-country/travel/routes-manifest-%03d.json' % index
+        name = str(mission / ('travel/routes-manifest-%03d.json' % index))
         data = encode(document)
         if len(data) > MANIFEST_PAGE_BYTES:
             raise ValueError('manifest hash page exceeds byte cap')
@@ -213,7 +225,8 @@ def plan(root=ROOT, *, workshop=WORKSHOP, roads=None):
     header_data = encode(manifest)
     if len(header_data) > MANIFEST_ROOT_BYTES:
         raise ValueError('manifest header exceeds byte cap')
-    return {OUTPUTS[0]: header_data, OUTPUTS[1]: graph, **derived, **paged}
+    return {str(mission / 'travel/routes-manifest.json'): header_data,
+            str(mission / 'ai/road-graph.compact.json'): graph, **derived, **paged}
 
 
 def check(root=ROOT, **kwargs):
@@ -238,9 +251,10 @@ def main(argv=None):
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--workshop', type=Path, default=WORKSHOP)
     parser.add_argument('--roads', type=Path, help='installed uncompressed v4 road file override')
+    add_world_arg(parser)
     args = parser.parse_args(argv)
     try:
-        options = dict(workshop=args.workshop, roads=args.roads)
+        options = dict(workshop=args.workshop, roads=args.roads, world_name=args.world)
         if args.write:
             outputs = write(args.root, **options)
         elif args.check:
@@ -252,8 +266,8 @@ def main(argv=None):
             outputs = plan(args.root, **options)
         for name, data in outputs.items():
             print(f'{name} bytes={len(data)} sha256={sha(data)}')
-    except (OSError, ValueError, KeyError, TypeError, StopIteration):
-        print('FAIL ai_route_precompute source validation or generation refused')
+    except (OSError, ValueError, KeyError, TypeError, StopIteration) as exc:
+        print('FAIL ai_route_precompute source validation or generation refused: ' + str(exc))
         return 1
     return 0
 

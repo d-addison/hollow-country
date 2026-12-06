@@ -71,6 +71,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from tools.package.world import DEFAULT_WORLD, add_world_arg, world
+from tools.audit.gapcov_routes import road_config, check_world, mission_path
+
 ROOT = Path(__file__).resolve().parents[2]
 SURVEY_DIR = 'config/sites/survey'
 ROAD_GRAPH = 'mission/hollow-country/ai/road-graph.compact.json'
@@ -99,6 +102,10 @@ class SurveyError(Exception):
     pass
 
 
+def survey_path(name=DEFAULT_WORLD):
+    return Path(SURVEY_DIR) if name == DEFAULT_WORLD else Path('config/sites') / world(name)['data_root'] / 'survey'
+
+
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True)
 
@@ -113,8 +120,18 @@ def r1(value):
 
 # ---------------------------------------------------------------- road graph
 
-def load_graph(repo):
-    d = json.loads((Path(repo) / ROAD_GRAPH).read_bytes())
+def load_graph(repo, world_name=DEFAULT_WORLD):
+    road_path, pins_path, header = road_config(world_name)
+    d = json.loads((Path(repo) / mission_path(world_name) / 'ai/road-graph.compact.json').read_bytes())
+    check_world(d, world_name)
+    pins = json.loads((Path(repo) / pins_path).read_bytes())
+    check_world(pins, world_name)
+    matching = [row for row in pins['Files'] if row['Path'] == road_path]
+    if len(matching) != 1 or d.get('SourceSha256') != matching[0]['Sha256']:
+        raise SurveyError('route source byte/page digest differs world=' + world_name)
+    if (d.get('SourcePath') != road_path
+            or (d.get('RoadVersion'), d.get('Width'), d.get('Height')) != header):
+        raise SurveyError('road header or source differs world=' + world_name)
     pos, off, edges = d['Positions'], d['Offsets'], d['Edges']
     count = d['NodeCount']
     nodes = [(pos[3 * i], pos[3 * i + 2]) for i in range(count)]
@@ -172,8 +189,8 @@ def thin_nodes(nodes, spacing):
     return kept
 
 
-def road_samples(repo, spacing):
-    nodes, nbrs = load_graph(repo)
+def road_samples(repo, spacing, world_name=DEFAULT_WORLD):
+    nodes, nbrs = load_graph(repo, world_name)
     return [(r1(nodes[i][0]), r1(nodes[i][1]), axis_yaw(nodes, nbrs, i)) for i in thin_nodes(nodes, spacing)]
 
 
@@ -194,9 +211,9 @@ def read_extras(path):
     return out
 
 
-def build_candidates(repo, max_candidates, min_spacing, straight_spacing, extras=()):
+def build_candidates(repo, max_candidates, min_spacing, straight_spacing, extras=(), world_name=DEFAULT_WORLD):
     """Rows [x, z, kind_index, yaw(, tag)]; extras first, then dead ends, junctions, straights under quotas."""
-    nodes, nbrs = load_graph(repo)
+    nodes, nbrs = load_graph(repo, world_name)
     spacer = Spacer(min_spacing)
     rows = []
     for x, z, tag in extras:
@@ -255,11 +272,13 @@ def dump_file(path, doc):
 
 
 def cmd_candidates(repo, args):
+    name = getattr(args, 'world', DEFAULT_WORLD)
+    road_config(name)
     extras = read_extras(args.extra) if args.extra else []
-    rows = build_candidates(repo, args.max_candidates, args.min_spacing, args.straight_spacing, extras)
-    out = Path(repo) / SURVEY_DIR
+    rows = build_candidates(repo, args.max_candidates, args.min_spacing, args.straight_spacing, extras, name)
+    out = Path(repo) / survey_path(name)
     doc = {'schema': SCHEMA, 'kinds': list(KINDS), 'road_spacing_m': args.road_spacing,
-           'source': ROAD_GRAPH, 'rows': rows}
+           'source': str(mission_path(name) / 'ai/road-graph.compact.json'), 'rows': rows}
     size = len(dump_file(out / 'candidates.json', doc))
     dump_file(out / 'format.json', format_doc())
     print('candidates=%d bytes=%d' % (len(rows), size))
@@ -295,12 +314,14 @@ def read_calibrate(path):
 
 
 def build_input(repo, pieces=None, calibrate=None, calibrate_at=None, calibrate_spacing=30.0, survey=True,
-                hold_seconds=None, slice_ms=None, units_per_tick=None):
-    survey_dir = Path(repo) / SURVEY_DIR
+                hold_seconds=None, slice_ms=None, units_per_tick=None, world_name=DEFAULT_WORLD):
+    road_config(world_name)
+    survey_dir = Path(repo) / survey_path(world_name)
     doc = json.loads((survey_dir / 'candidates.json').read_text())
+    check_world(doc, world_name)
     roads, centres = [], []
     if survey:
-        for x, z, yaw in road_samples(repo, doc['road_spacing_m']):
+        for x, z, yaw in road_samples(repo, doc['road_spacing_m'], world_name):
             roads.extend([x, z, float(yaw)])
         for row in doc['rows']:
             centres.extend([float(row[0]), float(row[1])])
@@ -330,7 +351,8 @@ def cmd_write_input(repo, args):
         at = (float(parts[0]), float(parts[1]))
     doc = build_input(repo, read_pieces(args.pieces) if args.pieces else None,
                       read_calibrate(args.calibrate_file) if args.calibrate_file else None, at,
-                      args.calibrate_spacing, not args.no_survey, args.hold_seconds, args.slice_ms, args.units_per_tick)
+                      args.calibrate_spacing, not args.no_survey, args.hold_seconds, args.slice_ms,
+                      args.units_per_tick, getattr(args, 'world', DEFAULT_WORLD))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, sort_keys=True, separators=(',', ':')) + '\n', encoding='ascii', newline='\n')
@@ -399,12 +421,15 @@ def contract_doc(**body):
     return doc
 
 
-def import_result(repo, input_path, result_path):
+def import_result(repo, input_path, result_path, world_name=DEFAULT_WORLD):
     """Convert a raw probe result into the contract of tools/validate/site_rules.py (input 5):
     roads.json {road_samples}, cells.json {cells}, pieces.json {pieces}, all kind hollow-country-site-survey.
     Raw facts the contract cannot carry (collision bitmaps, grid heights, road height, side surfaces, sea vs pond) stay
     in the probe result file and are not committed."""
+    road_config(world_name)
     inp, res = load_json(input_path), load_json(result_path)
+    check_world(inp, world_name)
+    check_world(res, world_name)
     if inp.get('kind') != INPUT_KIND or res.get('kind') != RESULT_KIND or res.get('schema') != SCHEMA:
         raise SurveyError('input or result kind/schema mismatch')
     if res.get('input_id') != inp.get('input_id') or not res.get('done'):
@@ -416,7 +441,7 @@ def import_result(repo, input_path, result_path):
     gn, cn = grid_n(inp), cell_n(inp)
     if params.get('grid_n') != gn or params.get('cell_n') != cn:
         raise SurveyError('probe grid does not match input parameters')
-    survey_dir = Path(repo) / SURVEY_DIR
+    survey_dir = Path(repo) / survey_path(world_name)
     manifest_path = survey_dir / 'manifest.json'
     manifest = load_json(manifest_path) if manifest_path.exists() else {'schema': SCHEMA, 'parts': {}}
     outputs = {}
@@ -491,9 +516,9 @@ def import_result(repo, input_path, result_path):
 
 # ---------------------------------------------------------------- committed data
 
-def load_survey(repo=ROOT):
+def load_survey(repo=ROOT, world_name=DEFAULT_WORLD):
     """Committed survey as site_rules reads it: {'candidates', 'roads', 'cells', 'pieces', 'manifest'} (missing = None)."""
-    base = Path(repo) / SURVEY_DIR
+    base = Path(repo) / survey_path(world_name)
     out = {}
     for name in ('candidates', 'roads', 'cells', 'pieces', 'manifest'):
         path = base / (name + '.json')
@@ -502,7 +527,9 @@ def load_survey(repo=ROOT):
 
 
 def cmd_check(repo, _args):
-    base = Path(repo) / SURVEY_DIR
+    world_name = getattr(_args, 'world', DEFAULT_WORLD)
+    road_config(world_name)
+    base = Path(repo) / survey_path(world_name)
     faults, total = [], 0
     for path in sorted(base.glob('*.json')):
         total += path.stat().st_size
@@ -556,15 +583,19 @@ def main(argv=None):
     imp = sub.add_parser('import')
     imp.add_argument('--input', required=True)
     imp.add_argument('--result', required=True)
-    sub.add_parser('check')
+    check = sub.add_parser('check')
+    add_world_arg(parser)
+    for command in (cand, inp, imp, check):
+        add_world_arg(command, default=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
+        road_config(args.world)
         if args.command == 'candidates':
             return cmd_candidates(args.repo, args)
         if args.command == 'write-input':
             return cmd_write_input(args.repo, args)
         if args.command == 'import':
-            return import_result(args.repo, args.input, args.result)
+            return import_result(args.repo, args.input, args.result, args.world)
         return cmd_check(args.repo, args)
     except (SurveyError, OSError, ValueError, KeyError) as exc:
         print('site_survey: %s' % exc, file=sys.stderr)

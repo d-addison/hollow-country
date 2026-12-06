@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.package import economy
+from tools.package.world import DEFAULT_WORLD, add_world_arg, require_plain_archive, world
 
 MANAGED = 'hollow-country-travel'
 INPUTS = ('cfgeconomycore.xml', 'cfgeventspawns.xml')
@@ -43,6 +44,17 @@ NATIVE_FAMILIES = {
 }
 VEHICLE_CLASSES = {n.casefold() for names in NATIVE_FAMILIES.values() for n in names}
 CANONICAL_VEHICLES = {n.casefold(): n for names in NATIVE_FAMILIES.values() for n in names}
+
+
+def travel_world(name=DEFAULT_WORLD):
+    """Refuse unpinned worlds before an installer reads or writes its inputs."""
+    entry = world(name)
+    require_plain_archive(name)
+    legacy = name == DEFAULT_WORLD
+    if (not entry.get('roads') or not entry.get('roads_pin', legacy)
+            or not entry.get('roads_header', legacy)):
+        raise ValueError('world_roads_missing=' + name)
+    return entry
 
 
 def repair_parts(vehicle):
@@ -115,9 +127,9 @@ def validate_vehicle_budgets(types, vehicles):
                 raise ValueError('HC-32 vehicle has a loose-loot budget: ' + row.get('name'))
 
 
-def roster(source=SOURCE):
+def roster(source=SOURCE, world_name=DEFAULT_WORLD):
     """Exact authored roster receipt; native spawn/repair/persistence stay pending."""
-    files = validate(source)
+    files = validate(source, world_name)
     events = economy.xml(files['ce/events.xml'], 'events')
     templates = economy.xml(files['ce/travel-spawnabletypes.xml'], 'spawnabletypes')
     return _roster(events, templates, source)
@@ -238,7 +250,18 @@ def preference(profiles):
     return enabled
 
 
-def validate(source=SOURCE):
+def validate(source=SOURCE, world_name=DEFAULT_WORLD):
+    travel_world(world_name)
+    source = Path(source)
+    # The vehicle roster identifies the separately authored world overlay. Legacy
+    # synthetic inputs may omit it; another world needs an explicit identity.
+    identity = source / EXPANSION_ROSTER
+    document = json.loads(identity.read_bytes()) if identity.is_file() else {}
+    for key in ('WorldName', 'world'):
+        if key in document and document[key] != world_name:
+            raise ValueError('world_data_mismatch=' + world_name)
+    if world_name != DEFAULT_WORLD and not ({'WorldName', 'world'} & document.keys()):
+        raise ValueError('world_data_missing=' + world_name)
     files = {name: economy.read_plain(source, name) for name in (*CE_FILES, REGISTRATION)}
     roots = [economy.xml(files[name], tag) for name, tag in zip(
         CE_FILES, ('types', 'events', 'spawnabletypes'))]
@@ -336,14 +359,17 @@ def _already_installed(managed, target, files):
     return True
 
 
-def install(source, target, enabled=True):
+def install(source, target, enabled=True, world_name=DEFAULT_WORLD):
+    travel_world(world_name)
     if type(enabled) is not bool:
         raise ValueError('EnableTravel must be boolean')
     if not enabled:
         return False
     target = economy._target(target)
+    if target.name.startswith('dayzOffline.') and target.name != world(world_name)['mission']:
+        raise ValueError('world_data_mismatch=' + world_name)
     managed = economy.child(target, MANAGED)
-    files = validate(source)
+    files = validate(source, world_name)
     if os.path.lexists(managed):
         return _already_installed(managed, target, files)
     positions_before = economy.read_plain(target, 'cfgeventspawns.xml')
@@ -442,13 +468,16 @@ def rollback(target):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=('validate', 'install', 'rollback'))
-    parser.add_argument('--source', type=Path, default=SOURCE)
+    parser.add_argument('--source', type=Path)
     parser.add_argument('--target', type=Path)
     parser.add_argument('--profiles', type=Path, help='read EnableTravel (missing preference defaults true)')
+    add_world_arg(parser)
     args = parser.parse_args(argv)
+    args.source = args.source or SOURCE / world(args.world)['data_root']
     try:
+        travel_world(args.world)
         if args.command == 'validate':
-            report = roster(args.source)
+            report = roster(args.source, args.world)
             print('[HC Plan] HC-32 vehicle_families=%d optional=0 refused=runtime_pending state=authored runtime=PENDING'
                   % report['vehicle_families'])
             print('Travel CE parses; cars=39 trucks=7 motorbikes=28 boats=6 aircraft=4; EXP-T1/T2/T4 pending')
@@ -459,7 +488,7 @@ def main(argv=None):
             print('Travel CE rolled back; persisted vehicles are unchanged')
         else:
             enabled = preference(args.profiles) if args.profiles else True
-            applied = install(args.source, args.target, enabled)
+            applied = install(args.source, args.target, enabled, args.world)
             print('Travel CE installed; EXP-T1/T2/T4 pending' if applied else 'Travel CE skipped: EnableTravel=false')
     except (ValueError, OSError, KeyError, TypeError) as error:
         print('refused: ' + str(error), file=sys.stderr)
