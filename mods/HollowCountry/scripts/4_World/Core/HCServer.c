@@ -87,13 +87,37 @@ class HCServer
         if (m_Started || !GetGame() || !GetGame().IsServer()) return;
         // A prior startup/stop callback may have aborted before cleanup finished.
         if (m_Active.Count() > 0) Stop();
-        HCStartupPump.HCBegin();
         HCReached.Begin();
         HCInfectedVisionQualification.HCThreatReset(false);
         m_Operational.HCReset();
         m_Changes.HCReset();
         HCOperationalContributors.HCReset();
         m_OperationalRefreshAt = 0;
+        int profileNowUtc = HCGroupClock.Utc();
+        HCWorldProfile.HCResolveProfile(profileNowUtc);
+        HCWorldProfile.Report();
+        if (!HCWorldProfile.ProfileAdmitted())
+        {
+            if (!m_SettingsRefusalLogged)
+            {
+                m_SettingsRefusalLogged = true;
+                HCModuleRegistry profileRegistry = new HCModuleRegistry();
+                profileRegistry.RegisterModules();
+                array<ref HCModule> profileModules = profileRegistry.GetModules();
+                foreach (HCModule profileModule : profileModules)
+                {
+                    HCOperationalStatus profileRefused = new HCOperationalStatus();
+                    string profileReason = HCWorldProfile.ProfileReason();
+                    profileRefused.HCPublish("refused", profileReason);
+                    // Settings have not been read: report all modules as enabled/refused.
+                    profileModule.HCReadyCapture(true, false, profileRefused);
+                    profileModule.HCReadyReport();
+                }
+            }
+            return;
+        }
+        // The startup pump reads a profile opt-out, so it too follows profile admission.
+        HCStartupPump.HCBegin();
         if (!HCNativeSelfTests.Run())
         {
             Print("[HollowCountry] Core native self-test FAILED; no modules started");
@@ -122,8 +146,7 @@ class HCServer
         }
         m_SettingsRefusalLogged = false;
         HCModuleReadiness.HCUseBegin();
-        // Map-agnostic P1-A: one [HC World] line per boot; counted only when the engine named a world.
-        HCWorldProfile.Report();
+        // Count only admitted resolution, after the existing use-counter reset.
         if (HCWorldProfile.WorldName() != "") { HCModuleReadiness.HCUse("World", "world_profile_resolved"); }
         m_Settings = loaded;
         HCModuleReadiness.HCRegisterModuleUses("ClientUI");
