@@ -33,10 +33,10 @@
   "target": {
     "world": "chernarusplus",
     "game_build": "1.30.164423",
-    "season_owner": "HCVisualSeasons",
+    "season_owner": "HCSeasonDirector",
     "phase_seconds": 604800,
     "cycle_phases": 4,
-    "clock": "accumulated_running_server_time",
+    "clock": "calendar_default_uptime_fallback",
     "load_players": [
       3,
       6
@@ -54,9 +54,13 @@
     "acquisition_performed": false,
     "new_distances": [],
     "preserve_explicit_operator_choices": true,
-    "no_seasonal_cold_or_clothing_penalty": true,
-    "no_calendar_manipulation": true,
-    "snowfall_or_colour_grade_satisfies_white_terrain": false
+    "no_seasonal_cold_or_clothing_penalty": false,
+    "no_calendar_manipulation": false,
+    "snowfall_or_colour_grade_satisfies_white_terrain": false,
+    "owner_decision_date": "2026-12-06",
+    "calendar_resolution": "operator pin > holiday window > config calendar > uptime",
+    "seasonal_cold": "Moderate vanilla WorldData min/max tables, ColdScale tunable; native clothing and fires retained",
+    "white_ground": "Deferred to phase 3 experiments; not accepted"
   },
   "admission": {
     "effective_state": "off",

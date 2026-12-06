@@ -46,6 +46,12 @@
       "module": "optional-expansion-human-ai",
       "reason": "world_data_missing",
       "issue": "#393"
+    },
+    {
+      "module": "Holiday",
+      "reason": "world_data_missing",
+      "issue": "#150",
+      "note": "Holiday worker also tracks this world-data gap under #393."
     }
   ]
 }

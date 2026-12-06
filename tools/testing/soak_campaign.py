@@ -46,7 +46,10 @@ PHASES_FILE = Path(__file__).with_name('soak_phases.json')
 EXPECTATIONS = ROOT / 'config/activity-expectations.json'
 STATE = Path.home() / '.cache/hollow-country/soak-campaign'
 PHASE_ORDER = ('join', 'group', 'walk_ai', 'walk_town', 'combat', 'loot', 'fixtures', 'actions', 'vehicle',
-               'walk_zone', 'scene', 'forest', 'survive', 'mission', 'ai_clear', 'idle')
+               'walk_zone', 'scene', 'forest', 'survive', 'mission', 'holiday', 'ai_clear', 'idle')
+DEFAULT_PHASE_ORDER = tuple(p for p in PHASE_ORDER if p != 'holiday')
+SEASON_PATHS = ('profiles/HollowCountry/season-director-settings.json',
+                'profiles/HollowCountry/seasons.json')
 # Test-profile settings the staging writes (the shipped defaults stay untouched): the smoke fixtures, and a
 # short Fortify breach window so one scripted barricade can be breached inside the run.
 SOAK_SETTINGS = {'EnableSmokeFixtures': True, 'FortifyBreachSeconds': 20}
@@ -92,6 +95,7 @@ CREATED_ALLOWED = {('server', PROFILE_COPY), ('server', TEST_MOD), ('server', CF
                    ('server', 'profiles/' + STEP_REL), ('server', 'profiles/HollowCountry/acceptance'),
                    ('client', CLIENT_PROFILE), ('mission', GEAR_REL), ('mission', 'storage_' + INSTANCE_ID),
                    ('mission', 'storage_0')}
+CREATED_ALLOWED.update(('server', p) for p in SEASON_PATHS)
 # The 2026-11-23 test boot (instance 99) also left an empty storage_0/communityframework folder; it is
 # recorded (and removed by restore) only when it did not exist before staging.
 STRAY_STORAGE = 'storage_0'
@@ -112,6 +116,7 @@ PROCESS_APPEAR_SECONDS = 180
 APPEAR_POLL_SECONDS = 5
 EDITED_ALLOWED = {('server', 'start-server.bat'), ('mission', GAMEPLAY),
                   ('server', 'profiles/HollowCountry/settings.json'), ('server', 'profiles/' + STEP_REL)}
+EDITED_ALLOWED.update(('server', p) for p in SEASON_PATHS)
 CONNECT_ENABLED = 'Player connect enabled'
 # A script error before connect enabled means the soak can only fail; the shipped gate never compiles the test
 # addon, so its compile errors first show here (2026-11-23 soak 178: Unknown operator '%' in the test addon,
@@ -148,6 +153,39 @@ class Refused(ValueError):
 
 
 # ------------------------------------------------------------------ phase map
+
+def compressed_seasons(raw):
+    """Replace only the top-level PhaseSeconds value, preserving all other bytes."""
+    text = raw.decode('utf-8')
+    decoder = json.JSONDecoder()
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise Refused('seasons settings must be an object')
+    i = text.index('{') + 1
+    spans = []
+    while True:
+        while i < len(text) and text[i].isspace(): i += 1
+        if text[i] == '}': break
+        key, i = decoder.raw_decode(text, i)
+        while text[i].isspace(): i += 1
+        if text[i] != ':': raise Refused('invalid seasons settings')
+        i += 1
+        while text[i].isspace(): i += 1
+        start = i
+        _, i = decoder.raw_decode(text, i)
+        if key == 'PhaseSeconds': spans.append((start, i))
+        while text[i].isspace(): i += 1
+        if text[i] == '}': break
+        i += 1
+    if not spans:
+        end = text.rindex('}')
+        addition = (',' if data else '') + '"PhaseSeconds":450'
+        return (text[:end] + addition + text[end:]).encode('utf-8')
+    if len(spans) != 1:
+        raise Refused('seasons settings need one PhaseSeconds key')
+    start, end = spans[0]
+    return (text[:start] + '450' + text[end:]).encode('utf-8')
+
 
 def norm(feature):
     return feature.replace('-', '_')
@@ -293,7 +331,11 @@ def reach_token_problem(token, phase, phases, context):
         return 'token %r has no value' % token
     if kind == 'boot':
         return None if not value else 'boot takes no value'
+    if kind == 'player':
+        return None if value == 'join' and phase == 'holiday' else 'unknown player trigger'
     if kind == 'timer':
+        if value == 'holiday-window-open' and phase == 'holiday':
+            return None
         match = re.fullmatch(r'(\d{1,3})m', value)
         if not match or not 1 <= int(match.group(1)) <= 999:
             return 'timer %r must be 1..999m' % value
@@ -1024,8 +1066,32 @@ class Stager:
         self.save()
         target.write_bytes(after)
 
+    def stage_seasons(self, season_profile, holiday=False):
+        """Receipt-backed staging only; never used by bundle/release builders."""
+        if season_profile not in (None, 'compressed'):
+            raise Refused('unknown season profile')
+        if season_profile is None and not holiday:
+            return
+        director = ({'Mode': 0, 'HolidayEnabled': 0, 'PinPhase': -1}
+                    if season_profile == 'compressed' else
+                    {'HolidayEnabled': 1, 'HolidayStartMMDD': 101,
+                     'HolidayEndMMDD': 1231, 'HolidaySleighHours': 1})
+        rel = SEASON_PATHS[0]
+        data = (json.dumps(director, separators=(',', ':')) + '\n').encode()
+        if (self.server / rel).exists():
+            self._edit('server', rel, lambda raw: data)
+        else:
+            self._write_new('server', rel, data)
+        if season_profile == 'compressed':
+            rel = SEASON_PATHS[1]
+            if (self.server / rel).exists():
+                self._edit('server', rel, compressed_seasons)
+            else:
+                self._write_new('server', rel,
+                    b'{"SchemaVersion":1,"EnableVisualSeasons":true,"PhaseSeconds":450,"CheckpointSeconds":120}\n')
+
     # -- stage
-    def stage(self, addon_dir, step_script, *, fresh_world_state=False, run_cellar_survey=True, log=print):
+    def stage(self, addon_dir, step_script, *, fresh_world_state=False, run_cellar_survey=True, season_profile=None, holiday=False, log=print):
         """addon_dir: built scratch @HollowCountryTest; step_script: the driver step file (dict)."""
         if self.load() is not None:
             raise Refused('a staged test profile exists; run restore first')
@@ -1048,6 +1114,7 @@ class Stager:
                         'roots': {k: str(v) for k, v in self.roots().items()}, 'created': [], 'edited': [],
                         'fresh_world_state': fresh_world_state, 'skipped': []}
         self.save()
+        self.stage_seasons(season_profile, holiday)
         # server side
         copy = self._created('server', PROFILE_COPY, True)
         copy.mkdir()
@@ -1296,9 +1363,10 @@ class Campaign:
     """The lead's run. Every process and clock interaction goes through host/clock so tests never start DayZ."""
 
     def __init__(self, stager, host, phases, *, addon_build, step_script, sleep=time.sleep, now=time.monotonic,
-                 log=print, win=default_win, selection=None, fresh_world_state=False, min_duration_minutes=0):
+                 log=print, win=default_win, selection=None, fresh_world_state=False, min_duration_minutes=0, season_profile=None):
         self.stager, self.host, self.phases, self.selection = stager, host, phases, selection
         self.addon_build, self.step_script = addon_build, step_script
+        self.season_profile = season_profile
         self.fresh_world_state = fresh_world_state
         self.min_duration_seconds = min_duration_minutes * 60
         self.sleep, self.now, self.log, self.win = sleep, now, log, win
@@ -1384,7 +1452,7 @@ class Campaign:
     def _run(self):
         self.preflight()
         stager = self.stager
-        driven = self.selection['phases'] if self.selection else PHASE_ORDER
+        driven = self.selection['phases'] if self.selection else DEFAULT_PHASE_ORDER
         idle_minutes = self.selection['idle_minutes'] if self.selection else idle_plan(self.phases)['idle_minutes']
         total = sum(p['minutes'] for p in self.phases['phases'] if p['name'] != 'idle' and p['name'] in driven)
         started = {'server': False, 'client': False}
@@ -1396,7 +1464,8 @@ class Campaign:
             addon = self.addon_build()
             self.log('run: test addon built and signed')
             stager.stage(addon, self.step_script, fresh_world_state=self.fresh_world_state,
-                         run_cellar_survey=not self.selection, log=self.log)
+                         run_cellar_survey=not self.selection, season_profile=self.season_profile,
+                         holiday=bool(self.selection and 'holiday' in driven), log=self.log)
             self.log('run: test profile staged')
             self.record_selection()  # after staging, which clears last-run
             server_win = self.win(stager.server)
@@ -1894,12 +1963,15 @@ def _campaign_driver_plan(route):
     """Keep campaign-only kill plumbing and the audited step index in the same builder."""
     from tools.testing import driver_script
     ranges = {}
-    original, notes = driver_script.build_plan(list(route), phase_ranges=ranges)
+    original, notes = driver_script.build_plan([p for p in route if p != 'holiday'], phase_ranges=ranges)
     steps, index = [], {}
     for phase in route:
         # Preserve the full route's distance-based walk timeouts and waypoint notes.
-        start, end = ranges[phase]
-        phase_steps = original['steps'][start:end]
+        if phase == 'holiday':
+            phase_steps = [dict(id='holiday%d' % i, kind='stand', seconds=300) for i in range(13)]
+        else:
+            start, end = ranges[phase]
+            phase_steps = original['steps'][start:end]
         if phase == 'walk_ai':
             phase_steps += [dict(kind='admin', cmd='fx_site_patrol_kill', value=''),
                             dict(kind='stand', seconds=20)]
@@ -1920,12 +1992,12 @@ def _campaign_driver_plan(route):
     return result, index
 
 
-def step_script(route=PHASE_ORDER):
+def step_script(route=DEFAULT_PHASE_ORDER):
     try:
         from tools.testing import driver_script
     except ImportError:
         raise Refused('tools.testing.driver_script is not in this checkout') from None
-    if tuple(driver_script.PHASES) != PHASE_ORDER:
+    if tuple(driver_script.PHASES) != DEFAULT_PHASE_ORDER:
         raise Refused('driver_script phases differ from the campaign phases')
     try:
         return _campaign_driver_plan(route)[0]
@@ -1973,7 +2045,7 @@ def plan_text(phases, root=ROOT):
     out += lines
     out.append('unreached=%d' % unreached)
     problems += ['unreached counters: %d' % unreached] if unreached else []
-    out += ['', 'would stage (copies and new files; the real profile folders are never edited):']
+    out += ['', 'would stage (disposable copy; opt-in season overrides have receipt-backed originals):']
     out += ['  [%s] %s' % row for row in Stager('x', None).summary()]
     out.append('  always omit admin-tour.json; --fresh-world-state also omits: ' + ', '.join(FRESH_WORLD_STORES))
     out.append('  fresh stores include .tmp/.bak; retain world.json, custody, groups and recovery receipts')
@@ -2016,6 +2088,8 @@ def main(argv=None, *, host=None, out=None):
     parser.add_argument('--client-root', default=None, help='WSL path of the DayZ client install (default: discover)')
     parser.add_argument('--state-dir', type=Path, default=STATE)
     parser.add_argument('--phases', type=Path, default=PHASES_FILE)
+    parser.add_argument('--season-profile', choices=('compressed',), default=None,
+                        help='staging only: 450-second uptime phases, holiday disabled; receipt restores overrides')
     parser.add_argument('--fresh-world-state', action='store_true',
                         help='omit director/situation, scene/story and horde stores from the copy only')
     parser.add_argument('--min-duration-minutes', type=float, default=0,
@@ -2062,20 +2136,21 @@ def main(argv=None, *, host=None, out=None):
         if args.world_explicit:
             stager.mission_dir()  # refuse world_mission_missing before any build or staging
         from tools.testing import test_addon
-        script = step_script(selection['phases'] if selection else PHASE_ORDER)
+        script = step_script(selection['phases'] if selection else DEFAULT_PHASE_ORDER)
         if args.mode == 'stage':
             with host_lock('soak_campaign'):
                 require_processes_stopped(host, 'stage')
                 addon = Path(test_addon.build()['path'])
                 for line in stager.stage(addon, script, fresh_world_state=args.fresh_world_state,
-                                         run_cellar_survey=not selection, log=lambda text: print(text, file=out)):
+                                         run_cellar_survey=not selection, season_profile=args.season_profile,
+                                         holiday=bool(selection and 'holiday' in selection['phases']), log=lambda text: print(text, file=out)):
                     print('staged [%s] %s' % line, file=out)
             return 0
         if not args.yes:
             raise Refused('run is lead-only; pass --yes')
         with host_lock('soak_campaign'):
             campaign = Campaign(stager, host, phases, step_script=script, selection=selection,
-                                fresh_world_state=args.fresh_world_state,
+                                fresh_world_state=args.fresh_world_state, season_profile=args.season_profile,
                                 min_duration_minutes=args.min_duration_minutes,
                                 addon_build=lambda: Path(test_addon.build()['path']),
                                 log=lambda text: print(text, file=out, flush=True))

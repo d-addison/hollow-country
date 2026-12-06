@@ -395,7 +395,7 @@
       "source": "mods/HollowCountry/scripts/4_World/Compat/Fortify/HCFortifyBridge.c#HCFortifyBridge.HCRefuseTo",
       "trigger": "A pack kit placement is refused (kit larger than shelter scale, or a building claimed by another group).",
       "exercise": "client_action",
-      "steps": "1. Try to place a pack kit that is larger than shelter scale, or a kit on a building claimed by another group. 2. Expect the 'Refused: \u2026' status line and no placed object. 3. Require [HC Use] module=Fortify feature=fortify_refused count>=1 and no SCRIPT (E) line.",
+      "steps": "1. Try to place a pack kit that is larger than shelter scale, or a kit on a building claimed by another group. 2. Expect the 'Refused: …' status line and no placed object. 3. Require [HC Use] module=Fortify feature=fortify_refused count>=1 and no SCRIPT (E) line.",
       "est_minutes": 5,
       "prerequisites": "Fortification pack present (Fortify enabled); a claimed building the player's group owns; one server plus at most one client. With one client, use the larger-than-shelter-scale kit; the other-group case needs a second player (owner multiplayer playtest pending)."
     },
@@ -692,10 +692,10 @@
       "source": "mods/HollowCountry/scripts/4_World/World/HCWorldMaterializer.c#HCWorldMaterializer.Resolve",
       "trigger": "Resolve folds back a genuinely materialized ended lease, releases budget and successfully writes world fact plus strength adjustment.",
       "exercise": "admin_action",
-      "steps": "1. Lead enables EnableSmokeFixtures only on the private R3 test profile before boot; keep it off on friend servers. 2. Authenticate through existing admin permission and inspect kit availability. 3. Pause -> AI & Camps -> fx_materialize -> Run. 4. Require selection receipt with fixture=1, then the real owner outcome and HC Use receipt with positive fixture count; refusal or selection alone is not ACTIVE. Nearest existing short (1\u20132 actors), unclaimed unexpired naturally offered proposal with allowed custody. Normal Next/claim and provider guards remain; successful real ended-lease fold-back required.",
+      "steps": "1. Lead enables EnableSmokeFixtures only on the private R3 test profile before boot; keep it off on friend servers. 2. Authenticate through existing admin permission and inspect kit availability. 3. Pause -> AI & Camps -> fx_materialize -> Run. 4. Require selection receipt with fixture=1, then the real owner outcome and HC Use receipt with positive fixture count; refusal or selection alone is not ACTIVE. Nearest existing short (1–2 actors), unclaimed unexpired naturally offered proposal with allowed custody. Normal Next/claim and provider guards remain; successful real ended-lease fold-back required.",
       "est_minutes": 10,
       "prerequisites": "WorldMaterializer and Expansion bridge; genuine materialized lease; world faction/fact stores healthy; observer-safe body absence confirmed.",
-      "deterministic_exercise_proposal": "Implemented-unverified family A command fx_materialize. Nearest existing short (1\u20132 actors), unclaimed unexpired naturally offered proposal with allowed custody. Normal Next/claim and provider guards remain; successful real ended-lease fold-back required. No aging, funding, history edits, forced outcomes or direct counter credit. Native compile/soak/one-client evidence remains pending.",
+      "deterministic_exercise_proposal": "Implemented-unverified family A command fx_materialize. Nearest existing short (1–2 actors), unclaimed unexpired naturally offered proposal with allowed custody. Normal Next/claim and provider guards remain; successful real ended-lease fold-back required. No aging, funding, history edits, forced outcomes or direct counter credit. Native compile/soak/one-client evidence remains pending.",
       "implementation_status": "implemented-unverified"
     },
     {
@@ -1416,6 +1416,86 @@
       "steps": "Run campaign phase join; reach: timer:1m, code:HCServer.c. Observe World/world_profile_resolved count>0. Registration at count=0 is not evidence. Exercise remains unverified.",
       "est_minutes": 1,
       "prerequisites": "Owner module admitted and ready; normal feature conditions must hold."
+    },
+    {
+      "module": "Holiday",
+      "feature": "gift_placed",
+      "source": "mods/HollowCountry/scripts/4_World/Holiday/HCHolidayModule.c",
+      "trigger": "A filled gift box spawns under a tree or at the sleigh (once per site per holiday day).",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase holiday (lead-only: Seasons.HolidayStartMMDD set to include the host date, HolidaySleighHours=1); reach: timer:holiday-window-open, player:join, code:HCHolidayModule.c. Require [HC Holiday] window=open, then Holiday/gift_placed count>0. Outside the window the activity row is NOT_APPLICABLE, never a pass. Exercise remains unverified.",
+      "est_minutes": 30,
+      "prerequisites": "Seasons.HolidayContent=true; holiday window open; chernarusplus holiday/sites.json row; a player connected."
+    },
+    {
+      "module": "Holiday",
+      "feature": "sleigh_crashed",
+      "source": "mods/HollowCountry/scripts/4_World/Holiday/HCHolidayModule.c",
+      "trigger": "A Santa sleigh wreck spawns 300 m or more from every player and registers as an incident source.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase holiday (lead-only: Seasons.HolidayStartMMDD set to include the host date, HolidaySleighHours=1); reach: timer:holiday-window-open, player:join, code:HCHolidayModule.c. Require [HC Holiday] window=open, then Holiday/sleigh_crashed count>0. Outside the window the activity row is NOT_APPLICABLE, never a pass. Exercise remains unverified.",
+      "est_minutes": 30,
+      "prerequisites": "Seasons.HolidayContent=true; holiday window open; chernarusplus holiday/sites.json row; a player connected."
+    },
+    {
+      "module": "Holiday",
+      "feature": "tree_placed",
+      "source": "mods/HollowCountry/scripts/4_World/Holiday/HCHolidayModule.c",
+      "trigger": "A Christmas tree spawns at a configured town-centre site inside the holiday window.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase holiday (lead-only: Seasons.HolidayStartMMDD set to include the host date, HolidaySleighHours=1); reach: timer:holiday-window-open, player:join, code:HCHolidayModule.c. Require [HC Holiday] window=open, then Holiday/tree_placed count>0. Outside the window the activity row is NOT_APPLICABLE, never a pass. Exercise remains unverified.",
+      "est_minutes": 30,
+      "prerequisites": "Seasons.HolidayContent=true; holiday window open; chernarusplus holiday/sites.json row; a player connected."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "cold_applied",
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "trigger": "The 300 s verify step finds the per-season cold tables written.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: boot, timer:5m, code:HCWeatherDaysModule.c. Observe WeatherDays/cold_applied count>0 about 300 s after Begin. Exercise remains unverified.",
+      "est_minutes": 6,
+      "prerequisites": "Seasons.Enabled=true and a world profile row for the running world (chernarusplus); WeatherDays module ready. Seasons.ColdEnabled=true and world Cold=true."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "cover_slot",
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCSeasonDirector.c",
+      "trigger": "Snow cover integrates once at a new 15-min game slot.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: boot, timer:15m, code:HCSeasonDirector.c. Observe WeatherDays/cover_slot count>0. Never counts when Seasons.Enabled=false. Exercise remains unverified.",
+      "est_minutes": 16,
+      "prerequisites": "Seasons.Enabled=true and a world profile row for the running world (chernarusplus); WeatherDays module ready."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "season_atmos",
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "trigger": "The per-season atmosphere layer makes its first slot decision from seasons/atmosphere.json.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: boot, timer:15m, code:HCWeatherDaysModule.c. Observe WeatherDays/season_atmos count>0 and [HC Seasons] atmos_profiles=file phases_from_file=4 reason=ok. Exercise remains unverified.",
+      "est_minutes": 16,
+      "prerequisites": "Seasons.Enabled=true and a world profile row for the running world (chernarusplus); WeatherDays module ready. world Atmos is not none/observe."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "season_resolved",
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCSeasonDirector.c",
+      "trigger": "Director resolves the active phase (pin > holiday > calendar > uptime) on its first step after Begin.",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: boot, timer:1m, code:HCSeasonDirector.c. Observe WeatherDays/season_resolved count>0 and one [HC Seasons] phase= line. Registration at count=0 is not evidence. Exercise remains unverified.",
+      "est_minutes": 2,
+      "prerequisites": "Seasons.Enabled=true and a world profile row for the running world (chernarusplus); WeatherDays module ready."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "snow_slot",
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "trigger": "The varied snow policy makes its first 15-min slot decision (any phase, grade 0 included).",
+      "exercise": "server_soak",
+      "steps": "Run campaign phase join; reach: boot, timer:15m, code:HCWeatherDaysModule.c. Observe WeatherDays/snow_slot count>0 after a game-slot boundary. Exercise remains unverified.",
+      "est_minutes": 16,
+      "prerequisites": "Seasons.Enabled=true and a world profile row for the running world (chernarusplus); WeatherDays module ready. Seasons.SnowVariety=true; world Snow is not observe."
     }
   ]
 }

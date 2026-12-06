@@ -1961,6 +1961,149 @@
       "source": "mods/HollowCountry/scripts/4_World/Infected/Reach/HCInfectedReachModule.c",
       "scope": "diagnostic",
       "note": "Diagnostic: depends on an eligible infected reaching its refusal/backoff path; successful reach actions need not back off."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "season_resolved",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=WeatherDays feature=season_resolved count=(?P<count>[1-9]\\d*)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "present",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCSeasonDirector.c",
+      "scope": "runtime"
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "cover_slot",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=WeatherDays feature=cover_slot count=(?P<count>\\d+)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "max",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": false,
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCSeasonDirector.c",
+      "scope": "runtime",
+      "note": "Required when the enabled director emits its state/phase receipt; otherwise NOT_APPLICABLE."
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "cold_applied",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=WeatherDays feature=cold_applied count=(?P<count>[1-9]\\d*)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "present",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "scope": "runtime"
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "snow_slot",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=WeatherDays feature=snow_slot count=(?P<count>[1-9]\\d*)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "present",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "scope": "runtime"
+    },
+    {
+      "module": "WeatherDays",
+      "feature": "season_atmos",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=WeatherDays feature=season_atmos count=(?P<count>[1-9]\\d*)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "present",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/4_World/Weather/HCWeatherDaysModule.c",
+      "scope": "runtime"
+    },
+    {
+      "module": "Holiday",
+      "feature": "tree_placed",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=Holiday feature=tree_placed count=(?P<count>\\d+)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "max",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/4_World/Holiday/HCHolidayModule.c",
+      "scope": "runtime",
+      "conditional": "holiday-window",
+      "required_when": "[HC Holiday] window=open"
+    },
+    {
+      "module": "Holiday",
+      "feature": "gift_placed",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=Holiday feature=gift_placed count=(?P<count>\\d+)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "max",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/4_World/Holiday/HCHolidayModule.c",
+      "scope": "runtime",
+      "conditional": "holiday-window",
+      "required_when": "[HC Holiday] window=open"
+    },
+    {
+      "module": "Holiday",
+      "feature": "sleigh_crashed",
+      "signal": {
+        "tag": "[HC Use]",
+        "regex": "\\[HC Use\\] module=Holiday feature=sleigh_crashed count=(?P<count>\\d+)\\b",
+        "fields": [
+          "count"
+        ]
+      },
+      "comparison": "max",
+      "floor": 1,
+      "window_minutes": 30,
+      "needs_player": true,
+      "source": "mods/HollowCountry/scripts/4_World/Holiday/HCHolidayModule.c",
+      "scope": "runtime",
+      "conditional": "holiday-window",
+      "required_when": "[HC Holiday] window=open"
     }
   ]
 }

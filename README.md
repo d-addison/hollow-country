@@ -73,7 +73,7 @@ Both story schedulers now use free window capacity; all 74 shelter scenes remain
 | **Team pings and death pins** | Group pings and death-pin permissions restrict information to eligible teammates. | `EnableTeamPing=true`; `EnableGroups=true`. | *In-game test pending* |
 | **Discovery and received leads** | Shelter discoveries and received leads add appropriate group pins without exposing unreceived information. | `EnableTravel=true`, `EnableLeads=true`; `EnableGroups=true` for shared pins; group members share visited places when `ShareDiscovery=true` in `$profile:HollowCountry/Groups/settings.json` (default). | *In-game test pending* |
 | **Familiarity** | Foraging familiarity improves with use, decays and resets on character death. Records are capped; bounded summaries report awards, skips and persistence. | `EnableProgression=true`; `MaxFamiliarityRows=0` selects the built-in cap of 128. | *In-game test pending* |
-| **Survival alignment** | Visual seasons leave native warmth and clothing rules intact; there is no added meal-heat bonus. Stamina remains owned by the stamina profile. | Always enabled; native food and warmth rules apply. | *In-game test pending* |
+| **Survival alignment** | Seasons tune native WorldData cold tables while native clothing and fire handling remain in control; there is no added meal-heat bonus. Stamina remains owned by the stamina profile. | Always enabled; native food and warmth rules apply. | *In-game test pending* |
 
 ### Travel, wrecks and vehicles
 
@@ -134,7 +134,7 @@ Both story schedulers now use free window capacity; all 74 shelter scenes remain
 | :--- | :--- | :--- | :--- |
 | **Lighting and weather** | Lighting and weather-day profiles alter dusk, overcast and storms while keeping nights readable. The installer automatically generates delegated weather from pinned stock XML and retains backups. Staging on another drive moves next to the mission file; a residual cross-device move is refused with the target unchanged. | `EnableAtmosphere=true`, `EnableGrade=true`; `atmosphere.disable`; installer `--no-weather` omits weather delegation. | *In-game test pending* |
 | **Colour grade** | A rebindable grade control cycles personal colour-grade intensity from 0 to 100% in 10% steps; zero restores the vanilla presentation. Server grade and presentation defaults reach clients; a saved client preference takes priority, and a zero server grade stops an active effect. | `EnableGrade=true`; `ClientPresentationMask=15`, grade bit 2. | *In-game test pending* |
-| **Visual seasons** | A running-server clock changes visual seasons, presentation and forecasts without new cold penalties, and resumes after a delayed checkpoint. Native snowfall remains available. Gap: white winter ground has no supported live terrain/surface provider. [#150](https://github.com/d-addison/hollow-country/issues/150) | `EnableVisualSeasons=true`; `PhaseSeconds=604800`, `CheckpointSeconds=120`. | *In-game test pending* |
+| **Visual seasons** | Operator pin > host-date holiday window > calendar > uptime resolves seasons. Moderate cold uses vanilla WorldData temperature tables; varied snow includes night and calm slots. Per-season atmosphere adds wind, haze, storms, fog mornings and blizzard; heavy events stay capped until E12 passes. White ground remains deferred to phase 3 experiments ([#150](https://github.com/d-addison/hollow-country/issues/150)). | `EnableVisualSeasons=true`; `Seasons.Enabled=1`; calendar mode by default. | *Implemented-unverified; E1–E12 pending* |
 | **Autumn falling leaves** | Client-local leaf emitters sample nearby birch/beech canopies during autumn and clean up indoors, underground, when the snapshot expires or when presentation stops. | `SeasonLeaves.Enabled=true`; `season_leaves.disable`; client `HollowCountrySeasonLeaves` preference; grade 0 also stops leaves. | *In-game test pending* |
 | **Cellars and darkness** | Cellar survey and presentation code identify interiors needing darker presentation; the operator-only sampler records geometry when the server profile contains `HollowCountry/measure-cellars`. Darker cellars are admitted without a measured room qualification yet. | `EnableAmbientLife=true`; `ClientPresentationMask=15` governs the available client layers; players can turn darker cellars off with the `HollowCountryDarkCellars` client preference; remove `HollowCountry/measure-cellars` and restart the server to stop the sampler. | *In-game test pending* |
 | **Signs of life** | Real burning fireplaces supply chimney smoke and firelight. Hidden funded holdout ignition transfers real kindling and wood and consumes a match; carcass flies provide separate clues. | `EnableSignsOfLife=true`; `ClientPresentationMask=15`, signs bit 4. | *In-game test pending* |
@@ -495,9 +495,80 @@ Mission `ecology/HCWildlife-providers.json` contains the unprefixed fields below
 | `Settings.RecoveryScale` | `2.5` | Recovery multiplier. |
 | `Settings.WeightPenaltyScale` | `0.5` | Native weight-penalty multiplier; weight still limits endurance. |
 
+### season-director-settings.json
+
+Profile `HollowCountry/season-director-settings.json` overrides the shipped mission
+`hollow-country/seasons/director.json`; JSON fields omit the registry prefix `Seasons.`.
+Resolution is operator pin, then the inclusive host-date holiday window (wraps over New Year),
+then calendar or uptime mode. `UseUtcDate=0` uses the host local date; the soak game date
+cannot open the holiday window. `Seasons.Enabled=0` retains the legacy uptime clock;
+`EnableVisualSeasons=false` disables seasonal consumers. Invalid MMDD values keep defaults;
+calendar starts must be strictly increasing or the calendar block falls back to defaults.
+
+| Key | Default | Range |
+| :--- | :--- | :--- |
+| `Seasons.Enabled` | `1` | 0-1 |
+| `Seasons.Mode` | `1` | 0-1 |
+| `Seasons.PinPhase` | `-1` | -1-3 |
+| `Seasons.UseUtcDate` | `0` | 0-1 |
+| `Seasons.SpringStartMMDD` | `301` | 101-1231 |
+| `Seasons.SummerStartMMDD` | `601` | 101-1231 |
+| `Seasons.AutumnStartMMDD` | `901` | 101-1231 |
+| `Seasons.WinterStartMMDD` | `1201` | 101-1231 |
+| `Seasons.HolidayEnabled` | `1` | 0-1 |
+| `Seasons.HolidayStartMMDD` | `1215` | 101-1231 |
+| `Seasons.HolidayEndMMDD` | `106` | 101-1231 |
+| `Seasons.ColdEnabled` | `1` | 0-1 |
+| `Seasons.ColdScale` | `1` | 0-1.5 |
+| `Seasons.SnowVariety` | `1` | 0-1 |
+| `Seasons.NightSnow` | `1` | 0-1 |
+| `Seasons.CalmSnow` | `1` | 0-1 |
+| `Seasons.CoverEnabled` | `1` | 0-1 |
+| `Seasons.CoverGainPerSlot` | `0.08` | 0-0.5 |
+| `Seasons.CoverMeltPerSlot` | `0.04` | 0-0.5 |
+| `Seasons.FogGating` | `1` | 0-1 |
+| `Seasons.FogEpsilon` | `0.01` | 0.001-0.1 |
+| `Seasons.HolidayContent` | `1` | 0-1 |
+| `Seasons.HolidayMaxTrees` | `6` | 0-12 |
+| `Seasons.HolidayGiftsPerTree` | `2` | 0-4 |
+| `Seasons.HolidaySleighHours` | `4` | 1-24 |
+| `Seasons.AtmosphereProfiles` | `1` | 0-1 |
+| `Seasons.AtmosphereHeavyEvents` | `0` | 0-1 |
+
+Chernarus winter uses -6..1 °C (vanilla January -3..3), tunable with `Seasons.ColdScale`.
+Normal clothing and fires must remain survivable; E1 is still unverified. Heavy atmosphere
+rows run capped with `AtmosphereHeavyEvents=0`; leave that default until E12 passes and
+the owner agrees. Phase 3 white ground and tracks remain deferred.
+
+Holiday content has 10 authored town-centre tree sites from `leads/localities.json` and
+one sleigh site at svyatoy-roman-ski-resort; only that sleigh site clears 300 m from AI site
+centres, HC event sites and heli seeds. Defaults place at most six trees and two gifts per
+tree. Trees and sleigh use `ECE_NOPERSISTENCY_WORLD`; gift boxes are normal loot. The live
+conflict check covers HC events; active-AI-site admission awaits the AI bridge query.
+E5–E8 persistence, CE loot and deer experiments remain pending.
+
+Operator diagnostics: `holiday_site_conflict`, `holiday_site_blocked`,
+`holiday_content_disabled` and `sleigh_removal_deferred` explain holiday refusals or delayed
+cleanup. `[HC Holiday] window=closed trees_removed=<n> sleighs_removed=<m>` is printed only
+after an open window or when something was removed. Director-store diagnostics include
+`director_store_invalid`, `director_store_copy_failed` and `profile_not_admitted`.
+`[HC Seasons] cold=restored reason=<r>` records cold rollback;
+`[HC Seasons] snow=released reason=phase_unavailable` records release to native snow policy.
+`[HC Seasons] fog_writes=<n> fog_skipped=<m>` reports gated writes;
+`[HC Seasons] atmos_profiles=file phases_from_file=4 reason=ok` confirms all four data rows.
+
+For staging only, `python3 -B -m tools.testing.soak_campaign run --yes --season-profile compressed`
+selects uptime, unpins phases, disables holiday and uses `PhaseSeconds=450` in the disposable
+profile. Receipt restore removes or reverts both settings files. No bundle or mission receives
+these overrides. Expect four `phase=` changes with `source=uptime` over a full cycle;
+Holiday activity is `NOT_APPLICABLE` with `holiday-window: window not open during the run`.
+An explicit `--modules Holiday` campaign instead forces the host-date window open and uses
+`HolidaySleighHours=1` for its 65-minute joined-player phase. Do not combine that experiment
+with the compressed profile, which keeps holiday disabled.
+
 ### Visual seasons and stories
 
-[Season defaults](config/hollow-country-seasons.json) control the running-server season clock, not the world calendar or survival temperature. [Story defaults](config/hollow-country-stories.json) control new-story arrivals.
+[Season defaults](config/hollow-country-seasons.json) control the running-server fallback clock. The director resolves the calendar and holiday phase; WorldData tables apply seasonal cold. [Story defaults](config/hollow-country-stories.json) control new-story arrivals.
 
 | File / key | Default | Effect |
 | :--- | :--- | :--- |

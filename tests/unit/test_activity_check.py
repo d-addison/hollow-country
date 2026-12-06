@@ -22,6 +22,52 @@ def use(module, feature, count):
     return f'[HC Use] module={module} feature={feature} count={count}\n'
 
 
+class HolidayConditionTests(unittest.TestCase):
+    def entry(self):
+        return next(e.copy() for e in audit.load_expectations()
+                    if e['module'] == 'Holiday' and e['feature'] == 'tree_placed')
+
+    def test_holiday_accepted_idle_open_and_active_in_both_audits(self):
+        entry = self.entry()
+        parsed = audit.parse_expectations(json.dumps({'schema_version': 1, 'features': [entry]}))
+        for opened, count, expected in [(False, 0, 'NOT_APPLICABLE'), (True, 0, 'INERT'),
+                                         (True, 1, 'ACTIVE'), (False, 1, 'ACTIVE')]:
+            for release in (False, True):
+                with self.subTest(opened=opened, count=count, release=release):
+                    activity = audit.UseActivity(entries=parsed) if release else audit.Activity(entries=parsed)
+                    for line in ['00:00:00 ' + ready('Holiday'),
+                                 '00:00:00 [HC InfectedLOD] stats players=1',
+                                 '00:00:00 ' + use('Holiday', 'tree_placed', count)]:
+                        activity.observe(line)
+                    if opened:
+                        activity.observe('00:00:01 [HC Holiday] window=open')
+                    activity.observe('00:31:00 ' + use('Holiday', 'tree_placed', count))
+                    row, = activity.result()['features']
+                    self.assertEqual(row['status'], expected)
+                    if expected == 'NOT_APPLICABLE':
+                        self.assertEqual(row['reason'], 'holiday-window: window not open during the run')
+
+    def test_holiday_bad_conditions_and_markers_refused(self):
+        for changes in [dict(conditional='other'), dict(conditional=[]), dict(required_when=None),
+                        dict(required_when='window=open'), dict(required_when='[HC ' + 'x'*128),
+                        dict(required_when='[HC Holiday] window=open\n'),
+                        dict(required_when='[HC Holiday] window=open\r')]:
+            entry = self.entry(); entry.update(changes)
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'expectations conditional'):
+                audit.parse_expectations(json.dumps({'schema_version': 1, 'features': [entry]}))
+
+    def test_cover_without_enabled_director_is_not_required(self):
+        entry = next(e for e in audit.load_expectations() if e['feature'] == 'cover_slot')
+        for release in (False, True):
+            activity = audit.UseActivity(entries=[entry]) if release else audit.Activity(entries=[entry])
+            activity.observe('00:00:00 ' + ready('WeatherDays'))
+            activity.observe('00:00:00 ' + use('WeatherDays', 'cover_slot', 0))
+            activity.observe('00:31:00 ' + use('WeatherDays', 'cover_slot', 0))
+            self.assertEqual(activity.result()['features'][0]['status'], 'NOT_APPLICABLE')
+            activity.observe('[HC Seasons] state=fresh phase=winter source=calendar mode=calendar holiday=0')
+            self.assertEqual(activity.result()['features'][0]['status'], 'INERT')
+
+
 class UseActivityTests(unittest.TestCase):
     def report(self, server, client=()):
         activity = audit.UseActivity()
