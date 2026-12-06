@@ -38,6 +38,9 @@ class HCScenesPreflight : HCScenePreflight
     HCSceneChain Chain;
     bool TracksChain;
     bool NeedsLease;
+    // A passed receipt kept for a durable note reservation: its positions are
+    // the note's spawn permission, so it is never released as unclaimed.
+    bool Retained;
     int UnclaimedChecks;
 }
 
@@ -141,6 +144,7 @@ class HCScenesModule : HCModule
         cursor.UnclaimedChecks = 0;
         if (!cursor.Complete) { return -1; }
         if (!retain || !cursor.Passed) { m_Preflights.Remove(key); }
+        else { cursor.Retained = true; }
         HCSceneKits.HCSetRefusal(cursor.Reason);
         if (!cursor.Passed) { return 0; }
         positions = cursor.Positions;
@@ -169,7 +173,7 @@ class HCScenesModule : HCModule
                 else if (retained.NeedsLease) { reason = "no-lease"; }
             }
             else if (retained.TracksChain) { reason = "chain-closed"; }
-            if (retained.Complete)
+            if (retained.Complete && !retained.Retained)
             {
                 retained.UnclaimedChecks++;
                 if (reason == "" && retained.UnclaimedChecks >= 2) { reason = "unclaimed"; }
