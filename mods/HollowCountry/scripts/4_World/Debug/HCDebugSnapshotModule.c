@@ -29,6 +29,13 @@ class HCDebugSnapshotModule : HCModule
     protected ref HCPerfSnapshotSave m_Save;
     protected ref HCPerfBootBudget m_SaveBudget = new HCPerfBootBudget;
     protected ref array<ref HCDebugContributor> m_Builtins;
+    protected bool m_SaveScheduled;
+    protected ref HCStepTimer m_Steps = new HCStepTimer("DebugSnapshot");
+    protected int m_CaptureStep;
+    protected int m_EncodeStep;
+    protected int m_BeginStep;
+    protected int m_IoStep;
+    protected bool m_StepsDefined;
 
     override string GetName() { return "DebugSnapshot"; }
 
@@ -45,6 +52,14 @@ class HCDebugSnapshotModule : HCModule
         if (!IsEnabled(settings) || m_Running) { return; }
         if (!GetGame() || !GetGame().IsServer()) { return; }
         m_Refusal = "";
+        if (!m_StepsDefined)
+        {
+            m_CaptureStep = m_Steps.HCDefine("capture");
+            m_EncodeStep = m_Steps.HCDefine("encode");
+            m_BeginStep = m_Steps.HCDefine("image_begin");
+            m_IoStep = m_Steps.HCDefine("image_io");
+            m_StepsDefined = true;
+        }
         if (!m_AdmissionPrinted)
         {
             Print(HCV2Admission.Line("DebugSnapshot", true, "W5-122", false));
@@ -122,8 +137,19 @@ class HCDebugSnapshotModule : HCModule
         return true;
     }
 
-    protected void HCRefuse()
+    protected void HCRefuse(bool retrySnapshot = false)
     {
+        if (retrySnapshot)
+        {
+            // The failed writer drained its handles, or registration failed before any image step.
+            if (m_SaveScheduled) { HCSaveScheduler.HCUnregister(m_Save); }
+            m_SaveScheduled = false;
+            m_Save = null;
+            m_Snapshot = null;
+            m_Captured = false;
+            Print("[HC DebugSnapshot] reason=snapshot_store_fault action=retry_next_cycle");
+            return;
+        }
         Print("[HollowCountry] debug snapshot disabled: world/date/store fault; preserve snapshot.json, .tmp and .bak");
         OnStop();
         m_Refusal = "world_date_or_store_fault";
@@ -143,6 +169,29 @@ class HCDebugSnapshotModule : HCModule
     override void OnTick(float deltaTime)
     {
         if (!m_Running || !(deltaTime > 0)) { return; }
+        int started = TickCount(0);
+        int step = m_CaptureStep;
+        string label = "capture";
+        if (m_Save)
+        {
+            step = m_EncodeStep;
+            label = "encode";
+            if (m_Save.HCPhase() == 4) { step = m_BeginStep; label = "image_begin"; }
+            else if (m_Save.HCPhase() >= 5) { step = m_IoStep; label = "image_io"; }
+        }
+        bool scheduled = m_SaveScheduled;
+        HCAdvance(deltaTime);
+        // Registered image steps time their actual frame dispatch, rather than this poll.
+        if (scheduled) { return; }
+        int ticks = TickCount(started);
+        m_Steps.HCAdd(step, ticks);
+        m_Steps.HCItem(label, ticks);
+        m_Steps.HCEndTick(ticks);
+    }
+
+    protected void HCAdvance(float deltaTime)
+    {
+        if (!m_Running || !(deltaTime > 0)) { return; }
         m_Elapsed += deltaTime;
         m_SaveBudget.HCFrame(deltaTime);
         // Keep cadence independent of capture/save duration; do not queue images.
@@ -155,20 +204,46 @@ class HCDebugSnapshotModule : HCModule
         // slice target. Native calls cannot be interrupted; acceptance is pending.
         if (m_Save)
         {
-            m_SaveBudget.HCReset(HCDebugSnapshot.MAX_CONTRIBUTOR_POINTS, HCPerfConfig.HCGet().SliceMs);
-            while (m_SaveBudget.HCContinue())
+            if (m_SaveScheduled)
             {
-                int result = m_Save.HCStep();
-                HCReached.Mark("debug_snapshot.save_step");
-                if (result == HCSaveJob.STEP_FAILED) { m_Save = null; HCRefuse(); return; }
-                if (result == HCSaveJob.STEP_DONE)
+                if (m_Save.HCFaulted) { HCSaveScheduler.HCUnregister(m_Save); m_Save = null; m_SaveScheduled = false; HCRefuse(true); return; }
+                if (!m_Save.HCDirty && !m_Save.HCInFlight) { HCFinishSave(); }
+                return;
+            }
+            // Registration happens on the tick AFTER Begin, even if WorldSaves ticks later.
+            if (m_Save.HCPhase() >= 5 && m_Save.HCLargeImage())
+            {
+                HCSaveScheduler.HCRegister(m_Save);
+                if (!HCPerfConfig.HCGet().EnableSharedSaves || !HCSaveScheduler.HCRegistered(m_Save))
                 {
-                    HCReportSaved(m_Save.HCBytes());
-                    m_Save = null;
-                    m_Snapshot = null;
-                    break;
+                    HCSaveScheduler.HCUnregister(m_Save);
+                    HCRefuse(true);
+                    return;
+                }
+                m_Save.HCFrameTiming(m_Steps, m_IoStep);
+                m_SaveScheduled = true;
+                return;
+            }
+            // Encoding keeps its existing row/time budget, but cannot cross into Begin.
+            int result = HCSaveJob.STEP_MORE;
+            if (m_Save.HCPhase() < 4)
+            {
+                m_SaveBudget.HCReset(HCDebugSnapshot.MAX_CONTRIBUTOR_POINTS, HCPerfConfig.HCGet().SliceMs);
+                while (m_Save.HCPhase() < 4 && m_SaveBudget.HCContinue())
+                {
+                    result = m_Save.HCStep();
+                    HCReached.Mark("debug_snapshot.save_step");
+                    if (result != HCSaveJob.STEP_MORE) { break; }
                 }
             }
+            else
+            {
+                // Begin (phase 4) and each subsequent image stage take separate ticks.
+                result = m_Save.HCStep();
+                HCReached.Mark("debug_snapshot.save_step");
+            }
+            if (result == HCSaveJob.STEP_FAILED) { m_Save = null; HCRefuse(true); return; }
+            if (result == HCSaveJob.STEP_DONE) { HCFinishSave(); }
             return;
         }
         // One capture-lifecycle step per tick, including creation and bind.
@@ -196,6 +271,15 @@ class HCDebugSnapshotModule : HCModule
         m_Save.HCBind(PATH, m_Snapshot.HCDocument(), MAX_BYTES);
     }
 
+    protected void HCFinishSave()
+    {
+        if (m_SaveScheduled) { HCSaveScheduler.HCUnregister(m_Save); }
+        m_SaveScheduled = false;
+        HCReportSaved(m_Save.HCBytes());
+        m_Save = null;
+        m_Snapshot = null;
+    }
+
     protected void HCReportSaved(int bytes)
     {
         float now = GetGame().GetTickTime();
@@ -218,6 +302,8 @@ class HCDebugSnapshotModule : HCModule
             m_Refusal = "snapshot_shutdown_store_fault";
             Print("[HC PerfControl] DebugSnapshot shutdown save failed; preserve intent runtime=PENDING");
         }
+        if (m_SaveScheduled) { HCSaveScheduler.HCUnregister(m_Save); }
+        m_SaveScheduled = false;
         m_Save = null;
         m_Snapshot = null;
         m_Captured = false;

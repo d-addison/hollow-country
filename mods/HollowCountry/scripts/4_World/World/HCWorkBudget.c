@@ -266,6 +266,11 @@ class HCSaveJob
     // drains (HCFlush, Finish, nested flushes) always see 0 and never defer. A deferral sets
     // HCYieldDispatch and the dispatch loop ends; the open runs first in the next dispatch.
     static int HCDispatchStage;
+    // Consumed by the first image step only; never inherited by synchronous drains.
+    static bool HCDispatchTickIO;
+    static int HCIoDeferred;
+    static int HCIoForced;
+    static int HCSlowIO;
     static bool HCYieldDispatch;
     static int HCOpenDeferred;
     // R3 bundle 213: one 25.4 ms OpenFile on a just-closed .tmp (normally 5-8 ms); R3 bundle 214: the
@@ -302,6 +307,7 @@ class HCSaveJob
     int HCPeakTicks;   // slowest stage logged so far; the [HC Save] line prints only on a new peak
     // Checkpoint counters for the [HC Save] summary, per job so a parked job keeps its own.
     int HCStatStages;   // work stages; settle waits are counted in HCStatSettles (#386 P3a)
+    int HCStatSlowIO;
     int HCStatSettles;  // dispatches that only waited for the read settle (no file call ran)
     int HCStatStageMax;
     int HCStatStageMaxIndex;
@@ -311,6 +317,7 @@ class HCSaveJob
     int HCStatMaxPerTick;
     void HCResetStats()
     {
+        HCStatSlowIO = 0;
         HCStatStages = 0;
         HCStatSettles = 0;
         HCStatStageMax = 0;
@@ -457,6 +464,7 @@ class HCSaveScheduler : HCModule
     static bool HCFlush(HCSaveJob job, bool custodyBarrier = false)
     {
         // Synchronous: a flush started inside a scheduled stage must not inherit its stage or settle.
+        HCSaveJob.HCDispatchTickIO = false;
         HCSaveJob.HCDispatchStage = 0;
         HCSaveJob.HCDispatchSettle = false;
         if (!job || (!job.HCDirty && !job.HCInFlight)) { return true; }
@@ -519,8 +527,10 @@ class HCSaveScheduler : HCModule
     static void HCPumpFallback(HCSaveJob job)
     {
         if (!job || job.HCFaulted || !job.HCUrgent || !job.HCDirty || (HCPerfConfig.HCGet().EnableSharedSaves && HCRegistered(job))) { return; }
-        // Parameters are weak: a failing step may quarantine its owner, which unregisters and drops
-        // this job (build 151: NULL 'HCInFlight' after HCInfectedSaveJob.HCStep). Hold it for the call.
+        HCSaveJob.HCDispatchStage = 0;
+        HCSaveJob.HCDispatchSettle = false;
+        HCSaveJob.HCDispatchTickIO = false;
+        // Retain the job across a failing/quarantining step.
         HCSaveJob hold = job;
         int result = job.HCStep();
         job.HCInFlight = result == HCSaveJob.STEP_MORE;
@@ -540,7 +550,7 @@ class HCSaveScheduler : HCModule
     }
 
     // Runs ONE stage of a job and keeps it as the active job until it reports completion.
-    protected void HCRunStep(HCSaveJob job, float now)
+    protected void HCRunStep(HCSaveJob job, float now, bool tickIO)
     {
         // Parameters are weak: a failing step may quarantine its owner, which unregisters and drops
         // this job (build 151: NULL 'HCInFlight' after HCInfectedSaveJob.HCStep). Hold it for the call.
@@ -548,18 +558,24 @@ class HCSaveScheduler : HCModule
         HCSaveJob.HCOperation = "checkpoint";
         HCSaveJob.HCDispatchStage = m_TickStages;
         HCSaveJob.HCDispatchSettle = HCPriority(job) < 2;
+        HCSaveJob.HCDispatchTickIO = tickIO;
+        int slowBefore = HCSaveJob.HCSlowIO;
+        int deferredBefore = HCSaveJob.HCIoDeferred;
         int settleBefore = HCSaveJob.HCSettleDeferred;
         int started = TickCount(0);
         int result = job.HCStep();
         int ticks = TickCount(started);
+        HCSaveJob.HCDispatchTickIO = false;
         HCSaveJob.HCDispatchStage = 0;
         HCSaveJob.HCDispatchSettle = false;
-        // A settle wait runs no file call; count it apart so stages= stays the number of work stages.
+        // Settle and IO admission waits run no file call; keep stages= as work stages.
+        job.HCStatSlowIO += HCSaveJob.HCSlowIO - slowBefore;
         bool settleWait = HCSaveJob.HCSettleDeferred != settleBefore;
+        bool ioWait = HCSaveJob.HCIoDeferred != deferredBefore;
         if (settleWait) { job.HCStatSettles = job.HCStatSettles + 1; }
-        else { job.HCStatStages = job.HCStatStages + 1; }
+        else if (!ioWait) { job.HCStatStages = job.HCStatStages + 1; }
         job.HCStatTotalTicks = job.HCStatTotalTicks + ticks;
-        if (!settleWait && ticks > job.HCStatStageMax)
+        if (!settleWait && !ioWait && ticks > job.HCStatStageMax)
         {
             job.HCStatStageMax = ticks;
             job.HCStatStageMaxIndex = job.HCStatStages;
@@ -583,6 +599,7 @@ class HCSaveScheduler : HCModule
             {
                 job.HCPeakTicks = job.HCStatStageMax;
                 string timing = "[HC Save] job=" + job.HCName() + " stages=" + job.HCStatStages.ToString() + " settles=" + job.HCStatSettles.ToString() + " max_stage_ticks=" + job.HCStatStageMax.ToString() + " total_ticks=" + job.HCStatTotalTicks.ToString();
+                timing += " slow_io=" + job.HCStatSlowIO.ToString();
                 timing += " scheduler_ticks=" + job.HCStatJobTicks.ToString() + " max_stages_per_tick=" + job.HCStatMaxPerTick.ToString();
                 timing += " stage_limit=" + m_StageLimit.ToString() + " slowest_stage=" + job.HCStatStageMaxIndex.ToString() + " op=" + job.HCStatStageMaxOperation + " runtime=PENDING";
                 Print("" + timing);
@@ -596,7 +613,7 @@ class HCSaveScheduler : HCModule
             // Events and the search journal own their journal admission/failure readiness (the search
             // journal reports through HCJobFailed); an unrelated store must not become unready because
             // this one candidate failed.
-            if (job.HCName() == "EventJournal" || job.HCName() == "SearchJournal" || job.HCName() == "FactionConflictQuota" || job.HCName() == "FactionConflictOutcomes") { Print("[HC Save] job=" + job.HCName() + " state=failed reason=job_local runtime=PENDING"); }
+            if (job.HCName() == "EventJournal" || job.HCName() == "SearchJournal" || job.HCName() == "FactionConflictQuota" || job.HCName() == "FactionConflictOutcomes") { Print("[HC Save] job=" + job.HCName() + " state=failed reason=job_local slow_io=" + job.HCStatSlowIO.ToString() + " runtime=PENDING"); }
             else { m_Fault = "save_job_write_faulted"; }
         }
         job.HCResetStats();
@@ -625,7 +642,7 @@ class HCSaveScheduler : HCModule
         {
             m_TickStages = m_TickStages + 1;
             if (m_TickStages > job.HCStatMaxPerTick) { job.HCStatMaxPerTick = m_TickStages; }
-            HCRunStep(job, now);
+            HCRunStep(job, now, routine && HCWorkBudget.HCTickOpen() && !job.HCUrgent && !job.HCPreempt);
             HCReached.Mark("world_saves.stage");
             if (HCSaveJob.HCYieldDispatch)
             {
@@ -732,6 +749,7 @@ class HCSaveScheduler : HCModule
         m_TickStages = 0;
         m_DispatchedName = "";
         // A stage that threw leaves these set; start every dispatch clean, the aborted one included.
+        HCSaveJob.HCDispatchTickIO = false;
         HCSaveJob.HCDispatchStage = 0;
         HCSaveJob.HCYieldDispatch = false;
         HCSaveJob.HCDispatchSettle = false;
@@ -798,10 +816,14 @@ class HCSaveScheduler : HCModule
     protected void HCFrameSummary()
     {
         m_FrameWindow = 0;
-        if (m_FrameCount == 0) { return; }
+        if (m_FrameCount == 0 && HCSaveJob.HCIoDeferred == 0 && HCSaveJob.HCIoForced == 0 && HCSaveJob.HCSlowIO == 0) { return; }
         m_FrameSeq = m_FrameSeq + 1;
         // Same field shape as HCStepTimer lines so tick_cost_report counts worst_tick_ticks toward R2.
-        Print("[HC Step] owner=WorldSavesFrame window=" + m_FrameSeq.ToString() + " ticks=" + m_FrameCount.ToString() + " worst_tick_ticks=" + m_FrameWorst.ToString() + " worst_tick_items=" + m_FrameWorstStages.ToString() + " save_dispatch=" + m_FrameWorst.ToString() + " other=0 heaviest_item_ticks=0 heaviest=" + m_FrameWorstJob + " deferred_n=0 deferred_max_ticks=0; raw TickCount units; runtime acceptance pending");
+        string ioFields = " save_io_deferred=" + HCSaveJob.HCIoDeferred.ToString() + " io_forced=" + HCSaveJob.HCIoForced.ToString() + " slow_io=" + HCSaveJob.HCSlowIO.ToString();
+        Print("[HC Step] owner=WorldSavesFrame window=" + m_FrameSeq.ToString() + " ticks=" + m_FrameCount.ToString() + " worst_tick_ticks=" + m_FrameWorst.ToString() + " worst_tick_items=" + m_FrameWorstStages.ToString() + " save_dispatch=" + m_FrameWorst.ToString() + " other=0 heaviest_item_ticks=0 heaviest=" + m_FrameWorstJob + ioFields + " deferred_n=0 deferred_max_ticks=0; raw TickCount units; runtime acceptance pending");
+        HCSaveJob.HCIoDeferred = 0;
+        HCSaveJob.HCIoForced = 0;
+        HCSaveJob.HCSlowIO = 0;
         m_FrameCount = 0;
         m_FrameWorst = 0;
         m_FrameWorstStages = 0;
@@ -918,6 +940,10 @@ class HCStagedSaveImage
     // candidate that equals the primary must still clear that intent (clear_intent), so the
     // no-intent shortcut is only legal while this stays false.
     protected bool m_IntentWritten;
+    // Deadline starts at the first tick-IO deferral, belongs to this image only.
+    protected bool m_IoWaitStarted;
+    protected int m_IoWaitMs;
+    static const int HC_IO_DELAY_MS = 6000;
     // One verified primary per image instance: the path, the exact text this instance wrote or
     // read back and verified into it, and the invalidation epoch of that path when it did.
     // A candidate is skipped only when the path, the epoch and the whole text still match, so a
@@ -1164,6 +1190,8 @@ class HCStagedSaveImage
         m_Phase = 0;
         m_NoIntent = false;
         m_IntentWritten = false;
+        m_IoWaitStarted = false;
+        m_IoWaitMs = 0;
         m_TmpClosed = false;
         m_CopyClosed = false;
         HCResetSettle();
@@ -1256,6 +1284,32 @@ class HCStagedSaveImage
         return HCSaveJob.STEP_MORE;
     }
 
+    protected bool HCTickIoDeferred(string operation, bool tickIO, int dispatchStage)
+    {
+        if (!tickIO || dispatchStage < 1) { return false; }
+        int nowMs = GetGame().GetTime();
+        if (!m_IoWaitStarted)
+        {
+            m_IoWaitStarted = true;
+            m_IoWaitMs = nowMs;
+        }
+        int elapsed = nowMs - m_IoWaitMs;
+        // A clock wrap also releases admission; no shared estimate or heavy slot.
+        if (elapsed < 0 || elapsed >= HC_IO_DELAY_MS)
+        {
+            HCSaveJob.HCIoForced++;
+            return false;
+        }
+        HCSaveJob.HCIoDeferred++;
+        HCDeferOpen(operation);
+        return true;
+    }
+
+    protected void HCRecordSlowIO(int started)
+    {
+        if (TickCount(started) >= 8 * HCWorkBudget.HCTicksPerMs()) { HCSaveJob.HCSlowIO++; }
+    }
+
     // Optional prior verification leaves original files untouched. Every chunk
     // in phases 0..4 retains .tmp: partial temp/backup/primary is never admitted.
     // 0 write_tmp, 1 read_tmp, 2 copy_backup, 3 copy_primary, 4 read_primary,
@@ -1263,7 +1317,9 @@ class HCStagedSaveImage
     int HCStepImage()
     {
         // Consumed on entry: only the first image call of a scheduled stage may defer an open.
+        bool tickIO = HCSaveJob.HCDispatchTickIO;
         int dispatchStage = HCSaveJob.HCDispatchStage;
+        HCSaveJob.HCDispatchTickIO = false;
         HCSaveJob.HCDispatchStage = 0;
         bool settle = HCSaveJob.HCDispatchSettle;
         HCSaveJob.HCDispatchSettle = false;
@@ -1454,6 +1510,11 @@ class HCStagedSaveImage
         // Open/read/write/close each yield after ONE native file call; native
         // filesystem stalls cannot be preempted, only attributed.
         string operation = HCSaveJob.HCOperation;
+        int ioStarted;
+        // Check before even the open bookkeeping advances. Prior/source probes remain separate stages.
+        if (!m_Opened && !m_SourceAbsent && source != "" && (m_OpenStage == 1 || m_OpenStage == 3 || (m_OpenStage == 0 && !m_CheckPrior && m_Phase != 2)) && HCTickIoDeferred(operation, tickIO, dispatchStage)) { return HCSaveJob.STEP_MORE; }
+        if (!m_Opened && target != "" && source == "" && m_OpenStage <= 4 && HCTickIoDeferred(operation, tickIO, dispatchStage)) { return HCSaveJob.STEP_MORE; }
+        if (!m_StreamDone && m_ReadOpen && m_Piece == "" && (m_Opened || m_OpenStage >= 4) && HCTickIoDeferred(operation, tickIO, dispatchStage)) { return HCSaveJob.STEP_MORE; }
         if (!m_Opened)
         {
             if (m_OpenStage == 0)
@@ -1487,7 +1548,9 @@ class HCStagedSaveImage
                 if (source != "")
                 {
                     HCSaveJob.HCOperation = operation + "_open_read";
+                    ioStarted = TickCount(0);
                     m_Read = OpenFile(source, FileMode.READ);
+                    HCRecordSlowIO(ioStarted);
                     if (!m_Read) { return HCFail(); }
                     m_ReadOpen = true;
                     return HCSaveJob.STEP_MORE;
@@ -1502,7 +1565,9 @@ class HCStagedSaveImage
                     HCSaveJob.HCOperation = operation + "_open_write";
                     // From here an intent may exist on disk: the no-intent shortcut is off.
                     if (target == m_Temporary) { m_IntentWritten = true; }
+                    ioStarted = TickCount(0);
                     m_Write = OpenFile(target, FileMode.WRITE);
+                    HCRecordSlowIO(ioStarted);
                     if (!m_Write) { return HCFail(); }
                     m_WriteOpen = true;
                     return HCSaveJob.STEP_MORE;
@@ -1521,7 +1586,9 @@ class HCStagedSaveImage
         if (!m_StreamDone && m_ReadOpen)
         {
             HCSaveJob.HCOperation = operation + "_read";
+            ioStarted = TickCount(0);
             int count = ReadFile(m_Read, piece, HC_CHUNK_BYTES);
+            HCRecordSlowIO(ioStarted);
             if (count < 0 || count != piece.Length() || m_Offset + count > m_Limit) { return HCFail(); }
             if (m_CheckPrior && count > 0)
             {
@@ -1685,6 +1752,7 @@ class HCStagedSaveImage
     {
         // Even a faulted in-flight image must drain its handles through stages.
         // Synchronous: never inherit a scheduled stage index or settle from an enclosing HCStep.
+        HCSaveJob.HCDispatchTickIO = false;
         HCSaveJob.HCDispatchStage = 0;
         HCSaveJob.HCDispatchSettle = false;
         int result = HCSaveJob.STEP_MORE;
