@@ -55,6 +55,8 @@ def _contracts():
     package_data = ('tools/package/*.json', 'config/military-loot.json')
     common = (*package_data, 'config/loot-dispositions.json', 'mission/hollow-country/economy-profiles/*.json')
     return (
+        Contract('dead_drop_candidates', 'tools.audit.dead_drop_candidates',
+                 ('mission/hollow-country/world/dead-drop-candidates.json',)),
         Contract('ai_route_precompute', 'tools.package.ai_route_precompute', ai_route_precompute.OUTPUTS,
                  (ai_route_precompute.PINS, 'mission/hollow-country/ai/caravans.json',
                   'tools/setup/workshop_mods.json')),
@@ -452,6 +454,9 @@ def installed_snapshot(contract, values):
         if not callable(getattr(module, 'receipt_installed', None)):
             raise ValueError('world_generator_unsupported=' + name)
         return module.receipt_installed(name_world, values)
+    if name == 'dead_drop_candidates':
+        module = importlib.import_module(contract.module)
+        return module.receipt_installed(name_world, values)
     identities = {}
     if name == 'ai_route_precompute':
         from tools.package.ai_route_precompute import road_bytes
@@ -631,6 +636,8 @@ def regenerate(contract, values, scratch):
     if not worlds.is_legacy(name_world):
         if not callable(getattr(module, 'receipt_regenerate', None)):
             raise ValueError('world_generator_unsupported=' + contract.name)
+        return module.receipt_regenerate(name_world, values, scratch)
+    if contract.name == 'dead_drop_candidates':
         return module.receipt_regenerate(name_world, values, scratch)
     name, source = contract.name, values.get('source')
     load = lambda p: json.loads((ROOT / p).read_bytes())

@@ -171,7 +171,7 @@ not promises of a usable cellar, cabinet, wreck, road surface or AI spawn.
 Drive west along the coast. Zone `balota-cf3bbed7` center is
 **(3900, 4.9, 2330)** in `mission/hollow-country/ai/zones.json` (default held).
 The labels/radii of overlapping zones are authored data, not surveyed geography.
-The finite drop `hc-drop-balota` is at **x=4086,z=3005**, terrain Y resolved by
+Use the nearest drop from the admin dead drop list; terrain Y is resolved by
 engine (`mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c#HCDeadDrops.OnStart`, `#HCDeadDrops.OnTick`).
 
 - [ ] Approach listed held sites without watching their spawn points. Let normal
