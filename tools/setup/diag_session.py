@@ -278,6 +278,14 @@ def stage(plan):
     write_new(plan.runtime / MARKER, (json.dumps(receipt, indent=2) + '\n').encode())
 
 
+def stage_ray_probe(plan):
+    """Arm HCInteriorRayProbe before boot; registration reads the flag at RegisterModules."""
+    probe = plan.runtime / 'profiles/server/HollowCountry/rayprobe'
+    write_new(probe / 'arm.flag', b'armed\n')
+    write_new(probe / 'input.json', b'{"rows":[],"slice_ms":32,"units_per_tick":256}\n')
+    print('Ray probe armed in the server profile (slice_ms=32, units_per_tick=256).')
+
+
 def refresh(plan):
     """Synchronize loose runtime files; config changes require a fresh session tag."""
     root = plain(plan.runtime)
@@ -342,6 +350,9 @@ def main(argv=None):
                              '(' + ', '.join(sorted(DIAG_OPTIONAL)) + ')')
     parser.add_argument('--core-only', action='store_true',
                         help='load only the base addon (no Workshop dependencies, no AI addon)')
+    parser.add_argument('--ray-probe', action='store_true',
+                        help='--launch only: arm the interior ray probe in the server profile before boot '
+                             '(arm.flag plus input.json with slice_ms=32, units_per_tick=256)')
     args = parser.parse_args(argv)
     lease = ExitStack()
     try:
@@ -359,6 +370,8 @@ def main(argv=None):
             print('Loose sources refreshed; reload scripts/reopen resources as appropriate.')
         elif args.launch:
             stage(plan)
+            if args.ray_probe:
+                stage_ray_probe(plan)
             # Never retry: a lost response can follow a successful launch.
             result = winproc.run('powershell', [plan.launch_script()], attempts=1, timeout=240)
             if result.returncode:
