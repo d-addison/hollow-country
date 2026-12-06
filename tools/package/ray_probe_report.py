@@ -88,11 +88,38 @@ def report(data: dict) -> str:
         position = row['position']
         lines.append(f"| {escape(row['building_class'])} / {escape(position)} | {truth} | "
                      f"{escape(cells)} | {escape('; '.join(occluders) or 'no returned contact')} |")
+    if header.get('cold_first'):
+        lines += cold_section(groups, current)
     lines += ['', '## Cell order', '', 'Segment major, then type, then flag. '
               'Surface heights: origin, X−48, X+48, Z−48, Z+48. '
               'Short vertical offsets are ±0.5 × min(half-X, half-Z) on both local axes.', '']
     lines += [f'{i}. `{name}`' for i, name in enumerate(order)]
     return '\n'.join(lines) + '\n'
+
+
+def cold_section(groups: dict, current: list) -> list:
+    """Production cells cast before any sphere touched the row, against the same cells after it."""
+    out = ['', '## Cold first (production cells before the truth sphere)', '',
+           'Cold misses: rows whose nine production cells found nothing before the first sphere. '
+           'Rescued after touch: of those, rows the same nine cells found after the sphere. '
+           'Sphere ticks: median of the first and the second sphere at the same row.', '',
+           '| Class | Rows | Cold misses | Rescued after touch | Median sphere 1st | Median sphere 2nd |',
+           '| --- | ---: | ---: | ---: | ---: | ---: |']
+
+    def median(values: list) -> str:
+        values = sorted(v for v in values if isinstance(v, int) and v >= 0)
+        return str(values[len(values) // 2]) if values else '—'
+
+    for cls, members in sorted(groups.items()):
+        cold = [r for r in members if len(r.get('cold', '')) == 9]
+        if len(cold) != len(members) or any(set(r['cold']) - set('Ho-') for r in cold):
+            raise ValueError('invalid cold matrix')
+        misses = [r for r in cold if 'H' not in r['cold']]
+        rescued = sum(any(r['matrix'][i] == 'H' for i in current) for r in misses)
+        out.append(f"| {escape(cls)} | {len(members)} | {len(misses)} | {rescued} | "
+                   f"{median([r['sphere_ticks'] for r in members])} | "
+                   f"{median([r.get('sphere_ticks_second', -1) for r in members])} |")
+    return out
 
 
 def main() -> int:

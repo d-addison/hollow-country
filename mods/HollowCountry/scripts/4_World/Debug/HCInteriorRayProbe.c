@@ -30,6 +30,8 @@ class HCRayProbeInput
     ref array<ref HCRayProbeInputRow> rows;
     float slice_ms;
     int units_per_tick;
+    // 1: cast the nine production cells before any sphere touches the row.
+    int cold_first;
 }
 class HCRayProbeContact
 {
@@ -63,6 +65,12 @@ class HCRayProbeRow
     ref array<int> hit_counts = new array<int>;
     ref array<int> ticks = new array<int>;
     ref array<ref HCRayProbeContact> occluders = new array<ref HCRayProbeContact>;
+    // cold_first only: production cells before the truth sphere, with the
+    // production class/0.75 m/tilt filter; then a second sphere's cost.
+    string cold;
+    ref array<int> cold_ticks = new array<int>;
+    ref array<int> cold_hits = new array<int>;
+    int sphere_ticks_second = -1;
 }
 class HCRayProbeClass
 {
@@ -89,6 +97,7 @@ class HCRayProbeHeader
     float ticks_per_ms;
     float slice_ms;
     int units_per_tick;
+    int cold_first;
     ref array<string> cell_order = new array<string>;
     ref array<int> current_cells = new array<int>;
 }
@@ -130,6 +139,7 @@ class HCInteriorRayProbeModule : HCModule
     protected int m_Site;
     protected int m_Alternate;
     protected int m_Cell = -1;
+    protected int m_ColdCell;
     protected int m_Class;
     protected FileHandle m_File;
     protected int m_WriteStage;
@@ -197,6 +207,7 @@ class HCInteriorRayProbeModule : HCModule
         {
             if (m_Input.slice_ms > 0) { m_Slice = Math.Clamp(m_Input.slice_ms, 1, 32); }
             if (m_Input.units_per_tick > 0) { m_Units = Math.Clamp(m_Input.units_per_tick, 1, 256); }
+            if (m_Input.cold_first > 0) { m_Header.cold_first = 1; }
         }
         m_Header.slice_ms = m_Slice; m_Header.units_per_tick = m_Units;
         array<string> segments = {"p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "v0", "v+", "v-", "x1.5", "z1.5", "x3", "z3"};
@@ -333,6 +344,13 @@ class HCInteriorRayProbeModule : HCModule
             if (matched && matched != candidate) { ambiguous = true; }
             matched = candidate;
         }
+        if (m_Header.cold_first > 0 && row.truth_queries == 1)
+        {
+            m_Objects.Clear(); m_Cargos.Clear();
+            int secondStarted = TickCount(0);
+            GetGame().GetObjectsAtPosition3D(row.position, 0.75, m_Objects, m_Cargos);
+            row.sphere_ticks_second = TickCount(secondStarted);
+        }
         row.truth = "0";
         if (ambiguous) { row.truth = "amb"; }
         else if (matched)
@@ -400,6 +418,7 @@ class HCInteriorRayProbeModule : HCModule
         if (m_Cell < 0)
         {
             m_Class = m_ClassIndex.Get(row.building_class);
+            if (m_Header.cold_first > 0 && m_ColdCell < 9) { HCColdCast(row); return; }
             HCTruth(row); m_Cell = 0; return;
         }
         if (row.truth == "1" && !HCMatches(m_Truth, row))
@@ -451,6 +470,31 @@ class HCInteriorRayProbeModule : HCModule
         m_Hits.Clear(); m_Cell++;
         if (m_Cell >= 144) { HCComplete(row); }
     }
+    // One production cell per budget unit (p0-p2 default flags, p3-p8 ALLOBJECTS, Geom),
+    // matched like HCRayBuilding: hit object, else its parent.
+    protected void HCColdCast(HCRayProbeRow row)
+    {
+        vector coldStart; vector coldEnd;
+        HCSegment(m_ColdCell, row, coldStart, coldEnd);
+        RaycastRVParams coldRay = new RaycastRVParams(coldStart, coldEnd);
+        coldRay.type = ObjIntersectGeom;
+        if (m_ColdCell >= 3) { coldRay.flags = CollisionFlags.ALLOBJECTS; }
+        m_Hits.Clear();
+        int coldStarted = TickCount(0);
+        bool coldContact = DayZPhysics.RaycastRVProxy(coldRay, m_Hits);
+        row.cold_ticks.Insert(TickCount(coldStarted)); row.cold_hits.Insert(m_Hits.Count());
+        string coldCode = "-";
+        if (coldContact || m_Hits.Count() > 0) { coldCode = "o"; }
+        int coldStop = Math.Min(32, m_Hits.Count());
+        for (int c = 0; c < coldStop; c++)
+        {
+            RaycastRVResult coldHit = m_Hits[c];
+            if (!coldHit) { continue; }
+            if (HCMatches(coldHit.obj, row) || HCMatches(coldHit.parent, row)) { coldCode = "H"; }
+        }
+        row.cold += coldCode;
+        m_Hits.Clear(); m_ColdCell++;
+    }
     protected void HCContact(HCRayProbeRow row, RaycastRVResult first, RaycastRVResult nearest)
     {
         HCRayProbeContact info = new HCRayProbeContact;
@@ -490,7 +534,7 @@ class HCInteriorRayProbeModule : HCModule
         if (!currentHit && anyHit) { stats.rescued++; }
         if (row.truth == "1" && !row.stale) { m_Header.truth_found++; }
         if (row.truth == "amb") { m_Header.ambiguous++; }
-        m_Header.done++; m_Cell = -1; m_Truth = null;
+        m_Header.done++; m_Cell = -1; m_ColdCell = 0; m_Truth = null;
         if (m_Header.done % 100 == 0 || m_Header.done == m_Rows.Count()) { HCWriteBegin(); }
     }
     protected void HCWriteBegin()
