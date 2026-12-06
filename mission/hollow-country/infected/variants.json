@@ -6374,10 +6374,26 @@
   },
   "seasonal_rebalance": {
     "issue": 316,
-    "selector": "restart_bound; tools.package.infected_variety install --season winter, or --season-profile reading the persisted HCVisualSeasons clock (phase 3); recorded in the receipt; a season change needs rollback then install",
+    "selector": "restart_bound; --season selects explicitly; --season-profile reads director holiday/phase then legacy uptime; recorded in the receipt; a season change needs rollback then install",
     "after": "palette_rebalance",
     "basis": "each winter outfit replaces shares of its own non-winter stock outfit inside the stock medic event; weights are zero-sum, caps and loot values are donor-inherited, no class is zeroed",
     "seasons": {
+      "holiday": {
+        "transfers": [
+          {
+            "event": "InfectedCityTier1",
+            "from": "ZmbM_ClerkFat_Brown",
+            "to": "ZmbM_Santa",
+            "share": 2
+          },
+          {
+            "event": "InfectedVillageTier1",
+            "from": "ZmbM_FarmerFat_Beige",
+            "to": "ZmbM_Santa",
+            "share": 2
+          }
+        ]
+      },
       "winter": {
         "transfers": [
           {

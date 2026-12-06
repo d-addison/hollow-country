@@ -5,7 +5,7 @@ Authored palette rows and selected infected attachment rows change; other bytes 
 retained, except a missing/nonstandard XML declaration is normalized through
 xml_text to the double-quoted UTF-8 form. No CE extension is registered.
 Seasonal rows (seasonal_rebalance in variants.json) apply only when the install names
-a season (--season, or --season-profile reading the persisted HCVisualSeasons clock);
+a season (--season, or --season-profile reading the director, then legacy uptime);
 the season is fixed at install/upgrade time and recorded in the receipt. Winter
 medics follow the season of the last upgrade, rather than the live seasonal clock.
 A changed season automatically rolls back the receipted layer and reinstalls it.
@@ -33,7 +33,9 @@ MANAGED = 'hollow-country-infected'
 TARGET = 'db/events.xml'
 SPAWNABLE = 'cfgspawnabletypes.xml'
 PRESETS = 'cfgrandompresets.xml'
-SEASONS = ('spring', 'summer', 'autumn', 'winter')
+CLOCK_SEASONS = ('spring', 'summer', 'autumn', 'winter')
+SEASONS = CLOCK_SEASONS + ('holiday',)
+DIRECTOR_STATE = 'HollowCountry/season-director.json'
 SEASON_STATE = 'HollowCountry/visual-seasons.json'
 SEASON_CONFIG = 'HollowCountry/seasons.json'
 DEFAULT_PHASE_SECONDS = 604800
@@ -109,12 +111,22 @@ def season_transfers(policy, season):
 
 
 def season_from_profile(profile):
-    """Season of the persisted HCVisualSeasons clock, or None when it is unavailable.
+    """Resolved director holiday/phase, falling back to the legacy uptime clock.
 
     Offline mirror of HCVisualSeasons.HCPhase: elapsed seconds modulo four phases of
     PhaseSeconds. Missing or invalid state selects no season, like the runtime's -1.
     """
     profile = Path(profile)
+    try:
+        director = json.loads(read(profile / DIRECTOR_STATE, 4096))
+        if isinstance(director, dict) and type(director.get('Version')) is int and director['Version'] == 1:
+            if type(director.get('HolidayActive')) is int and director['HolidayActive'] == 1:
+                return 'holiday'
+            phase = director.get('ResolvedPhase')
+            if type(phase) is int and 0 <= phase < 4:
+                return CLOCK_SEASONS[phase]
+    except (OSError, ValueError):
+        pass
     try:
         state = json.loads(read(profile / SEASON_STATE, 4096))
     except (OSError, ValueError):
@@ -130,7 +142,7 @@ def season_from_profile(profile):
             phase_seconds = value
     except (OSError, ValueError):
         pass
-    return SEASONS[elapsed % (phase_seconds * 4) // phase_seconds]
+    return CLOCK_SEASONS[elapsed % (phase_seconds * 4) // phase_seconds]
 
 
 def substitute(original, stock, policy, season=None):
@@ -773,6 +785,8 @@ def rollback(mission):
 
 
 def _requested_season(args):
+    if args.season is not None:
+        return args.season
     if args.season_profile is not None:
         season = season_from_profile(args.season_profile)
         print('[HC Variety] season=' + str(season) + ' source=profile phase=install restart_required=1 runtime=PENDING')
@@ -787,15 +801,15 @@ def main():
     apply.add_argument('--mission', type=Path, required=True)
     apply.add_argument('--stock-events', type=Path, help='pristine events matching policy pin; default: validated bundle backup or current file')
     apply.add_argument('--off', action='store_true', help='restore receipt backup byte for byte')
-    choose = apply.add_mutually_exclusive_group()
+    choose = apply.add_argument_group('season selection; explicit --season overrides profile')
     choose.add_argument('--season', choices=SEASONS, help='restart-bound seasonal placement for this season')
-    choose.add_argument('--season-profile', type=Path, help='server profile directory; the season comes from its persisted visual-seasons clock')
+    choose.add_argument('--season-profile', type=Path, help='server profile directory; director holiday/phase, falling back to the uptime clock')
     undo = sub.add_parser('rollback')
     undo.add_argument('--mission', type=Path, required=True)
     preview = sub.add_parser('dry-run', help='report child counts without writing the mission')
     preview.add_argument('--mission', type=Path, required=True)
     preview.add_argument('--stock-events', type=Path, required=True)
-    pick = preview.add_mutually_exclusive_group()
+    pick = preview.add_argument_group('season selection; explicit --season overrides profile')
     pick.add_argument('--season', choices=SEASONS)
     pick.add_argument('--season-profile', type=Path)
     args = parser.parse_args()
