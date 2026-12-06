@@ -1,6 +1,6 @@
 // Map-agnostic phase 1 (P1-A): the one source of truth for which world the runtime is on and
 // what its extents, data root and road file are. Static, resolved once on first use with a game
-// present, never re-resolved; no file I/O and no writes (the profile marker is phase 2).
+// present, never re-resolved. P2-A resolves profile admission once at server startup.
 //
 // Native APIs (scripts-1.30.164423, identical in 164289): 3_Game/Global/Game.c:931 GetWorld(),
 // :934 string GetWorldName(); 3_Game/Global/World.c:82 proto int GetWorldSize().
@@ -21,6 +21,14 @@
 // stock placements to z 15842) is wider than the legacy 16000 bound, so that bound is never reused.
 // The method is WorldName(), not World(): a method named like the engine class World would make
 // unqualified calls resolve to the type (HC-E007).
+// Read DTO deliberately omits informational FirstBootUtc: unknown keys (including a future or
+// oddly typed timestamp) must not affect identity admission. No nonzero loaded defaults.
+class HCWorldProfileMarker
+{
+    int Version;
+    string WorldName;
+}
+
 class HCWorldProfile
 {
     static const string LEGACY_WORLD = "chernarusplus";
@@ -39,6 +47,158 @@ class HCWorldProfile
     protected static string s_Atmosphere;
     protected static string s_DataRoot;
     protected static string s_RoadFile;
+
+    static const string PROFILE_ROOT = "$profile:HollowCountry";
+    static const string MARKER_PATH = "$profile:HollowCountry/world-identity.json";
+    protected static bool s_ProfileResolved;
+    protected static bool s_ProfileAdmitted = true;
+    protected static string s_ProfileState = "unknown";
+    protected static string s_ProfileReason;
+
+    // These getters never cause IO. Clients and callers before server resolution stay unchanged.
+    static bool ProfileAdmitted() { return s_ProfileAdmitted; }
+    static string ProfileReason() { return s_ProfileReason; }
+
+    // Fixed legacy indicator: no settings, logs, defaults or directory traversal.
+    protected static bool HCHasWorldState()
+    {
+        if (FileExist("$profile:HollowCountry/world.json")) { return true; }
+        if (FileExist("$profile:HollowCountry/world.json.bak")) { return true; }
+        if (FileExist("$profile:HollowCountry/world.json.tmp")) { return true; }
+        if (FileExist("$profile:HollowCountry/escalation.json")) { return true; }
+        if (FileExist("$profile:HollowCountry/escalation.json.bak")) { return true; }
+        if (FileExist("$profile:HollowCountry/escalation.json.tmp")) { return true; }
+        if (FileExist("$profile:HollowCountry/settlement-decay.json")) { return true; }
+        if (FileExist("$profile:HollowCountry/settlement-decay.json.bak")) { return true; }
+        if (FileExist("$profile:HollowCountry/settlement-decay.json.tmp")) { return true; }
+        if (FileExist("$profile:HollowCountry/dead-drops.json")) { return true; }
+        if (FileExist("$profile:HollowCountry/dead-drops.json.bak")) { return true; }
+        if (FileExist("$profile:HollowCountry/dead-drops.json.tmp")) { return true; }
+        return FileExist("$profile:HollowCountry/Groups/state/");
+    }
+
+    // Raw native IO is the sole exemption from the profile gate; startup only, <=4096 bytes.
+    protected static bool HCReadMarker(string path, out string world, out string text)
+    {
+        if (!HCGroupIO.HCReadRaw(path, 4096, text)) { return false; }
+        if (!HCGroupIO.HCLooksWholeObject(path, 4096)) { return false; }
+        HCWorldProfileMarker marker;
+        string error;
+        if (!JsonFileLoader<HCWorldProfileMarker>.LoadData(text, marker, error) || !marker) { return false; }
+        if (marker.Version < 1 || marker.WorldName == "") { return false; }
+        string canonical = HCBuildIdentity.CanonicalWorld(marker.WorldName);
+        if (marker.WorldName != canonical) { return false; }
+        world = marker.WorldName;
+        return true;
+    }
+
+    protected static bool HCPromoteMarker(string intended, string intendedWorld)
+    {
+        if (!CopyFile(MARKER_PATH + ".tmp", MARKER_PATH)) { return false; }
+        string actual;
+        string actualWorld;
+        if (!HCReadMarker(MARKER_PATH, actualWorld, actual)) { return false; }
+        if (actual != intended || actualWorld != intendedWorld) { return false; }
+        return DeleteFile(MARKER_PATH + ".tmp");
+    }
+
+    protected static bool HCWriteMarker(int nowUtc)
+    {
+        if (!FileExist(PROFILE_ROOT) && !MakeDirectory(PROFILE_ROOT)) { return false; }
+        string intended = "{\"Version\":1,\"WorldName\":\"" + s_World;
+        intended += "\",\"FirstBootUtc\":" + nowUtc.ToString() + "}";
+        FileHandle handle = OpenFile(MARKER_PATH + ".tmp", FileMode.WRITE);
+        if (!handle) { return false; }
+        FPrint(handle, intended);
+        CloseFile(handle);
+        string staged;
+        string stagedWorld;
+        if (!HCReadMarker(MARKER_PATH + ".tmp", stagedWorld, staged)) { return false; }
+        if (staged != intended || stagedWorld != s_World) { return false; }
+        return HCPromoteMarker(intended, s_World);
+    }
+
+    protected static void HCRefuseProfile(string state, string reason, string markerWorld = "")
+    {
+        s_ProfileState = state;
+        s_ProfileAdmitted = false;
+        s_ProfileReason = reason;
+        string line = "[HC World] " + reason;
+        if (reason == "profile_world_mismatch") { line += " profile=" + markerWorld; }
+        line += " world=" + s_World;
+        line += " action=move_profile_HollowCountry";
+        Print("" + line);
+    }
+
+    // Called once in HCServer.Start, before any profile self-test/settings/module activity.
+    // nowUtc comes from 4_World; this 3_Game class must never call HCGroupClock.
+    static void HCResolveProfile(int nowUtc)
+    {
+        if (s_ProfileResolved) { return; }
+        if (GetGame() && !GetGame().IsServer()) { return; }
+        s_ProfileResolved = true;
+        HCResolve();
+        if (s_World == "")
+        {
+            HCRefuseProfile("unknown", "profile_world_unknown");
+            return;
+        }
+        bool hasMarker = FileExist(MARKER_PATH);
+        string markerWorld;
+        string markerText;
+        bool valid = false;
+        if (hasMarker) { valid = HCReadMarker(MARKER_PATH, markerWorld, markerText); }
+        if (!valid)
+        {
+            string pendingWorld;
+            string pendingText;
+            if (HCReadMarker(MARKER_PATH + ".tmp", pendingWorld, pendingText))
+            {
+                // A foreign pending marker cannot authorize writes on this world.
+                if (pendingWorld != s_World)
+                {
+                    HCRefuseProfile("mismatch", "profile_world_mismatch", pendingWorld);
+                    return;
+                }
+                if (HCPromoteMarker(pendingText, pendingWorld))
+                {
+                    valid = true;
+                    markerWorld = pendingWorld;
+                    Print("[HC World] profile_marker action=promoted_tmp");
+                }
+            }
+        }
+        if (valid)
+        {
+            if (markerWorld != s_World) { HCRefuseProfile("mismatch", "profile_world_mismatch", markerWorld); return; }
+            s_ProfileState = "marker";
+            return;
+        }
+        if (hasMarker && !s_Legacy) { HCRefuseProfile("invalid", "profile_marker_invalid"); return; }
+        bool hasState = HCHasWorldState();
+        if (hasState && !s_Legacy) { HCRefuseProfile("mismatch", "profile_world_mismatch", "legacy-unmarked"); return; }
+        s_ProfileState = "fresh";
+        if (hasState) { s_ProfileState = "legacy"; }
+        bool preserved = true;
+        if (hasMarker)
+        {
+            string invalidPath = MARKER_PATH + ".invalid";
+            if (FileExist(invalidPath)) { preserved = DeleteFile(invalidPath); }
+            if (preserved) { preserved = CopyFile(MARKER_PATH, invalidPath); }
+        }
+        if (preserved && HCWriteMarker(nowUtc))
+        {
+            if (hasMarker) { Print("[HC World] profile_marker_invalid action=rewritten_legacy world=chernarusplus"); }
+            Print("[HC World] profile_marker action=written world=" + s_World);
+            return;
+        }
+        if (s_Legacy)
+        {
+            Print("[HC World] profile_marker_write_failed action=retry_next_boot");
+            return;
+        }
+        HCRefuseProfile("fresh", "profile_marker_write_failed");
+    }
 
     // Resolves once a game exists. Without a game nothing is cached and every getter answers as
     // for an unknown world (size 0, no data root).
@@ -186,13 +346,12 @@ class HCWorldProfile
         return soft.Find(name) >= 0;
     }
 
-    // Exactly one [HC World] line per boot (map-agnostic design B.6). The profile marker is phase 2,
-    // so profile=unchecked until then.
+    // Exactly one world summary per boot (B.6); marker diagnostics are separate operator signals.
     static void Report()
     {
         if (s_Reported) { return; }
         HCResolve();
-        if (!s_Resolved) { return; }
+        if (!s_ProfileResolved) { return; }
         s_Reported = true;
         string legacyText = "false";
         if (s_Legacy) { legacyText = "true"; }
@@ -210,7 +369,7 @@ class HCWorldProfile
         line += " loose=" + s_LooseMax.ToString();
         line += " atmosphere=" + atmosphereText;
         line += " data_root=" + rootText;
-        line += " profile=unchecked";
+        line += " profile=" + s_ProfileState;
         Print("" + line);
     }
 }

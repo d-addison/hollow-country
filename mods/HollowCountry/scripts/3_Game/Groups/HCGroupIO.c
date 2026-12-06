@@ -250,6 +250,7 @@ class HCRecoveryGate
 
     static bool HCAllowRead(string path)
     {
+        if (!HCWorldProfile.ProfileAdmitted() && path.IndexOf("$profile:HollowCountry") == 0) { return false; }
         string name = HCStoreFor(path);
         return name == "" || HCReady(name);
     }

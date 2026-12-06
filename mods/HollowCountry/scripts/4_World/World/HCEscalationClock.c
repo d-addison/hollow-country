@@ -24,6 +24,7 @@ class HCV2ThreatStore<Class T>
 
     static bool CanOpen(string path)
     {
+        if (!HCRecoveryGate.HCAllowWrite(path)) { return false; }
         if (!HCRecoveryGate.HCAllowRead(path)) { return false; }
         if (!FileExist("$profile:HollowCountry") && !MakeDirectory("$profile:HollowCountry")) return false;
         if (!s_Recovered) { s_Recovered = new map<string, bool>; }
@@ -55,6 +56,7 @@ class HCV2ThreatStore<Class T>
     // Legacy content-only names remain readable (unknown age sorts oldest).
     static bool HCArchiveFirstPending(string path, int limit)
     {
+        if (!HCRecoveryGate.HCAllowWrite(path)) { return false; }
         string original;
         if (!HCPersistenceDisposition.HCReadArchive(path, limit, original, true)) { return false; }
         string suffix = ".interrupted-first-" + original.Length().ToString() + "-" + original.Hash().ToString();
@@ -138,6 +140,7 @@ class HCV2ThreatStore<Class T>
     // iterator before mutation. On overflow retain evidence for operator cleanup.
     static void HCPruneContentArchives(string path, string keep)
     {
+        if (!HCRecoveryGate.HCAllowWrite(path)) { return; }
         int split = path.LastIndexOf("/") + 1;
         if (split < 1 || split >= path.Length()) { return; }
         string root = path.Substring(0, split);
@@ -196,6 +199,7 @@ class HCV2ThreatStore<Class T>
     // pending image. Never discard a torn primary: it may hold committed state.
     static bool HCRetireFirstPending(string path, string pending, int limit)
     {
+        if (!HCRecoveryGate.HCAllowWrite(path) || !HCRecoveryGate.HCAllowWrite(pending)) { return false; }
         if (FileExist(path) || FileExist(path + ".bak")) { return false; }
         if (!HCArchiveFirstPending(pending, limit)) { return false; }
         return DeleteFile(pending) && !FileExist(pending);
@@ -205,6 +209,7 @@ class HCV2ThreatStore<Class T>
     // primary by content before touching it; retain pending until whole readback.
     static bool HCPromoteWholePending(string path, string pending, int limit)
     {
+        if (!HCRecoveryGate.HCAllowWrite(path) || !HCRecoveryGate.HCAllowWrite(pending)) { return false; }
         string intended;
         if (!HCGroupIO.HCReadRaw(pending, limit, intended)) { return false; }
         if (FileExist(path))
@@ -223,6 +228,7 @@ class HCV2ThreatStore<Class T>
     // Any existing backup keeps the verified-predecessor recovery below.
     static void HCRecoverInterrupted(string path)
     {
+        if (!HCRecoveryGate.HCAllowWrite(path)) { return; }
         // Promotion, backup restore and archive rewrite the primary outside the image writer.
         HCStagedSaveImage.HCForget(path);
         string tmp = path + ".tmp";
@@ -336,6 +342,7 @@ class HCV2ThreatStore<Class T>
     // retain new primary, old backup and intent; clear_intent admits new primary.
     int SaveStep(string path, T state, int limit, int revision = 0)
     {
+        if (!HCRecoveryGate.HCAllowWrite(path)) { return HCSaveJob.STEP_FAILED; }
         if (m_SaveFault) { return HCSaveJob.STEP_FAILED; }
         if (!m_SaveImage.Active())
         {
