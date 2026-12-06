@@ -135,7 +135,7 @@ class HCSeasonVisualClient
             if (m_Conflict) { return false; }
             if (phaseCode != m_Phase)
             {
-                HCRefuse("snapshot_version_revision");
+                HCRefuse("snapshot_conflict");
                 return false;
             }
             if (now < m_ReceivedAt)

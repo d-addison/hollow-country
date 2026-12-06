@@ -129,7 +129,8 @@ class HCClientPresentation
             m_Seasons.HCRejectSnapshot(v2);
             return;
         }
-        if ((v2 && version != HCSeasonVisualPolicy.VERSION_V2) || (!v2 && version != HCSeasonVisualPolicy.VERSION))
+        // A wrong v1 version keeps the old path: HCApplyServer refuses it as before.
+        if (v2 && version != HCSeasonVisualPolicy.VERSION_V2)
         {
             m_Seasons.HCRejectSnapshot(true);
             return;
