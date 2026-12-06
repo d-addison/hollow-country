@@ -189,6 +189,46 @@
       "message": "CopyFile in a synchronous startup loop via HCRadioChatter.OnStart -> HCLeadStore.Save -> HCLeadStore.HCCheckpointStep -> HCStagedSaveImage.HCStepImage; enqueue bounded startup work",
       "native": false,
       "reason": "W1-03 staged save: the native CopyFile stages replace the former OpenFile copy stages one-for-one (one stage per tick, SaveStagesPerTick/SaveStageTargetMs bound). Still reachable from a synchronous startup save; Wave 2 moves startup saves onto HCSaveScheduler. Path-insensitive offline candidate; no native acceptance."
+    },
+    {
+      "rule": "HC-P003",
+      "path": "mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c",
+      "line": 91,
+      "symbol": "HCDeadDrops.HCPrepareRetry",
+      "key": "FileExist#1",
+      "message": "FileExist reachable via HCDeadDrops.OnTick -> HCDeadDrops.HCRetrySave -> HCDeadDrops.HCPrepareRetry",
+      "native": false,
+      "reason": "deaddrops-retry: fault path only; runs at most once per 60-300 s after a failed DeadDrops save, capped at 30 attempts per session, behind the shared tick budget and HCHeavyAdmit(\"deaddrops_retry\", 8); three FileExist checks and the reviewed HCV2ThreatStore.HCRecoverInterrupted repair of one small store file (Opus design review 2026-12-06)."
+    },
+    {
+      "rule": "HC-P003",
+      "path": "mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c",
+      "line": 91,
+      "symbol": "HCDeadDrops.HCPrepareRetry",
+      "key": "FileExist#2",
+      "message": "FileExist reachable via HCDeadDrops.OnTick -> HCDeadDrops.HCRetrySave -> HCDeadDrops.HCPrepareRetry",
+      "native": false,
+      "reason": "deaddrops-retry: fault path only; runs at most once per 60-300 s after a failed DeadDrops save, capped at 30 attempts per session, behind the shared tick budget and HCHeavyAdmit(\"deaddrops_retry\", 8); three FileExist checks and the reviewed HCV2ThreatStore.HCRecoverInterrupted repair of one small store file (Opus design review 2026-12-06)."
+    },
+    {
+      "rule": "HC-P003",
+      "path": "mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c",
+      "line": 91,
+      "symbol": "HCDeadDrops.HCPrepareRetry",
+      "key": "FileExist#3",
+      "message": "FileExist reachable via HCDeadDrops.OnTick -> HCDeadDrops.HCRetrySave -> HCDeadDrops.HCPrepareRetry",
+      "native": false,
+      "reason": "deaddrops-retry: fault path only; runs at most once per 60-300 s after a failed DeadDrops save, capped at 30 attempts per session, behind the shared tick budget and HCHeavyAdmit(\"deaddrops_retry\", 8); three FileExist checks and the reviewed HCV2ThreatStore.HCRecoverInterrupted repair of one small store file (Opus design review 2026-12-06)."
+    },
+    {
+      "rule": "HC-P003",
+      "path": "mods/HollowCountry/scripts/4_World/World/HCDeadDrops.c",
+      "line": 94,
+      "symbol": "HCDeadDrops.HCPrepareRetry",
+      "key": "FileExist#4",
+      "message": "FileExist reachable via HCDeadDrops.OnTick -> HCDeadDrops.HCRetrySave -> HCDeadDrops.HCPrepareRetry",
+      "native": false,
+      "reason": "deaddrops-retry: fault path only; runs at most once per 60-300 s after a failed DeadDrops save, capped at 30 attempts per session, behind the shared tick budget and HCHeavyAdmit(\"deaddrops_retry\", 8); three FileExist checks and the reviewed HCV2ThreatStore.HCRecoverInterrupted repair of one small store file (Opus design review 2026-12-06)."
     }
   ]
 }
