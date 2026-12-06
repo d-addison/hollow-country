@@ -2053,7 +2053,7 @@
       "scope": "runtime",
       "conditional": "optional-dependency",
       "required_when": "[HC Seasons] weather_backend_detected",
-      "note": "The shipped weather-backends.json CfgPatches list is empty and never matches until the MDGA CfgPatches names are verified."
+      "note": "The shipped weather-backends.json CfgPatches list is empty on purpose (MDGA reads the sky in normal play, so HC keeps it); NOT_APPLICABLE unless an operator lists a backend."
     },
     {
       "module": "WeatherDays",
