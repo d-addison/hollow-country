@@ -756,7 +756,7 @@ class HCDeadDrops : HCModule
                 if (m_Unsaved) { dirty = 1; }
                 string finalLine = "[HC Save] job=DeadDrops state=final_attempt result=skipped reason=pending_tmp_unresolved dirty=" + dirty.ToString() + " action=boot_recovery";
                 if (m_RevocationsUnsaved > 0) { finalLine += " revocations_unsaved=" + m_RevocationsUnsaved.ToString(); }
-                Print(finalLine);
+                Print("" + finalLine);
             }
             else
             {
