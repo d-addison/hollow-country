@@ -5262,7 +5262,7 @@
         "reason": "native_receiver_audit_refused"
       },
       "Land_wreck_truck01_aban1_green_DE": {
-        "stock_sha256": "613cd1bec07ed2a41fc207c5f78b292cd7e03fed00b16b074a869a08acc23f4a",
+        "stock_sha256": "fc6711f1b25312c5fe67af03436cf4e7910b8a7d6c6bc98383c0a7a613c9449e",
         "model": "dz\\structures\\wrecks\\vehicles\\wreck_truck01_aban1_green.p3d",
         "floor_y_m": -0.242188,
         "points": [
@@ -5351,7 +5351,7 @@
         "reason": "native_receiver_audit_refused"
       },
       "Land_wreck_truck01_aban2_green_DE": {
-        "stock_sha256": "0faccb6771ff95f6b2f4ad10f5ae5ab9b9f080bae0b6e12366b1cc54d81afc91",
+        "stock_sha256": "3b2ad01bb45a93fcf3323d6b302ad0b860f4a09b4b2e9db65294744b7a41c92c",
         "model": "dz\\structures\\wrecks\\vehicles\\wreck_truck01_aban2_green.p3d",
         "floor_y_m": -0.242188,
         "points": [
