@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "build": "1.30.164423",
+  "build": "1.30.164446",
   "steam": {
-    "221100": "27029119",
-    "223350": "26871320",
-    "830640": "26871359"
+    "221100": "27256956",
+    "223350": "27117878",
+    "830640": "27117932"
   },
-  "server_scripts_pbo_sha256": "ea75a8ffb69304f2ee15c0dd60094a93e033a516a08a26d1eaf4c7ea25d91c60",
-  "engine_build": "1.30.164423.89",
+  "server_scripts_pbo_sha256": "36fd71c0b7ae8399d9703db95bcb9689ec628a4dacf0e3944fe37af3bd283250",
+  "engine_build": "1.30.164446.90",
   "stock_missions": {
     "1.30.164289": {
       "db/globals.xml": "913abd8a464fab1ccf775f6b48c13387d9ed613af0399f6c949a61376afd35c9",
@@ -19,6 +19,12 @@
       "db/globals.xml": "913abd8a464fab1ccf775f6b48c13387d9ed613af0399f6c949a61376afd35c9",
       "cfgeconomycore.xml": "b5a88d6d5a79e8c1e272d63a608eb02107d444169aa993348430dd6c9f4dd503",
       "mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16",
+      "mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4"
+    },
+    "1.30.164446": {
+      "db/globals.xml": "913abd8a464fab1ccf775f6b48c13387d9ed613af0399f6c949a61376afd35c9",
+      "cfgeconomycore.xml": "b5a88d6d5a79e8c1e272d63a608eb02107d444169aa993348430dd6c9f4dd503",
+      "mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d",
       "mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4"
     }
   }

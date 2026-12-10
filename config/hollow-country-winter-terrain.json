@@ -32,7 +32,7 @@
   },
   "target": {
     "world": "chernarusplus",
-    "game_build": "1.30.164423",
+    "game_build": "1.30.164446",
     "season_owner": "HCSeasonDirector",
     "phase_seconds": 604800,
     "cycle_phases": 4,

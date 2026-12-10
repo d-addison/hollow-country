@@ -24,7 +24,7 @@
   "orientation": "roll=-atan2(aside.y, up.y), pitch=atan2(dir.y, |dir.xz|), yaw=atan2(dir.x, dir.z), a=atan2(dir.z, dir.x); position = classed-object xyz"
  },
  "sources": {
-  "stock_proto_sha256": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16",
+  "stock_proto_sha256": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d",
   "native_censuses": [
    {
     "native_run_id": "775356aaf00292026ca718421e9e68bf",

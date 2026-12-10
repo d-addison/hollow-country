@@ -41,7 +41,7 @@
     "observed_candidates": null
   },
   "evidence": {
-    "native_scripts": "~/.cache/hollow-country/native-scripts/scripts-1.30.164423",
+    "native_scripts": "~/.cache/hollow-country/native-scripts/scripts-1.30.164446",
     "stock_chernarus_events_sha256": "4089710dfa15515261167dc769206059b426ab9c7a28b06cb3af505195f869a6",
     "hc14_manifest_sha256": "2817063b637e9e9be0950eb6e4e1d1c9135773d511bd75be4bf01b141ead132f",
     "hc15_roster_sha256": "dd2d93857bb06952d12f81542c3ac708ea38a90a512db1a86c47b632c2ba1398",
@@ -84,7 +84,7 @@
         "source": "installed DayZ base game; no third-party author claim"
       },
       "version": {
-        "game_build": "1.30.164423",
+        "game_build": "1.30.164446",
         "addon": "addons/characters_zombies.pbo",
         "addon_sha256": "a8409874656403205bd125d886298e046aa71910da8b15a9815e55839ff85a4a"
       },
@@ -196,7 +196,7 @@
         "source": "installed DayZ base game; no third-party author claim"
       },
       "version": {
-        "game_build": "1.30.164423",
+        "game_build": "1.30.164446",
         "addon": "addons/animals.pbo",
         "addon_sha256": "1794db4c59587de3c70e81e6e6a4cc0001570f182e6effa2a8efb5406192c9d7"
       },
