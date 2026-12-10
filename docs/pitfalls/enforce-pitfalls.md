@@ -84,7 +84,7 @@ Comments under `mods/` that cite a build or issue and say what failed. Open the 
 
 ### `mods/HollowCountry/scripts/3_Game/HCBuildIdentity.c`
 
-- Native evidence: GetGame().GetVersion(out string) on the real engine returned "1.30.164289.70" (interior-sampler-001 census.json "version") and "1.30.164423.89" (local boot 2026-12-04, build 219 RPT [HC Identity] line). The reviewed script snapshots are "1.30.164289" and "1.30.164423" (native-scripts cache; config/dayz-build.json pins 1.30.164423).
+- Native evidence: GetGame().GetVersion(out string) on the real engine returned "1.30.164289.70" (interior-sampler-001 census.json "version") and "1.30.164423.89" (local boot 2026-12-04, build 219 RPT [HC Identity] line). DayZ 1.30.164446 (public 2026-12-09): the installed server and client executables carry the version string "1.30.164446.90"; no boot has ...
 
 ### `mods/HollowCountry/scripts/4_World/Core/HCMigrationRunner.c`
 

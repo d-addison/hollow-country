@@ -4,14 +4,16 @@
 // Native evidence: GetGame().GetVersion(out string) on the real engine returned
 // "1.30.164289.70" (interior-sampler-001 census.json "version") and
 // "1.30.164423.89" (local boot 2026-12-04, build 219 RPT [HC Identity] line).
-// The reviewed script snapshots are "1.30.164289" and "1.30.164423"
-// (native-scripts cache; config/dayz-build.json pins 1.30.164423).
-// Exactly these four strings are admitted. Other suffix digits (".7x", ".700")
+// DayZ 1.30.164446 (public 2026-12-09): the installed server and client executables
+// carry the version string "1.30.164446.90"; no boot has observed it yet.
+// The reviewed script snapshots are "1.30.164289", "1.30.164423" and "1.30.164446"
+// (native-scripts cache; config/dayz-build.json pins 1.30.164446).
+// Exactly these six strings are admitted. Other suffix digits (".7x", ".700")
 // and longer numbers ("1.30.1642890") have not been observed, so they refuse
 // until qualified; surrounding whitespace and the empty string refuse too.
 // Compare is exact and case-sensitive.
 // The journal stamp stays CANONICAL_BUILD ("1.30.164289") for every admitted
-// build, so stores written on 164289 keep matching after the 164423 update.
+// build, so stores written on 164289 keep matching after the 164423 and 164446 updates.
 // Wave 8 #165: alias-aware gates and a fixed per-gate refusal set.
 // Source/synthetic qualification only; runtime acceptance remains pending.
 class HCBuildIdentity
@@ -21,6 +23,9 @@ class HCBuildIdentity
     // DayZ 1.30.164423 (2026-12 update): reviewed snapshot and observed full version.
     static const string UPDATE_BUILD = "1.30.164423";
     static const string UPDATE_FULL_BUILD = "1.30.164423.89";
+    // DayZ 1.30.164446 (2026-12-09 update): reviewed snapshot and the executable version string.
+    static const string UPDATE2_BUILD = "1.30.164446";
+    static const string UPDATE2_FULL_BUILD = "1.30.164446.90";
     // Fixed bit set: legacy/shared (bit 1) + two XAI gates (bits 4, 16). Unknown caller tags
     // share bit 1, so arbitrary input can never grow a map or log without bound.
     // Shared across mission restarts; successes do not consume a bit.
@@ -79,6 +84,8 @@ class HCBuildIdentity
         if (engineBuild == NATIVE_FULL_BUILD) return true;
         if (engineBuild == UPDATE_BUILD) return true;
         if (engineBuild == UPDATE_FULL_BUILD) return true;
+        if (engineBuild == UPDATE2_BUILD) return true;
+        if (engineBuild == UPDATE2_FULL_BUILD) return true;
         return Refuse(engineBuild, SeenWorld(), "build_mismatch", gate);
     }
 
