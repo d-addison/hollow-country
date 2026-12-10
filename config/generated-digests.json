@@ -980,7 +980,7 @@
         "tools/package/datamined_items.py": "67f8c91a918280f79d833886b26c0c481163b8170aa73b43627d33ac2ba93f0a",
         "tools/package/economy.py": "6a7b02acfe8e5afe8577c7393e77b4af50864d6b034a65a9d6e776c1047235fd",
         "tools/package/firearms.py": "7d1313629214f33bcf2f1e3234ac8eea3446fdb7473a5f8bbc02d700bd933204",
-        "tools/package/generated_digests.py": "5d9de8a7316290e27744c7069c54eccd7c6f83ddd292740cd38173ba949250a8",
+        "tools/package/generated_digests.py": "1fba16ad1940143c96ba35e8153979cc3b3848445219fbe3afdb741511baf580",
         "tools/package/gui_icons.py": "e037796afe9ced976ad6ae8dc52bbaa4c9518c084000958a8028abcb94d3367f",
         "tools/package/hash_cache.py": "038e7c80b8e7544e2a41bc995a272271839cab67717bc5eafbdac2084f4e6d05",
         "tools/package/hc_events.py": "6186d0947f1aaed6ca328ea9c5e5caffe13e35233a3599af48f728230ba12132",

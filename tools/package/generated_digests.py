@@ -139,20 +139,63 @@ _LARGE_SHA = {}
 LARGE_FILE = 16 * 1024 * 1024
 
 
+# Large installed files (PBOs over /mnt) cost most of a release check: about 6 minutes of
+# streaming per process on this host. Their hashes persist across processes, keyed on the full
+# stat identity (path, device, inode, size, mtime, ctime); any rewrite (a Steam update) changes
+# the key. HC_FILE_SHA_CACHE=0 turns the persistent layer off.
+FILE_SHA_CACHE = Path.home() / '.cache/hollow-country/file-sha'
+
+
+def _stat_key(path, stat):
+    return '\0'.join(map(str, (os.path.abspath(os.fspath(path)), stat.st_dev, stat.st_ino, stat.st_size,
+                                stat.st_mtime_ns, stat.st_ctime_ns)))
+
+
+def _persisted_sha(key):
+    if os.environ.get('HC_FILE_SHA_CACHE') == '0':
+        return None, None
+    entry = FILE_SHA_CACHE / (hashlib.sha256(key.encode()).hexdigest() + '.json')
+    try:
+        record = json.loads(entry.read_bytes())
+        if record.get('key') == key and len(record.get('sha256', '')) == 64:
+            return entry, record['sha256']
+    except (OSError, ValueError, AttributeError):
+        pass
+    return entry, None
+
+
 def file_sha(path):
     # Installed PBOs are hashed by several contracts and again after generation.
-    # Within one process, reuse a large file's hash while its stat identity holds.
-    stat = Path(path).stat()
-    key = (os.fspath(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
-    if stat.st_size >= LARGE_FILE and key in _LARGE_SHA:
+    # Reuse a large file's hash while its stat identity holds (in process, then on disk).
+    path = Path(path)
+    stat = path.stat()
+    large = stat.st_size >= LARGE_FILE
+    key = _stat_key(path, stat) if large else None
+    if large and key in _LARGE_SHA:
         return _LARGE_SHA[key]
+    entry = None
+    if large:
+        entry, digest = _persisted_sha(key)
+        if digest is not None:
+            _LARGE_SHA[key] = digest
+            return digest
     h = hashlib.sha256()
     with path.open('rb') as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             h.update(block)
-    if stat.st_size >= LARGE_FILE:
-        _LARGE_SHA[key] = h.hexdigest()
-    return h.hexdigest()
+    digest = h.hexdigest()
+    # A file rewritten while it was read gets no cached hash.
+    if large and _stat_key(path, path.stat()) == key:
+        _LARGE_SHA[key] = digest
+        if entry is not None:
+            try:
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                temp = entry.with_suffix('.tmp' + str(os.getpid()))
+                temp.write_text(json.dumps({'key': key, 'sha256': digest}))
+                os.replace(temp, entry)
+            except OSError:
+                pass
+    return digest
 
 
 def source_files(module, root=ROOT):
@@ -800,6 +843,51 @@ def difference_summary(path, committed, fresh):
         return 'byte/structure difference'
 
 
+RETRY_HEADROOM = 2 * 1024 ** 3
+
+
+def cgroup_headroom():
+    """Smallest free memory (bytes) along this process's cgroup chain; None when unbounded or unreadable."""
+    try:
+        relative = Path('/proc/self/cgroup').read_text().strip().split('\n')[0].split(':', 2)[2]
+    except (OSError, IndexError):
+        return None
+    node, free = Path('/sys/fs/cgroup' + relative), None
+    while str(node).startswith('/sys/fs/cgroup'):
+        try:
+            limit = (node / 'memory.max').read_text().strip()
+            if limit != 'max':
+                left = int(limit) - int((node / 'memory.current').read_text())
+                free = left if free is None else min(free, left)
+        except (OSError, ValueError):
+            pass
+        if node == node.parent:
+            break
+        node = node.parent
+    return free
+
+
+def wait_for_memory_headroom():
+    """Before the one retry: drop garbage, then wait (bounded) while a shared memory slice is full.
+
+    Other sessions' commands share the agent slice; an allocation failure there is usually their
+    load, not ours, and an immediate retry hits the same wall.
+    """
+    import gc
+    import time
+    gc.collect()
+    limit = float(os.environ.get('HC_MEMORY_RETRY_WAIT', '300'))
+    start = time.monotonic()
+    free = cgroup_headroom()
+    while free is not None and free < RETRY_HEADROOM and time.monotonic() - start < limit:
+        time.sleep(10)
+        free = cgroup_headroom()
+    waited = int(time.monotonic() - start)
+    if free is None:
+        return 'cgroup headroom unknown'
+    return 'cgroup headroom %dM after %ds' % (free // 1024 ** 2, waited)
+
+
 def retry_memory(name, action):
     try:
         return action()
@@ -808,7 +896,8 @@ def retry_memory(name, action):
             raise
         if isinstance(exc, subprocess.CalledProcessError) and exc.returncode not in (137, -9):
             raise
-        print('RETRY ' + name + ' MemoryError/exit 137/ENOMEM; rerunning artefact alone once', flush=True)
+        print('RETRY ' + name + ' MemoryError/exit 137/ENOMEM; rerunning artefact alone once ('
+              + wait_for_memory_headroom() + ')', flush=True)
         return action()
 
 
