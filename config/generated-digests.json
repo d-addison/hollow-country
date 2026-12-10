@@ -11,15 +11,15 @@
         "config/map-overlays/layers/military-zones-v2.json": "7c3031450f2a84b607d3b7c7aa45b973e4c57c14f9932e787dbcb7e6af1b1861",
         "config/map-overlays/layers/roadside-checkpoints-v1.json": "94ee1babefaa00c3659a31ca0b1f28e4a3f66603220024ce58b317772e217c49",
         "config/map-overlays/layers/supply-dumps-v1.json": "68a2ffb0739cabdb6d542db29adf69f0acba673c8cdc13933244152f74a1d4dc",
-        "mission/hollow-country/admin/world-catalog.json": "c31187e359478339b0fe47d3e412f2ec1cf7572b0e8d226598be0783526aa6ca",
-        "mission/hollow-country/ai/sites.json": "15e99c4556789cfb55f2ba835b4babdc75279e2be5ab394a61c00a8b595b369a",
+        "mission/hollow-country/admin/world-catalog.json": "d8396dde9d76d5b40dee2a7c62d16084afe6f2c6e7f1a6bc9a1bd6b760761847",
+        "mission/hollow-country/ai/sites.json": "cd8e6a0796c50403223f92328c4a9102f3f9ba33506fa9f4de9af546ad454ce5",
         "mission/hollow-country/ce/hc-eventspawns.xml": "d71cd13bc4e7e60d828135ed4bc38d61cfed303c8e520081591a7123a4917d69",
         "mission/hollow-country/events/cache-eventspawns.xml": "9fa8e5f324875733dab54f4075643af6adb5e13090614bf8b206088b2b10547b",
-        "mission/hollow-country/events/story-sites.json": "2e67e768927577f24c2b5ebaf06a231bc8a330527ed5d2f01da80c6699851546",
+        "mission/hollow-country/events/story-sites.json": "ba6388266ac959ecabef81f2323ccf3d03d4f066d894b8ac0f1bae1c0e95fbf4",
         "mission/hollow-country/leads/localities.json": "85173dc593e2f43f50b056243ed912288f931e65a31b5e23afeda84cf43f9c60",
         "mission/hollow-country/travel/auditshelter_scenes.json": "9cbe7aa4906b135c13ea3289530f1ac4c2478fd36bb0bb23015043ea65dff078",
         "mission/hollow-country/vehicles/vehexp-eventspawns.xml": "1e3a7e214100365206b455e99bc6ecdcb3057079f8ac11c3c9d9658c802c64b8",
-        "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldCatalog.c": "0fa9f52acb72f16bbc82b5d05d9a43115970b9d4ba14db2245b941c396d074a7",
+        "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldCatalog.c": "19fb164fa1b75691c056b1e6ec657038cb1fafd37033451422dba2d7a3cfd171",
         "tools/package/admin_world_catalog.py": "f8d3ffdfc4f67962234df3b771cfb5e1948bbb280d85c67ce1a81793d1e07694",
         "tools/package/world.py": "091db0c79b9a87e76789d6d8004fd33d36d33ecf1e38d58d9314b0a9be880284"
       },
@@ -30,8 +30,8 @@
         "config/map-overlays/layers": "a4a69b97201165cb2f67ea00d9d5925afb9ba6c69acbc676ee1ae3a219e53f97"
       },
       "outputs": {
-        "mission/hollow-country/admin/world-catalog.json": "c31187e359478339b0fe47d3e412f2ec1cf7572b0e8d226598be0783526aa6ca",
-        "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldCatalog.c": "0fa9f52acb72f16bbc82b5d05d9a43115970b9d4ba14db2245b941c396d074a7"
+        "mission/hollow-country/admin/world-catalog.json": "d8396dde9d76d5b40dee2a7c62d16084afe6f2c6e7f1a6bc9a1bd6b760761847",
+        "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldCatalog.c": "19fb164fa1b75691c056b1e6ec657038cb1fafd37033451422dba2d7a3cfd171"
       },
       "schema": 2,
       "verified": true
@@ -42,12 +42,12 @@
       "inputs": {
         "mission/hollow-country/INSTALL_AND_ROLLBACK.md": "eea31b4babdb04595845ac51248ef6cfa0a366e78ae3a7dc4b9362ae218481ac",
         "mission/hollow-country/README.md": "d9e9fa470c19887e4bca4e77318a013f29df529006d286c49846a663fc2e1e6d",
-        "mission/hollow-country/admin/world-catalog.json": "c31187e359478339b0fe47d3e412f2ec1cf7572b0e8d226598be0783526aa6ca",
+        "mission/hollow-country/admin/world-catalog.json": "d8396dde9d76d5b40dee2a7c62d16084afe6f2c6e7f1a6bc9a1bd6b760761847",
         "mission/hollow-country/ai/AIPatrolSettings.override.json": "f477152ce2b52019f0121c234b3c90cd67b579a36c96224744270f0c55887a9d",
         "mission/hollow-country/ai/AISettings.merge.json": "116fe8f4564b532dbfb56f616fdd0d8da0d3b3afbe35e07ebdd892b1bf79a255",
         "mission/hollow-country/ai/README.md": "a0d08543c40954e2120cdb551501dc522e1e6c1b4f4bb1cfe8ec3b7068b72f84",
         "mission/hollow-country/ai/car-repair.json": "39acb5b98cf3a6d28327b8953bacee6613aa57157525fe9262f3d071b212dbac",
-        "mission/hollow-country/ai/caravans.json": "e2751587e19ea0c5d89f732e88135c6f29972c7ad5ed56c0dbe32ec13ac2f622",
+        "mission/hollow-country/ai/caravans.json": "598f9970253771c87e2459472abd86c3ace3ce124d4a40ae5d58dab2f7656341",
         "mission/hollow-country/ai/event-sites.contract.json": "503fb9b6a7df93640f783ce5e9fbacaf371a4b734f5432e56c001e114f5245a6",
         "mission/hollow-country/ai/loadouts/HollowCountry_Holdout.json": "378bab855275b24110419ddedfa0384e90ad664d7f129934b253b8c6644352fd",
         "mission/hollow-country/ai/loadouts/HollowCountry_Patrol.json": "2e708b05990b9fa56aff378d4a046b3bb9fded93d2aea849f3a4230190eee23c",
@@ -58,7 +58,7 @@
         "mission/hollow-country/ai/patrols.example.json": "ed6605193c34c24bbccd4c969cdc975b4ac869775251ae0d50c91eb7dab621cb",
         "mission/hollow-country/ai/picker-routes.json": "1a9e0035ee7943ca1ffc898ad39ebb8a1f2da4a16f57468ab7e6ba9c0dfe7dbc",
         "mission/hollow-country/ai/road-graph.compact.json": "9b3ba7ba1326fd2016193403bb0aef3c86cde3fc474f12961c80fd677c07f6c5",
-        "mission/hollow-country/ai/sites.json": "15e99c4556789cfb55f2ba835b4babdc75279e2be5ab394a61c00a8b595b369a",
+        "mission/hollow-country/ai/sites.json": "cd8e6a0796c50403223f92328c4a9102f3f9ba33506fa9f4de9af546ad454ce5",
         "mission/hollow-country/ai/trade-recipes.json": "51d9677af745f2718d2b3a710545edc620aaa749d060fe6cba7982d73f572c1a",
         "mission/hollow-country/ai/zones.json": "2afea9566159e06ee78519d5049bcb00d8b24cab6d84ac6d08168e52257a5bde",
         "mission/hollow-country/ai/zones.sample.json": "f74a9e5ceeff38807c5875c40b6d7976301c30bbd50d59ac05bbe83730777a8c",
@@ -93,7 +93,7 @@
         "mission/hollow-country/events/raids.json": "ab2b0aafb5a3c77ae5a0fb7467c40b4084b4b7aaf1f84bbc8a6f77aff40da52e",
         "mission/hollow-country/events/scene-chains.json": "f2cd9497dbcb70a8a3722ca057d11b9153bc2da6f2f5f1ef36962f220d87e041",
         "mission/hollow-country/events/scene-provenance.json": "82e85f9e0ddc3ed7af0ec5fb05f3cda891a238668708a86a7d494b0c207fb044",
-        "mission/hollow-country/events/story-sites.json": "2e67e768927577f24c2b5ebaf06a231bc8a330527ed5d2f01da80c6699851546",
+        "mission/hollow-country/events/story-sites.json": "ba6388266ac959ecabef81f2323ccf3d03d4f066d894b8ac0f1bae1c0e95fbf4",
         "mission/hollow-country/events/transit-situations.json": "8419f4f8dfffb8e7aef005e5b68830649d2f00f5cecb79f9faffa4bdabc1acc1",
         "mission/hollow-country/forage/habitats.json": "4d962b32305941e9a78406ffa8bef067d5085b59a3fa5c06fb69292b6a40c199",
         "mission/hollow-country/gameplay-profiles/hollow-country-v1.json": "102240b6aecbcac94bc746da06c5a1ca045596599431e73ac19aecdaee062fd6",
@@ -409,7 +409,7 @@
         "mission/hollow-country/loot-points/additions.json": "082770f6ee2354840d2908ce92b49cb1dca90b5be1426a78d2efee1950587aae",
         "mission/hollow-country/loot-points/families.json": "8c0862fb32bd282c3e81907c10db35bc494b1a402f4ae0a36e2e12d685abbac7",
         "mission/hollow-country/loot-points/floor-policy.json": "ae28af6dc1508bdf4d620d576e3e0505e9a114a18fb9eec94066ffa7014a8e4b",
-        "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45",
+        "mission/hollow-country/loot-points/new-buildings.json": "435710020e2879fe57dc1de435e2af68cb5086d236dc4b7ded4b85f466f1671a",
         "mission/hollow-country/loot-points/settings.json": "ded4f431443859e1800fcb9874aa611e7f8c965bc008503587a074f2baed1695",
         "mission/hollow-country/loot-points/shelf-fit.json": "3b80575ec0688de8b3ed6f8210dee508ce14500032c03430c57492da2a0fa31a",
         "mission/hollow-country/operator/settings.json": "c7182afd34fc78849f1113db1572a407570910f90d5beaf82d0c7159e9d7a958",
@@ -430,7 +430,7 @@
         "mission/hollow-country/travel/gapcov-roads/index-006.json": "02800015a4794236fbb60ef9e41827d556baafcf28d3c3f97a7197006e5d8645",
         "mission/hollow-country/travel/gapcov-roads/index-007.json": "63704506d2a6fc6a82c05d9d6e6f89814e7effe71cf40ce69361d2cde85079c3",
         "mission/hollow-country/travel/gapcov-roads/index-008.json": "5b6a914669db89ca5d343277ab1bba8fb39b124ccf121aae2367c6b557491e4d",
-        "mission/hollow-country/travel/gapcov-roads/index.json": "1299c1fec78254fe9bb2ff45482dcaa313b02c977ff76445ee9d84f3f775312e",
+        "mission/hollow-country/travel/gapcov-roads/index.json": "234b4c9aeee7260a7814181dbbcdf72119e84008e7ed35e5366580a594c86463",
         "mission/hollow-country/travel/gapcov-roads/page-000.json": "b48eb349725da14298571cc642e226ed7845d7a152ec85a9dd12050e227e7a61",
         "mission/hollow-country/travel/gapcov-roads/page-001.json": "6994a2cddd1f1240c3976c1def1b9c1096279481a5efe3b65c9f3cebd46e3e00",
         "mission/hollow-country/travel/gapcov-roads/page-002.json": "16baf85ed528b4bd35606c482f0852478c409b0e9102d9b687ae440742db619a",
@@ -553,9 +553,9 @@
         "mission/hollow-country/travel/routes-manifest-013.json": "c8b8ad7a0033716fe37b97102c362c39992ad04db6b173ee5fc24495ccfa0bec",
         "mission/hollow-country/travel/routes-manifest-014.json": "e35ee84101b47959d33fe98ef3dbc53b82bb903eb7c330baefd34698e938ce38",
         "mission/hollow-country/travel/routes-manifest-015.json": "4bc90b8a4ffa4c9e47c4bd768c47ee2ee7fce7abec3298dd2b6b75f447dcc1c5",
-        "mission/hollow-country/travel/routes-manifest-016.json": "544ce8443048558acf5a25b50a163d7a14e5b86a636151161f156d7208222e3d",
+        "mission/hollow-country/travel/routes-manifest-016.json": "c8d2b2a259f21497f4c201586f45125285885c0947a2b9bbc811f4414d0eca00",
         "mission/hollow-country/travel/routes-manifest-017.json": "4ee71a8da86cfbe86a87ae99909db62b7400dc0c57730e4e1bfd233174305585",
-        "mission/hollow-country/travel/routes-manifest.json": "d62c24fbbbcbf8d967883bf7790448dc08bd55062e06e56756f2b0e7deb48131",
+        "mission/hollow-country/travel/routes-manifest.json": "82f2be904cc9326010edad7b3b3ea12126675dc0698ab77f9fe28146731f5f21",
         "mission/hollow-country/travel/wreck-dispositions.json": "8ee1d7622d6818f3564a090fda57e4d28a29bd1035c30ad697ffee088814d655",
         "mission/hollow-country/vehicles/vehexp-eventspawns.xml": "1e3a7e214100365206b455e99bc6ecdcb3057079f8ac11c3c9d9658c802c64b8",
         "mission/hollow-country/vehicles/vehexp-integration.md": "16a75db44b7d06ef217e5865fa6330e4abb5687869b4680ec375f6b24483a399",
@@ -565,7 +565,7 @@
         "mission/hollow-country/worlds/enoch/world/dead-drop-candidates.json": "08d7265e667f0f8be2a3aea6646aab5f05c5bde9d8747b7fe5aa83c8bfdb741f",
         "mods/HollowCountry/scripts/4_World/Core/HCProfileDefaults.c": "88ab982dab5298d65a65a8021c911ebed0a0c4d2b5728d22000390ae6630139c",
         "mods/HollowCountry/scripts/4_World/World/HCWorldStore.c": "c40021b252da4f07a9c8bcd8d8956b3e3a1fcc766d222b400103b07f2bf43e54",
-        "tools/audit/data/hc43/regions.json": "c959844a53a7936156adab05767179df38b9a78c46a937022153f33041deb793",
+        "tools/audit/data/hc43/regions.json": "d82c62718f66f19c3b821fa47e2a61c9103f5f2d59c1432dd5554dd0c04ec5bc",
         "tools/audit/gapcov_regions.py": "982ba9d6ef0532d49a6e1214d379e7ff4084bb60989afbc8cdafd9ceae93ef88",
         "tools/audit/pbo_config.py": "1ea7749eb6239a4f169105953fa066a95d26faa6d0500b00613224908353d8b6",
         "tools/package/pbo.py": "f115c25bb494ab05da45d699aa29aa028e0de7ab74b9fa371a07f94a67579d4f",
@@ -587,7 +587,7 @@
         "stock/env/wolf_territories.xml": "36738538717e378a13e0566b9888e58d06a80193506d8bd5a12bf57949aad935",
         "stock/env/zombie_territories.xml": "2fae1457796dd1d8b71ff73609811bf164a9d158c2693ce19522331e4d32a9d1",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d"
       },
       "listings": {
         "mission/hollow-country": "5db2dcb055d495a700b5baf9205d76e71f16c15fb2100b6aa784c690f7ee14fa",
@@ -624,8 +624,8 @@
         "mission/hollow-country/worlds/enoch/world": "97f21bd3935b9e89c8da7b420d4acb66c1a30ed477b5dfcb80eb07fd362ade5d"
       },
       "outputs": {
-        "mission/hollow-country/ai/sites.json": "15e99c4556789cfb55f2ba835b4babdc75279e2be5ab394a61c00a8b595b369a",
-        "tools/audit/data/hc43/regions.json": "c959844a53a7936156adab05767179df38b9a78c46a937022153f33041deb793"
+        "mission/hollow-country/ai/sites.json": "cd8e6a0796c50403223f92328c4a9102f3f9ba33506fa9f4de9af546ad454ce5",
+        "tools/audit/data/hc43/regions.json": "d82c62718f66f19c3b821fa47e2a61c9103f5f2d59c1432dd5554dd0c04ec5bc"
       },
       "schema": 2,
       "verified": true
@@ -634,11 +634,11 @@
       "contract": "74b956922728f72d9eb0fa2d332a4f3745baaa6e8bc2f9de8133845eb6fa6c3e",
       "external_outputs": {},
       "inputs": {
-        "mission/hollow-country/ai/caravans.json": "e2751587e19ea0c5d89f732e88135c6f29972c7ad5ed56c0dbe32ec13ac2f622",
+        "mission/hollow-country/ai/caravans.json": "598f9970253771c87e2459472abd86c3ace3ce124d4a40ae5d58dab2f7656341",
         "mission/hollow-country/ai/localities.json": "67c83df0e44b17c0259e153ce12ef39cb26e31be4bfcc6deb6e8a1ecb78a73a9",
         "mission/hollow-country/ai/picker-routes.json": "1a9e0035ee7943ca1ffc898ad39ebb8a1f2da4a16f57468ab7e6ba9c0dfe7dbc",
         "mission/hollow-country/ai/road-graph.compact.json": "9b3ba7ba1326fd2016193403bb0aef3c86cde3fc474f12961c80fd677c07f6c5",
-        "mission/hollow-country/ai/sites.json": "15e99c4556789cfb55f2ba835b4babdc75279e2be5ab394a61c00a8b595b369a",
+        "mission/hollow-country/ai/sites.json": "cd8e6a0796c50403223f92328c4a9102f3f9ba33506fa9f4de9af546ad454ce5",
         "mission/hollow-country/infected/route-surveys.json": "313534322f30d2c5deb0582c72300df9a0b18e20c75f6b54241816de065214b0",
         "mission/hollow-country/travel/gapcode_routes_source-pages.json": "90fadcfa9bc8c95278986cbaab0fe44179e1ab56697ff6fc7519a17bf5701aab",
         "mission/hollow-country/travel/gapcov-roads/index-000.json": "0531d8fe060e3252a0f184df34a270f11467491aaa4df68aaa024d16541d9af8",
@@ -650,7 +650,7 @@
         "mission/hollow-country/travel/gapcov-roads/index-006.json": "02800015a4794236fbb60ef9e41827d556baafcf28d3c3f97a7197006e5d8645",
         "mission/hollow-country/travel/gapcov-roads/index-007.json": "63704506d2a6fc6a82c05d9d6e6f89814e7effe71cf40ce69361d2cde85079c3",
         "mission/hollow-country/travel/gapcov-roads/index-008.json": "5b6a914669db89ca5d343277ab1bba8fb39b124ccf121aae2367c6b557491e4d",
-        "mission/hollow-country/travel/gapcov-roads/index.json": "1299c1fec78254fe9bb2ff45482dcaa313b02c977ff76445ee9d84f3f775312e",
+        "mission/hollow-country/travel/gapcov-roads/index.json": "234b4c9aeee7260a7814181dbbcdf72119e84008e7ed35e5366580a594c86463",
         "mission/hollow-country/travel/gapcov-roads/page-000.json": "b48eb349725da14298571cc642e226ed7845d7a152ec85a9dd12050e227e7a61",
         "mission/hollow-country/travel/gapcov-roads/page-001.json": "6994a2cddd1f1240c3976c1def1b9c1096279481a5efe3b65c9f3cebd46e3e00",
         "mission/hollow-country/travel/gapcov-roads/page-002.json": "16baf85ed528b4bd35606c482f0852478c409b0e9102d9b687ae440742db619a",
@@ -773,9 +773,9 @@
         "mission/hollow-country/travel/routes-manifest-013.json": "c8b8ad7a0033716fe37b97102c362c39992ad04db6b173ee5fc24495ccfa0bec",
         "mission/hollow-country/travel/routes-manifest-014.json": "e35ee84101b47959d33fe98ef3dbc53b82bb903eb7c330baefd34698e938ce38",
         "mission/hollow-country/travel/routes-manifest-015.json": "4bc90b8a4ffa4c9e47c4bd768c47ee2ee7fce7abec3298dd2b6b75f447dcc1c5",
-        "mission/hollow-country/travel/routes-manifest-016.json": "544ce8443048558acf5a25b50a163d7a14e5b86a636151161f156d7208222e3d",
+        "mission/hollow-country/travel/routes-manifest-016.json": "c8d2b2a259f21497f4c201586f45125285885c0947a2b9bbc811f4414d0eca00",
         "mission/hollow-country/travel/routes-manifest-017.json": "4ee71a8da86cfbe86a87ae99909db62b7400dc0c57730e4e1bfd233174305585",
-        "mission/hollow-country/travel/routes-manifest.json": "d62c24fbbbcbf8d967883bf7790448dc08bd55062e06e56756f2b0e7deb48131",
+        "mission/hollow-country/travel/routes-manifest.json": "82f2be904cc9326010edad7b3b3ea12126675dc0698ab77f9fe28146731f5f21",
         "tools/audit/gapcov_routes.py": "e14e59be8e2eb3630830223c78ab5f7adffccabb22df62f93619b4f1cb998dfa",
         "tools/audit/pbo_config.py": "1ea7749eb6239a4f169105953fa066a95d26faa6d0500b00613224908353d8b6",
         "tools/package/ai_route_precompute.py": "3e6dda25be8e1288e2c6a9589648b4bea5e5138790fb5c4784c3275135fa397c",
@@ -787,7 +787,7 @@
       },
       "listings": {},
       "outputs": {
-        "mission/hollow-country/ai/caravans.json": "e2751587e19ea0c5d89f732e88135c6f29972c7ad5ed56c0dbe32ec13ac2f622",
+        "mission/hollow-country/ai/caravans.json": "598f9970253771c87e2459472abd86c3ace3ce124d4a40ae5d58dab2f7656341",
         "mission/hollow-country/ai/picker-routes.json": "1a9e0035ee7943ca1ffc898ad39ebb8a1f2da4a16f57468ab7e6ba9c0dfe7dbc",
         "mission/hollow-country/ai/road-graph.compact.json": "9b3ba7ba1326fd2016193403bb0aef3c86cde3fc474f12961c80fd677c07f6c5",
         "mission/hollow-country/infected/route-surveys.json": "313534322f30d2c5deb0582c72300df9a0b18e20c75f6b54241816de065214b0",
@@ -800,7 +800,7 @@
         "mission/hollow-country/travel/gapcov-roads/index-006.json": "02800015a4794236fbb60ef9e41827d556baafcf28d3c3f97a7197006e5d8645",
         "mission/hollow-country/travel/gapcov-roads/index-007.json": "63704506d2a6fc6a82c05d9d6e6f89814e7effe71cf40ce69361d2cde85079c3",
         "mission/hollow-country/travel/gapcov-roads/index-008.json": "5b6a914669db89ca5d343277ab1bba8fb39b124ccf121aae2367c6b557491e4d",
-        "mission/hollow-country/travel/gapcov-roads/index.json": "1299c1fec78254fe9bb2ff45482dcaa313b02c977ff76445ee9d84f3f775312e",
+        "mission/hollow-country/travel/gapcov-roads/index.json": "234b4c9aeee7260a7814181dbbcdf72119e84008e7ed35e5366580a594c86463",
         "mission/hollow-country/travel/gapcov-roads/page-000.json": "b48eb349725da14298571cc642e226ed7845d7a152ec85a9dd12050e227e7a61",
         "mission/hollow-country/travel/gapcov-roads/page-001.json": "6994a2cddd1f1240c3976c1def1b9c1096279481a5efe3b65c9f3cebd46e3e00",
         "mission/hollow-country/travel/gapcov-roads/page-002.json": "16baf85ed528b4bd35606c482f0852478c409b0e9102d9b687ae440742db619a",
@@ -923,9 +923,9 @@
         "mission/hollow-country/travel/routes-manifest-013.json": "c8b8ad7a0033716fe37b97102c362c39992ad04db6b173ee5fc24495ccfa0bec",
         "mission/hollow-country/travel/routes-manifest-014.json": "e35ee84101b47959d33fe98ef3dbc53b82bb903eb7c330baefd34698e938ce38",
         "mission/hollow-country/travel/routes-manifest-015.json": "4bc90b8a4ffa4c9e47c4bd768c47ee2ee7fce7abec3298dd2b6b75f447dcc1c5",
-        "mission/hollow-country/travel/routes-manifest-016.json": "544ce8443048558acf5a25b50a163d7a14e5b86a636151161f156d7208222e3d",
+        "mission/hollow-country/travel/routes-manifest-016.json": "c8d2b2a259f21497f4c201586f45125285885c0947a2b9bbc811f4414d0eca00",
         "mission/hollow-country/travel/routes-manifest-017.json": "4ee71a8da86cfbe86a87ae99909db62b7400dc0c57730e4e1bfd233174305585",
-        "mission/hollow-country/travel/routes-manifest.json": "d62c24fbbbcbf8d967883bf7790448dc08bd55062e06e56756f2b0e7deb48131"
+        "mission/hollow-country/travel/routes-manifest.json": "82f2be904cc9326010edad7b3b3ea12126675dc0698ab77f9fe28146731f5f21"
       },
       "schema": 2,
       "verified": true
@@ -1061,11 +1061,11 @@
         "ce/types.xml": "6e8b9cca38e8a2fc6737e0f744ae60c6588fd4aa427e6923a42ec373dd968245",
         "cfgeconomycore.append.xml": "e70b197ad2136bac6f5bcd13ae23a39b48a810cf294a3e58f488bd1f4164ce26",
         "core-defaults.patch.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-        "delta-manifest.json": "75193f875314959778336fec204a55068ee34c08beaa8fae9f057baa7a545341",
+        "delta-manifest.json": "80c1994c3532a055b76ceae07dbe8e7e13aebe5a66de63b98c8eba110baa7b3b",
         "economy-report.json": "acba5cb40b888b5b7272ba6e1880c2bef5f9c6440fd5f713df1109dd21e6ff25"
       },
       "inputs": {
-        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
+        "config/dayz-build.json": "6fd88f1decf0556a6fc7e91bcb25ef48496ed440be9e210e61e327e6dfa2b69a",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/military-loot.json": "b188d5bd42eb2b4434b09148b7bcaa13aecae8588125a8540b1eb4a6e2c51bc7",
         "mission/hollow-country/economy-profiles/baseline.json": "b5c35d5023621d9ed158a6a9c5ae12bce876a22609d3dd33e4e69bba25b6033d",
@@ -1093,7 +1093,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/loot_balance.py": "8bd530f885f5d2f60ae98db75f9a46fa73cc8d06683fdfadd4121883ad0a54a5",
         "tools/package/loot_boost.py": "f3049d54c42d26d590d9d72578c302fa31bbaf9591f34c3fad0414cdf713821f",
@@ -1165,7 +1165,7 @@
         "stock/mapgroupcluster04.xml": "5346b926287a1f3a3c34c3ead3dfa3134f58ef4095a3219f90741c18673b1f1c",
         "stock/mapgroupdirt.xml": "296d13eef4606680688e05e1a66019f4bb6c91c4cd50450022f123228de5d45f",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d"
       },
       "listings": {
         "tools/audit": "f38a5ae846145d7193c7a4c118c1b42ace9413556d8cabba86061bdc700d7734"
@@ -1180,7 +1180,7 @@
         "ce/types.xml": "d44c9035793eb19f47206fd248f46caf77b844fd024b993064fa7488ec68dda8",
         "cfgeconomycore.append.xml": "e70b197ad2136bac6f5bcd13ae23a39b48a810cf294a3e58f488bd1f4164ce26",
         "core-defaults.patch.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-        "delta-manifest.json": "27c7b9bf1744e711d792df000ce2a65e1a7daadd063c8027611e4e5cdcafef5f",
+        "delta-manifest.json": "0291b5d03631dcb3354d019259b03c44d5004864974858f40305b3235171cf1f",
         "economy-report.json": "4a5fa2c5cb2dddd9beb43fda56d709a1652ea3b7e1c37767e0206ffcbfffcfbe"
       },
       "inputs": {
@@ -1210,7 +1210,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/loot_balance.py": "8bd530f885f5d2f60ae98db75f9a46fa73cc8d06683fdfadd4121883ad0a54a5",
         "tools/package/loot_boost.py": "f3049d54c42d26d590d9d72578c302fa31bbaf9591f34c3fad0414cdf713821f",
@@ -1282,7 +1282,7 @@
         "stock/mapgroupcluster04.xml": "5346b926287a1f3a3c34c3ead3dfa3134f58ef4095a3219f90741c18673b1f1c",
         "stock/mapgroupdirt.xml": "296d13eef4606680688e05e1a66019f4bb6c91c4cd50450022f123228de5d45f",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d"
       },
       "listings": {
         "tools/audit": "f38a5ae846145d7193c7a4c118c1b42ace9413556d8cabba86061bdc700d7734"
@@ -1335,7 +1335,7 @@
         "mods/HollowCountry/scripts/3_Game/Groups/HCGroupData.c": "978231a5fe3143304b3c7cf1973e0015d5b822dad9ad8af754479d2c295f7d08",
         "mods/HollowCountry/scripts/3_Game/Groups/HCGroupIO.c": "4fa29b85b8c0f55fb4560c8c06cc2798f0b87fba6de7b5833a7be079be36c456",
         "mods/HollowCountry/scripts/3_Game/Groups/HCGroupProtocol.c": "b9cee67ef26823b296d0b8428a2eee4376dc26bcc42fed74a1fc71aa8c76168e",
-        "mods/HollowCountry/scripts/3_Game/HCBuildIdentity.c": "c73efdfa0157224586d96a7d1dec6051498a566189314efb529011ed6635e7c7",
+        "mods/HollowCountry/scripts/3_Game/HCBuildIdentity.c": "d6cd00664c49952f1b25b4441c25ca726ce8e58652bbc0ab6c41b627768f4e7c",
         "mods/HollowCountry/scripts/3_Game/HCClientPresentationSettings.c": "faebf665c536bd02695169541fdff0109c2a6b2a6d547f11e301439d8cefe20a",
         "mods/HollowCountry/scripts/3_Game/HCInfectedClimbSettingsRegistry.c": "0e7f9fd9da119acafd6ae1fffc1a4e8d8b35b6cf970473af61aeddd6bc57bba4",
         "mods/HollowCountry/scripts/3_Game/HCInfectedSiegeSettingsRegistry.c": "259f84fd6de95ce3b5434241fcb4766628d78d7dadc41ed4971582b79e5c5709",
@@ -1380,7 +1380,7 @@
         "mods/HollowCountry/scripts/4_World/Admin/HCAdminStatus.c": "335b9dbd9b90d8fb674b8e043f75bcaaa412fa297e55520d200e6d37dd1f1a0f",
         "mods/HollowCountry/scripts/4_World/Admin/HCAdminTeleport.c": "6fb1ece81b1fdc21f3bf062ca3fd809cb4e8100c51e92edb858739d1b4d37db1",
         "mods/HollowCountry/scripts/4_World/Admin/HCAdminVehicleHooks.c": "ab99d12195399428edba328859272abf606959e85527d4f08b0fbfd87832a05e",
-        "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldCatalog.c": "0fa9f52acb72f16bbc82b5d05d9a43115970b9d4ba14db2245b941c396d074a7",
+        "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldCatalog.c": "19fb164fa1b75691c056b1e6ec657038cb1fafd37033451422dba2d7a3cfd171",
         "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldConfig.c": "751033158c48263d7f37f27c476eb69955e1bb42c4d29814aa7b6f4d4160950f",
         "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldEventRegistry.c": "94519da942b412e993ed3df6b8ebe0f0d5554e4c9d7d1497b63bf2b981fe8ca3",
         "mods/HollowCountry/scripts/4_World/Admin/HCAdminWorldSources.c": "0f7f2edbf5a3414765d19608ab3e6e4cd47ba8a8b68c41ff2995240988f03b45",
@@ -2024,7 +2024,7 @@
         "tools/package/firearms_roster.json": "14f486b4c2a19f13f2876259de5163c0abfb11c704ed8876d147db25720d2cd9",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/inventory_sizes.py": "bd517d7dd8b57225cb2ea2ada9e888591388163a576cbb5c276b38ba21fb5d45",
         "tools/package/inventory_sources.py": "64991d8cb1e40f94dc5413ede2e421e59c3060f4e0168f04819646d3c0c0ae68",
         "tools/package/loot_families.json": "a55d20a3d081f53b95729d9d9acdb32d52cb2f3b4db70b9a8bd06d60148e4697",
@@ -2064,7 +2064,7 @@
       "contract": "40a22154e3807bd9544ca2bb3ab274f7cd5f653aadff24b8ad720f8619ec7fee",
       "external_outputs": {},
       "inputs": {
-        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
+        "config/dayz-build.json": "6fd88f1decf0556a6fc7e91bcb25ef48496ed440be9e210e61e327e6dfa2b69a",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "mission/hollow-country/interiors/templates/t-0000.json": "da822d59ad202ecbd66c99e7a16553a9f8d2ecb59e6a0ffbfeb13cad679612b5",
         "mission/hollow-country/interiors/templates/t-0001.json": "194fe02ab84f37760659e707bf67b4318c100cf9674df92eb0375de6013b00d3",
@@ -2351,7 +2351,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/interior_themes/coverage-layouts-000.json": "50b7737e144a923cd74f874ae6d422482bd5911f5762ad0b48ee550b810f0211",
         "tools/package/interior_themes/coverage-layouts-001.json": "73661cb412274af21376efe62cf13c54960e4c5f06023d8e8e6067f4123376bb",
@@ -2401,13 +2401,13 @@
         "tools/validate/dayz_build.py": "ad1bc0f2d06ca0f8fd48ebf4ab6833ab6df3e54b8923dd4af172ab9687e54f05"
       },
       "installed": {
-        "geometry_addons": "94d000b7efb7664405eb7108327a69a1c3539fcbb496ac2581079356b74bc071",
+        "geometry_addons": "3a6e6859fed3cb7b7a7b3c3d657074b7edf4b173b7f9c45b804a6258e54b9a8c",
         "geometry_reader": "813c92a55f804fd01cc5cf477d528a3a77ed977f337af3655f5f19e2f9721f2e",
         "history/candidate": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "history/prior": "f8c6dfca466900bf46f2da208f355b827c324490b7ede21a8c3090242b504492",
         "native_census/0": "b254dc069c293e0c090e31be6a15b4af3e4d1017fa13ec97ef26d302026a4ecb",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d"
       },
       "listings": {
         "mission/hollow-country/interiors/templates": "4f1b3c7922e50ea59dca2ae52b4805ea83e3ee33a958c6cea1c528a7b625c64e",
@@ -2445,7 +2445,7 @@
         "mission/hollow-country/loot-points/additions.json": "082770f6ee2354840d2908ce92b49cb1dca90b5be1426a78d2efee1950587aae",
         "mission/hollow-country/loot-points/families.json": "8c0862fb32bd282c3e81907c10db35bc494b1a402f4ae0a36e2e12d685abbac7",
         "mission/hollow-country/loot-points/floor-policy.json": "ae28af6dc1508bdf4d620d576e3e0505e9a114a18fb9eec94066ffa7014a8e4b",
-        "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45",
+        "mission/hollow-country/loot-points/new-buildings.json": "435710020e2879fe57dc1de435e2af68cb5086d236dc4b7ded4b85f466f1671a",
         "mission/hollow-country/loot-points/settings.json": "ded4f431443859e1800fcb9874aa611e7f8c965bc008503587a074f2baed1695",
         "mission/hollow-country/loot-points/shelf-fit.json": "3b80575ec0688de8b3ed6f8210dee508ce14500032c03430c57492da2a0fa31a",
         "mission/hollow-country/vehicles/vehexp-eventspawns.xml": "1e3a7e214100365206b455e99bc6ecdcb3057079f8ac11c3c9d9658c802c64b8",
@@ -2472,7 +2472,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/loot_balance.py": "8bd530f885f5d2f60ae98db75f9a46fa73cc8d06683fdfadd4121883ad0a54a5",
         "tools/package/loot_boost.py": "f3049d54c42d26d590d9d72578c302fa31bbaf9591f34c3fad0414cdf713821f",
@@ -2545,7 +2545,7 @@
         "stock/mapgroupcluster04.xml": "5346b926287a1f3a3c34c3ead3dfa3134f58ef4095a3219f90741c18673b1f1c",
         "stock/mapgroupdirt.xml": "296d13eef4606680688e05e1a66019f4bb6c91c4cd50450022f123228de5d45f",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d"
       },
       "listings": {
         "mission/hollow-country/loot-points": "7e6fc8aa256b5d250d765476dc3b8fd7d9263a5c02dd91a6f663e885ee85248c",
@@ -2585,7 +2585,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/loot_balance.py": "8bd530f885f5d2f60ae98db75f9a46fa73cc8d06683fdfadd4121883ad0a54a5",
         "tools/package/loot_boost.py": "f3049d54c42d26d590d9d72578c302fa31bbaf9591f34c3fad0414cdf713821f",
@@ -2657,7 +2657,7 @@
         "stock/mapgroupcluster04.xml": "5346b926287a1f3a3c34c3ead3dfa3134f58ef4095a3219f90741c18673b1f1c",
         "stock/mapgroupdirt.xml": "296d13eef4606680688e05e1a66019f4bb6c91c4cd50450022f123228de5d45f",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d"
       },
       "listings": {
         "tools/audit": "f38a5ae846145d7193c7a4c118c1b42ace9413556d8cabba86061bdc700d7734"
@@ -2672,7 +2672,7 @@
       "contract": "b7e3524066b852b00fbf6d70c2009fae1a79e9b78676cfea6de95828da1307d9",
       "external_outputs": {},
       "inputs": {
-        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
+        "config/dayz-build.json": "6fd88f1decf0556a6fc7e91bcb25ef48496ed440be9e210e61e327e6dfa2b69a",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/map-overlays/classes.json": "f449d513bf9233111c0e12a44b147d71c0bd76425d6d116d81a1ea574cabbbe0",
         "config/map-overlays/compositions.json": "9635c68d516f33199c40fd6fea8eaf44e42a712e73e18392957ed870f5587a72",
@@ -2950,7 +2950,7 @@
         "mission/hollow-country/interiors/templates/t-0261.json": "d96bae68512e19d3ade3ca67ca904b958c25d34b3636a902a47582120e00710e",
         "mission/hollow-country/loot-points/families.json": "8c0862fb32bd282c3e81907c10db35bc494b1a402f4ae0a36e2e12d685abbac7",
         "mission/hollow-country/loot-points/floor-policy.json": "ae28af6dc1508bdf4d620d576e3e0505e9a114a18fb9eec94066ffa7014a8e4b",
-        "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45",
+        "mission/hollow-country/loot-points/new-buildings.json": "435710020e2879fe57dc1de435e2af68cb5086d236dc4b7ded4b85f466f1671a",
         "mission/hollow-country/optional/variety-types.json": "095e63103c2e33a54d6f8f9892d2b2e4933dd03e62662783bddbaaccc3e6cb80",
         "tools/audit/interior_points.py": "6799838cbc6489c6ebe46bac4171f6c119e3240202cca5d6c4ac0526c94160b3",
         "tools/audit/odol56.py": "813c92a55f804fd01cc5cf477d528a3a77ed977f337af3655f5f19e2f9721f2e",
@@ -2973,7 +2973,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/interior_themes/coverage-layouts-000.json": "50b7737e144a923cd74f874ae6d422482bd5911f5762ad0b48ee550b810f0211",
         "tools/package/interior_themes/coverage-layouts-001.json": "73661cb412274af21376efe62cf13c54960e4c5f06023d8e8e6067f4123376bb",
@@ -3021,11 +3021,11 @@
         "tools/validate/dayz_build.py": "ad1bc0f2d06ca0f8fd48ebf4ab6833ab6df3e54b8923dd4af172ab9687e54f05"
       },
       "installed": {
-        "geometry_addons": "94d000b7efb7664405eb7108327a69a1c3539fcbb496ac2581079356b74bc071",
+        "geometry_addons": "3a6e6859fed3cb7b7a7b3c3d657074b7edf4b173b7f9c45b804a6258e54b9a8c",
         "geometry_reader": "813c92a55f804fd01cc5cf477d528a3a77ed977f337af3655f5f19e2f9721f2e",
         "native_census/0": "b254dc069c293e0c090e31be6a15b4af3e4d1017fa13ec97ef26d302026a4ecb",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16"
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d"
       },
       "listings": {
         "config/map-overlays/layers": "a4a69b97201165cb2f67ea00d9d5925afb9ba6c69acbc676ee1ae3a219e53f97",
@@ -3033,7 +3033,7 @@
         "tools/audit": "f38a5ae846145d7193c7a4c118c1b42ace9413556d8cabba86061bdc700d7734"
       },
       "outputs": {
-        "mission/hollow-country/loot-points/new-buildings.json": "994db25b6f67c685c0d084dc407979b2997809d5afebe64939d5f1f5057cca45"
+        "mission/hollow-country/loot-points/new-buildings.json": "435710020e2879fe57dc1de435e2af68cb5086d236dc4b7ded4b85f466f1671a"
       },
       "schema": 2,
       "verified": true
@@ -3044,11 +3044,11 @@
         "ce/types.xml": "81a9245c8ea4c4aa7e102e1dd35ce11cfa63aabe9536d88efb38608e61476c26",
         "cfgeconomycore.append.xml": "fd93b437a64c88dd802183b532b99aab777c4692a2e2b6732e7ecc16f58f240d",
         "core-defaults.patch.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-        "delta-manifest.json": "b813f271343abd752ee20ef69e40775d11fc76d1c7a6374ff4634f05d9d7a5eb",
+        "delta-manifest.json": "c6de180ad158d81e11557e3e30d55d8854ab740b26d9423864b927cf73701f96",
         "economy-report.json": "b8061ac239429faead511aadde8038fc455ee3a31a3263f1b957918af59ba0cc"
       },
       "inputs": {
-        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
+        "config/dayz-build.json": "6fd88f1decf0556a6fc7e91bcb25ef48496ed440be9e210e61e327e6dfa2b69a",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/military-loot.json": "b188d5bd42eb2b4434b09148b7bcaa13aecae8588125a8540b1eb4a6e2c51bc7",
         "mission/hollow-country/economy-profiles/baseline.json": "b5c35d5023621d9ed158a6a9c5ae12bce876a22609d3dd33e4e69bba25b6033d",
@@ -3076,7 +3076,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/loot_balance.py": "8bd530f885f5d2f60ae98db75f9a46fa73cc8d06683fdfadd4121883ad0a54a5",
         "tools/package/loot_boost.py": "f3049d54c42d26d590d9d72578c302fa31bbaf9591f34c3fad0414cdf713821f",
@@ -3148,7 +3148,7 @@
         "stock/mapgroupcluster04.xml": "5346b926287a1f3a3c34c3ead3dfa3134f58ef4095a3219f90741c18673b1f1c",
         "stock/mapgroupdirt.xml": "296d13eef4606680688e05e1a66019f4bb6c91c4cd50450022f123228de5d45f",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16",
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d",
         "verification_report": "b43acae9a2a626067dd085db60c09f6b1cecca3642b002de9f9913ce325a711c"
       },
       "listings": {
@@ -3165,11 +3165,11 @@
         "ce/types.xml": "be2dda0ef45b5f64b1a95952def709334230ebeb8cbdfbeb1a34903b63441e63",
         "cfgeconomycore.append.xml": "593f5be41084e097a0a8ed3dae0377d3838f7f842b81eacffe67ce1dbd802dff",
         "core-defaults.patch.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-        "delta-manifest.json": "fc2e03c977155628e40093de6556c54ecf3fd2d52f267f71526a1ce4f1e4fc04",
+        "delta-manifest.json": "217e984c08d5e49bec1b51d07a7c2a226c4afeebac696b02ff9ff3c079166d3c",
         "economy-report.json": "424dde096e3d9b1bbbc5e4b6bd9535dac5635ac7bd5a22f5ac3327be8e2a58a3"
       },
       "inputs": {
-        "config/dayz-build.json": "79bba468992e9ed9e9e9fbb8410be77ca0fe3b322dd5db15e55909b6cdbb0667",
+        "config/dayz-build.json": "6fd88f1decf0556a6fc7e91bcb25ef48496ed440be9e210e61e327e6dfa2b69a",
         "config/loot-dispositions.json": "ae408b52dcd3f1f032fe941979564c010373bdfbad5212e7d2d0d88c7c13335d",
         "config/military-loot.json": "b188d5bd42eb2b4434b09148b7bcaa13aecae8588125a8540b1eb4a6e2c51bc7",
         "mission/hollow-country/economy-profiles/baseline.json": "b5c35d5023621d9ed158a6a9c5ae12bce876a22609d3dd33e4e69bba25b6033d",
@@ -3197,7 +3197,7 @@
         "tools/package/interior_points_gen.py": "d1bc1dc673453b3ae742cdfecfa08482a3649c61738e239c1905784703c8ca01",
         "tools/package/interior_points_townshelf.json": "7f1394f6fdbc673bcb08645943cf4d3ac1ecae9a9748967d8a97543be76fdf40",
         "tools/package/interior_points_townshelf_census.json": "afc499337b88d9096de1345216a54c42ba7a460d32fe09a084e19d73533456f6",
-        "tools/package/interior_prop_boxes.json": "4bd9e0b7029f81a90133cc256a8101052a9f314d04fb4e9ca28dbf3969c0330a",
+        "tools/package/interior_prop_boxes.json": "3ede69d3a5301526726e28e0089cee7f4b0fb989f5fa2a3a06e4397e3542ba29",
         "tools/package/interior_templates.py": "a5ebb4d570a68e6363db85ec0e5b19123c6be1718c1620f1b042d6458389fc41",
         "tools/package/loot_balance.py": "8bd530f885f5d2f60ae98db75f9a46fa73cc8d06683fdfadd4121883ad0a54a5",
         "tools/package/loot_boost.py": "f3049d54c42d26d590d9d72578c302fa31bbaf9591f34c3fad0414cdf713821f",
@@ -3270,7 +3270,7 @@
         "stock/mapgroupcluster04.xml": "5346b926287a1f3a3c34c3ead3dfa3134f58ef4095a3219f90741c18673b1f1c",
         "stock/mapgroupdirt.xml": "296d13eef4606680688e05e1a66019f4bb6c91c4cd50450022f123228de5d45f",
         "stock/mapgrouppos.xml": "3eeaad9786a73c339f61f6e6ad203f0732e36b88f27333978cc8b4beece9cec4",
-        "stock/mapgroupproto.xml": "7ff7465a941bfb521909722dee8c514bbb1bef9917c775ce31b37e8da300fe16",
+        "stock/mapgroupproto.xml": "a8a0593a4d4c44ac286ce1ac28fbccd653fbd23ddc71e611b874a7312f13330d",
         "verification_report": "d7a3389ac3d190f50747ee1a63d093963a18c8aeffecdc6b7a4b83ec2262caa4"
       },
       "listings": {
